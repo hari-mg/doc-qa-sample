@@ -1,0 +1,22 @@
+receiver listening on 127.0.0.1:53376
+
+POST /hook   content-type: application/json
+{
+  "id": "00000000-0000-4000-8000-000000000001",
+  "session_id": "example-visitor",
+  "time_utc": "2026-12-13T09:30:00Z",
+  "reason": "asked",
+  "conversation": [
+    {
+      "role": "user",
+      "text": "I want to talk to a person."
+    },
+    {
+      "role": "assistant",
+      "text": "I'll pass this to the support team."
+    }
+  ],
+  "pages_consulted": [
+    "d13:p1"
+  ]
+}

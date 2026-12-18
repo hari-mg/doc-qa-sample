@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Document Q&amp;A with page citations (sample project)</title>
+<meta name="description" content="A sample project with made-up data: ask questions about 14 made-up documents and get answers that cite the exact page.">
+<script>
+  // Apply the saved theme before the first paint, so there is no flash of the wrong colours.
+  try { var t = localStorage.getItem("theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<div id="app" class="app" data-testid="app-root">
+  <a class="skip" href="#main">Skip to the content</a>
+
+  <div class="sample-banner" data-testid="sample-banner"><span>Sample project with made-up data.<span class="wide-only"> Brightnook Home Services is not a real company.</span></span> <a href="https://hariharanmohan.com/samples/doc-qa/"><span class="wide-only">Read the case study</span><span class="narrow-only">Case study</span></a></div>
+  <div class="standby-banner" data-testid="standby-banner" role="status" hidden></div>
+
+  <header class="topbar">
+    <button type="button" class="menu-button" id="menu-button" aria-expanded="false" aria-controls="sidebar">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Menu</span>
+    </button>
+    <a class="topbar-title" href="/"><span class="sw">Bright</span>nook<span class="qa"> Q&amp;A</span></a>
+  </header>
+
+  <aside class="sidebar" id="sidebar" aria-label="Menu">
+    <button type="button" class="drawer-close" data-testid="drawer-close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <div class="brand"><div class="brand-name"><span class="sw">Bright</span>nook Q&amp;A</div><div class="drawer-sub">Sample, made-up company</div></div>
+    <nav aria-label="Main" id="nav"></nav>
+    <div class="sidebar-foot" id="sidebar-foot">
+      <fieldset class="theme-switch" data-testid="theme-switch">
+        <legend>Theme</legend>
+        <div class="segments">
+          <label><input type="radio" name="theme" value="system"><span>System</span></label>
+          <label><input type="radio" name="theme" value="light"><span>Light</span></label>
+          <label><input type="radio" name="theme" value="dark"><span>Dark</span></label>
+        </div>
+      </fieldset>
+      <div class="status-block" data-testid="status-block" hidden>
+        <p class="status-label"><a href="/how-it-works" data-testid="status-label">Daily self-check</a></p>
+        <p class="status-line" data-testid="status-line" role="status">Checking the demo&hellip;</p>
+      </div>
+      <p class="byline"><a href="/case-study">Sample project by Hariharan Mohan</a></p>
+    </div>
+  </aside>
+  <div class="scrim" id="scrim" hidden></div>
+
+  <div class="content">
+    <div class="workspace" id="workspace">
+      <main id="main" tabindex="-1"><p class="loading">Loading&hellip;</p></main>
+      <aside class="pageview" data-testid="page-view" id="pageview" aria-label="Page view" hidden></aside>
+    </div>
+  </div>
+  <footer class="site-foot" id="site-foot"></footer>
+</div>
+<noscript><p>This sample needs JavaScript to run.</p></noscript>
+<script type="module" src="/app.js"></script>
+</body>
+</html>

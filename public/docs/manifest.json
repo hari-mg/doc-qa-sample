@@ -1,0 +1,142 @@
+[
+  {
+    "id": 1,
+    "slug": "service-terms-and-conditions",
+    "title": "Service terms and conditions",
+    "audience": "customers",
+    "version": "1",
+    "superseded_by": null,
+    "pages": 6,
+    "pdf_path": "docs/service-terms-and-conditions.pdf"
+  },
+  {
+    "id": 2,
+    "slug": "warranty-policy-v3",
+    "title": "Warranty policy, version 3 (2026)",
+    "audience": "customers",
+    "version": "3",
+    "superseded_by": null,
+    "pages": 4,
+    "pdf_path": "docs/warranty-policy-v3.pdf"
+  },
+  {
+    "id": 3,
+    "slug": "warranty-policy-v2",
+    "title": "Warranty policy, version 2 (2025)",
+    "audience": "customers",
+    "version": "2",
+    "superseded_by": 2,
+    "pages": 3,
+    "pdf_path": "docs/warranty-policy-v2.pdf"
+  },
+  {
+    "id": 4,
+    "slug": "returns-refunds-and-cancellations",
+    "title": "Returns, refunds and cancellations",
+    "audience": "customers",
+    "version": "1",
+    "superseded_by": null,
+    "pages": 3,
+    "pdf_path": "docs/returns-refunds-and-cancellations.pdf"
+  },
+  {
+    "id": 5,
+    "slug": "price-list-2026",
+    "title": "Price list 2026",
+    "audience": "customers",
+    "version": "1",
+    "superseded_by": null,
+    "pages": 3,
+    "pdf_path": "docs/price-list-2026.pdf"
+  },
+  {
+    "id": 6,
+    "slug": "booking-and-visit-policy",
+    "title": "Booking and visit policy",
+    "audience": "customers",
+    "version": "1",
+    "superseded_by": null,
+    "pages": 3,
+    "pdf_path": "docs/booking-and-visit-policy.pdf"
+  },
+  {
+    "id": 7,
+    "slug": "customer-faq",
+    "title": "Customer FAQ",
+    "audience": "customers",
+    "version": "1",
+    "superseded_by": null,
+    "pages": 2,
+    "pdf_path": "docs/customer-faq.pdf"
+  },
+  {
+    "id": 8,
+    "slug": "dishwasher-dw-400-manual",
+    "title": "Dishwasher DW-400 user manual",
+    "audience": "customers",
+    "version": "1",
+    "superseded_by": null,
+    "pages": 8,
+    "pdf_path": "docs/dishwasher-dw-400-manual.pdf"
+  },
+  {
+    "id": 9,
+    "slug": "heat-pump-hp-12-manual",
+    "title": "Heat pump HP-12 user manual",
+    "audience": "customers",
+    "version": "1",
+    "superseded_by": null,
+    "pages": 8,
+    "pdf_path": "docs/heat-pump-hp-12-manual.pdf"
+  },
+  {
+    "id": 10,
+    "slug": "staff-handbook",
+    "title": "Staff handbook",
+    "audience": "staff",
+    "version": "2",
+    "superseded_by": null,
+    "pages": 8,
+    "pdf_path": "docs/staff-handbook.pdf"
+  },
+  {
+    "id": 11,
+    "slug": "expenses-and-travel-policy",
+    "title": "Expenses and travel policy",
+    "audience": "staff",
+    "version": "2",
+    "superseded_by": null,
+    "pages": 3,
+    "pdf_path": "docs/expenses-and-travel-policy.pdf"
+  },
+  {
+    "id": 12,
+    "slug": "health-and-safety-in-the-field",
+    "title": "Health and safety in the field",
+    "audience": "staff",
+    "version": "2",
+    "superseded_by": null,
+    "pages": 4,
+    "pdf_path": "docs/health-and-safety-in-the-field.pdf"
+  },
+  {
+    "id": 13,
+    "slug": "complaints-and-escalation-procedure",
+    "title": "Complaints and escalation procedure",
+    "audience": "staff",
+    "version": "2",
+    "superseded_by": null,
+    "pages": 3,
+    "pdf_path": "docs/complaints-and-escalation-procedure.pdf"
+  },
+  {
+    "id": 14,
+    "slug": "handling-customer-data",
+    "title": "Handling customer data",
+    "audience": "staff",
+    "version": "2",
+    "superseded_by": null,
+    "pages": 2,
+    "pdf_path": "docs/handling-customer-data.pdf"
+  }
+]

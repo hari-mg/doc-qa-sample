@@ -1,0 +1,128 @@
+{
+ "groups": [
+  {
+   "label": "Answered with a source",
+   "items": [
+    {
+     "id": "ex-warranty-length",
+     "question": "How long is the warranty on a repair?",
+     "saved": {
+      "status": "answered",
+      "model": "saved-answer",
+      "release_date": "2026-12-13",
+      "parts": [
+       {
+        "text": "12 months on labour and 24 months on parts, for repairs completed in 2026 or later.",
+        "citations": [
+         {
+          "chunk_id": "saved",
+          "doc_id": 2,
+          "page": 1,
+          "quote": "Labour (our work) 12 months From the date the repair is completed Parts fitted by Brightnook 24 months",
+          "verified": true
+         }
+        ]
+       },
+       {
+        "text": "That is policy version 3, which replaced version 2. A repair completed in 2025 stays under version 2: 90 days on labour, 12 months on parts.",
+        "citations": [
+         {
+          "chunk_id": "saved",
+          "doc_id": 3,
+          "page": 1,
+          "quote": "This version has been replaced by version 3 for repairs completed on or after 1 January 2026.",
+          "verified": true
+         },
+         {
+          "chunk_id": "saved",
+          "doc_id": 7,
+          "page": 2,
+          "quote": "Version 2 of the warranty applies: 90 days on labour and 12 months on parts.",
+          "verified": true
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "ex-error-e24",
+     "question": "What does error E24 mean on the DW-400?",
+     "saved": {
+      "status": "answered",
+      "model": "saved-answer",
+      "release_date": "2026-12-13",
+      "parts": [
+       {
+        "text": "E24 means waste water is coming back from the drain (an air gap or drain backflow problem). Switch off for 10 minutes and clear the air gap or standpipe; if E24 returns, stop and call Brightnook.",
+        "citations": [
+         {
+          "chunk_id": "saved",
+          "doc_id": 8,
+          "page": 7,
+          "quote": "E24 Air gap or drain backflow: waste water is coming back from the drain Switch off for 10 minutes. Clear the air gap or standpipe. If E24 returns after that, stop and call Brightnook",
+          "verified": true
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "label": "Not in the documents",
+   "items": [
+    {
+     "id": "ex-seniors-discount",
+     "question": "Do you offer a seniors' discount?",
+     "saved": {
+      "status": "not_in_documents",
+      "model": "saved-answer",
+      "release_date": "2026-12-13",
+      "parts": [],
+      "message": "That is not in the documents."
+     }
+    },
+    {
+     "id": "ex-dw400-rating",
+     "question": "What is the energy efficiency rating of the DW-400?",
+     "saved": {
+      "status": "not_in_documents",
+      "model": "saved-answer",
+      "release_date": "2026-12-13",
+      "parts": [],
+      "message": "That is not in the documents."
+     }
+    }
+   ]
+  },
+  {
+   "label": "Talk to a person",
+   "items": [
+    {
+     "id": "ex-talk-person",
+     "question": "I want to talk to a person.",
+     "saved": {
+      "status": "handoff",
+      "model": "saved-answer",
+      "release_date": "2026-12-13",
+      "parts": [],
+      "message": "I'll pass this to the support team. (In this demo nothing is sent: your hand-off appears in the Staff inbox.)"
+     }
+    },
+    {
+     "id": "ex-floor-damage",
+     "question": "My technician damaged my kitchen floor.",
+     "saved": {
+      "status": "handoff",
+      "model": "saved-answer",
+      "release_date": "2026-12-13",
+      "parts": [],
+      "message": "I'll pass this to the support team. (In this demo nothing is sent: your hand-off appears in the Staff inbox.)"
+     }
+    }
+   ]
+  }
+ ]
+}

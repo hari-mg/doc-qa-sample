@@ -1,0 +1,37 @@
+{
+  "name": "doc-qa",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Sample project with made-up data: document Q&A with page citations and a test harness.",
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@cloudflare/vitest-plugin": "1.11.3",
+    "@playwright/test": "1.66.0",
+    "promptfoo": "0.127.0",
+    "typescript": "7.0.2",
+    "unpdf": "3.1.0",
+    "vitest": "5.1.2",
+    "wrangler": "4.173.1"
+  },
+  "scripts": {
+    "types": "wrangler types --strict-vars=false",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p e2e && tsc --noEmit -p corpus",
+    "build:docs": "node corpus/build.ts",
+    "build:pictures": "node corpus/build.ts --pictures-only",
+    "ingest": "node scripts/ingest.ts",
+    "build:case-study": "node scripts/build-case-study.ts",
+    "check:set": "node scripts/check-set.ts",
+    "test": "vitest run --project unit",
+    "test:worker": "vitest run --project worker",
+    "test:all": "vitest run",
+    "test:e2e": "PLAYWRIGHT_BROWSERS_PATH=0 playwright test",
+    "e2e:server": "rm -rf .wrangler/e2e && wrangler d1 migrations apply doc-qa-local --local --persist-to .wrangler/e2e && wrangler dev --ip 127.0.0.1 --port 8788 --persist-to .wrangler/e2e --var HARNESS_KEY:dev-harness-key --var VISITOR_SECRET:dev-visitor-secret --show-interactive-dev-session=false",
+    "harness": "PROMPTFOO_CONFIG_DIR=.promptfoo PROMPTFOO_DISABLE_TELEMETRY=1 PROMPTFOO_DISABLE_SHARING=true PROMPTFOO_DISABLE_UPDATE=1 promptfoo eval -c harness/promptfooconfig.yaml --repeat 1 --no-cache --no-share",
+    "harness:release": "RELEASE=1 PROMPTFOO_CONFIG_DIR=.promptfoo PROMPTFOO_DISABLE_TELEMETRY=1 PROMPTFOO_DISABLE_SHARING=true PROMPTFOO_DISABLE_UPDATE=1 promptfoo eval -c harness/promptfooconfig.yaml --repeat 3 --no-cache --no-share",
+    "harness:resume": "PROMPTFOO_CONFIG_DIR=.promptfoo node scripts/run-harness.ts",
+    "status": "node scripts/status.ts",
+    "check:release": "node scripts/release-check.mjs",
+    "deploy": "node scripts/deploy-guard.ts && wrangler deploy --env production"
+  }
+}

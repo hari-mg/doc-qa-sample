@@ -1,0 +1,7 @@
+Fonts served from this folder (self-hosted, Latin subset, as published by Google Fonts on 2026-12-14).
+Both are licensed under the SIL Open Font License, Version 1.1: https://openfontlicense.org
+
+Zilla Slab (weights 600 and 700)  - Copyright 2017, The Mozilla Foundation (https://github.com/mozilla/zilla-slab)
+Libre Franklin (variable, 400 to 700, upright and italic) - Copyright 2020 The Libre Franklin Project Authors (https://github.com/googlefonts/Libre-Franklin)
+
+Copyright lines checked 2026-12-14 against the OFL.txt files in github.com/google/fonts (ofl/zillaslab, ofl/librefranklin).

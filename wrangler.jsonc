@@ -1,0 +1,72 @@
+// Document Q&A sample (made-up data). LOCAL ONLY until the first deploy.
+// - Hosting (SPEC decision (a), revised 2026-12-13): Hari's existing Cloudflare account, free plan, a hariharanmohan.com subdomain.
+//   `account_id` pinned 2026-12-16 (read with `wrangler whoami`: one account, "Hari"). No custom-domain route yet.
+//   `npm run deploy` refuses without it, so nothing can deploy to the wrong account (scripts/deploy-guard.ts, tested).
+// - No cron triggers and no staging environment, on purpose (the only environment is `production`, below): the 30-day clean-up is an admin call from the GitHub daily check,
+//   and staging is this local `wrangler dev` with a local D1 (tests: test/unit/deploy-guard.test.ts).
+// - The Workers AI and Vectorize bindings live only in `env.production` below: they talk to Cloudflare even in `wrangler dev`,
+//   so local runs use the fake and in-memory adapters (SPEC section 8).
+// - Every Neuron budget below is config, never a constant in code (SPEC section 9).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "doc-qa-local",
+  "account_id": "c8082701001fbd9ceb7f410ebff2579a",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-26",
+  "workers_dev": true,
+  "preview_urls": false,
+  // The Worker answers /api/* and every page route (the app shell, so a reload or an outside link works); files under the listed folders and the two app files are served by the asset store directly. A missing file is a plain 404.
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/*", "!/docs/*", "!/results/*", "!/shots/*", "!/fragments/*", "!/app.js", "!/app.css"] },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "doc-qa-local", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
+  ],
+  "vars": {
+    "CHAT_PROVIDER": "fake",
+    "EMBED_PROVIDER": "fake",
+    "RERANK_PROVIDER": "passthrough",
+    "DEMO_DAILY_NEURON_CAP": "1500",
+    "HARNESS_DAILY_NEURON_CAP": "3000",
+    "DAILY_CHECK_RESERVE_NEURONS": "150",
+    "ACCOUNT_POOL_NEURONS": "10000",
+    "POOL_RESERVE_NEURONS": "500",
+    "OTHER_DEMOS_NEURON_CEILING": "1500",
+    "POOL_METER": "declared",
+    "VISITOR_DAILY_QUESTIONS": "5",
+    "CHAT_MAX_OUTPUT_TOKENS": "700"
+  },
+  // The one deploy target (`npm run deploy` = `wrangler deploy --env production`). Bindings and vars are not inherited by an environment, so
+  // everything live is here and the top-level config stays local-only. Added 2026-12-16 (D1 database and Vectorize index exist, migration applied).
+  // - CHAT_PROVIDER stays "fake" until the model choice run (SPEC 7.4); set the winning model here with CHAT_MODEL then, before any deploy.
+  // - `remote: true` is read only by `wrangler dev`: a local worker that talks to the real database, AI and index (used by the model choice run); a deploy ignores it.
+  // - With VECTORIZE bound the Worker does not index at start: the documents go in through the ingestion command (SPEC 10.1), another step.
+  // - Route added 2026-12-16 (zone checked in this account): the only address is the custom domain, as Agam does (no workers.dev, no preview URLs).
+  "env": {
+    "production": {
+      "name": "doc-qa",
+      "workers_dev": false,
+      "preview_urls": false,
+      "routes": [{ "pattern": "doc-qa.hariharanmohan.com", "custom_domain": true }],
+      "ai": { "binding": "AI", "remote": true },
+      "vectorize": [{ "binding": "VECTORIZE", "index_name": "doc-qa-chunks", "remote": true }],
+      "d1_databases": [
+        { "binding": "DB", "database_name": "doc-qa", "database_id": "22bb8f78-8951-4069-bcfa-2c4b42b61583", "migrations_dir": "migrations", "remote": true }
+      ],
+      "vars": {
+        "CHAT_PROVIDER": "workers-ai",
+        "CHAT_MODEL": "@cf/google/gemma-4-26b-a4b-it",
+        "CHAT_STANDBY_MODEL": "@cf/zai-org/glm-4.7-flash",
+        "EMBED_PROVIDER": "workers-ai",
+        "RERANK_PROVIDER": "workers-ai",
+        "DEMO_DAILY_NEURON_CAP": "1500",
+        "HARNESS_DAILY_NEURON_CAP": "3000",
+        "DAILY_CHECK_RESERVE_NEURONS": "150",
+        "ACCOUNT_POOL_NEURONS": "10000",
+        "POOL_RESERVE_NEURONS": "500",
+        "OTHER_DEMOS_NEURON_CEILING": "1500",
+        "POOL_METER": "declared",
+        "VISITOR_DAILY_QUESTIONS": "5",
+        "CHAT_MAX_OUTPUT_TOKENS": "700"
+      }
+    }
+  }
+}

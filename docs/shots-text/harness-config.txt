@@ -1,0 +1,15 @@
+# Point the same harness at another system: a request template and the paths to its answer, status and citations
+$ TARGET_URL=https://their-system.example npm run harness
+
+export type Mapping = {
+  askPath: string; // e.g. "/api/ask"
+  body: Record<string, string>; // values may contain {question}
+  status: string; // dot-path in the response
+  /** The system's own status words mapped to ours; anything not listed is an error, never silently "not in the documents". Default: answered, not_in_documents, handoff as they are. */
+  statusMap?: Record<string, Status>;
+  answerText: string;
+  /** dot-path to an array of { doc_id, page, quote } (omit if the system cites whole files: score 2 is then "not scored") */
+  citations?: string;
+  retrieved?: string;
+  headers?: Record<string, string>;
+};

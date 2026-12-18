@@ -1,0 +1,121 @@
+{
+  "generated_at": "2026-12-17T16:01:25.976Z",
+  "results": [
+    {
+      "id": "ex-warranty-length",
+      "question": "How long is the warranty on a repair?",
+      "status": "answered",
+      "parts": [
+        {
+          "text": "For repairs completed on or after 1 January 2026 (the current version 3 policy), the warranty is 12 months on labour and 24 months on parts, counted from the date the repair is completed.",
+          "citations": [
+            {
+              "chunk_id": "C9",
+              "doc_id": 2,
+              "page": 1,
+              "quote": "Labour (our work) 12 months From the date the repair is completed",
+              "verified": true
+            },
+            {
+              "chunk_id": "C9",
+              "doc_id": 2,
+              "page": 1,
+              "quote": "Parts fitted by Brightnook 24 months From the date the repair is completed",
+              "verified": true
+            }
+          ]
+        },
+        {
+          "text": "If your repair was completed in 2025, version 2 applies instead: 90 days on labour and 12 months on parts.",
+          "citations": [
+            {
+              "chunk_id": "C10",
+              "doc_id": 2,
+              "page": 2,
+              "quote": "Version 2 of this policy gave 90 days for labour and 12 months for parts.",
+              "verified": true
+            }
+          ]
+        },
+        {
+          "text": "Shorter warranties apply in some cases: appliances older than 15 years get 90 days on labour and 12 months on parts, and consumables such as filters, hoses, door seals and bulbs get 3 months.",
+          "citations": [
+            {
+              "chunk_id": "C11",
+              "doc_id": 2,
+              "page": 3,
+              "quote": "the labour warranty is 90 days and the parts warranty is 12 months",
+              "verified": true
+            },
+            {
+              "chunk_id": "C11",
+              "doc_id": 2,
+              "page": 3,
+              "quote": "Filters, hoses, door seals and bulbs are covered for 3 months",
+              "verified": true
+            }
+          ]
+        },
+        {
+          "text": "Heat pump compressors fitted by Brightnook have a longer 5-year parts warranty.",
+          "citations": [
+            {
+              "chunk_id": "C11",
+              "doc_id": 2,
+              "page": 3,
+              "quote": "A compressor that Brightnook fits carries a 5-year parts warranty.",
+              "verified": true
+            }
+          ]
+        }
+      ],
+      "model": "claude-code:claude-sonnet-5-5"
+    },
+    {
+      "id": "ex-error-e24",
+      "question": "What does error E24 mean on the DW-400?",
+      "status": "answered",
+      "parts": [
+        {
+          "text": "E24 means there is an air gap or drain backflow problem: waste water is coming back from the drain.",
+          "citations": [
+            {
+              "chunk_id": "C35",
+              "doc_id": 8,
+              "page": 7,
+              "quote": "E24 Air gap or drain backflow: waste water is coming back from the drain",
+              "verified": true
+            }
+          ]
+        },
+        {
+          "text": "What to do: switch the machine off for 10 minutes and clear the air gap or standpipe. If E24 returns after that, stop using it and call Brightnook.",
+          "citations": [
+            {
+              "chunk_id": "C35",
+              "doc_id": 8,
+              "page": 7,
+              "quote": "Switch off for 10 minutes. Clear the air gap or standpipe. If E24 returns after that, stop and call Brightnook",
+              "verified": true
+            }
+          ]
+        }
+      ],
+      "model": "claude-code:claude-sonnet-5-5"
+    },
+    {
+      "id": "ex-seniors-discount",
+      "question": "Do you offer a seniors' discount?",
+      "status": "not_in_documents",
+      "parts": [],
+      "model": "claude-code:claude-sonnet-5-5"
+    },
+    {
+      "id": "ex-dw400-rating",
+      "question": "What is the energy efficiency rating of the DW-400?",
+      "status": "not_in_documents",
+      "parts": [],
+      "model": "claude-code:claude-sonnet-5-5"
+    }
+  ]
+}

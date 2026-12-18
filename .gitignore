@@ -1,0 +1,21 @@
+node_modules/
+.wrangler/
+.dev.vars
+.env*
+results/raw/
+.promptfoo/
+.DS_Store
+
+# A local brief with personal context; kept out of git.
+BRIEF.md
+corpus/build/
+.cache/
+test-results/
+playwright-report/
+.dev.vars
+
+# Pictures for Hari (copies of the review shots; not part of the code)
+review-shots/
+
+# Proof that the release check passed (written only by npm run check:release)
+.release-check/

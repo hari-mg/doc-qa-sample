@@ -1,0 +1,15 @@
+{
+  "_note": "Neurons per million tokens, input / output. Source: Workers AI pricing page, dateModified 2026-12-11, read 2026-12-12 and 2026-12-13 (see research/cloudflare.md). A price change is one edit here.",
+  "source_url": "https://developers.cloudflare.com/workers-ai/platform/pricing/",
+  "date_read": "2026-12-13",
+  "usd_per_1000_neurons": 0.011,
+  "free_neurons_per_day": 10000,
+  "chat": {
+    "@cf/ibm-granite/granite-4.0-h-micro": { "input": 1542, "output": 10158 },
+    "@cf/zai-org/glm-4.7-flash": { "input": 5500, "output": 36400 },
+    "@cf/google/gemma-4-26b-a4b-it": { "input": 9091, "output": 27273 },
+    "@cf/openai/gpt-oss-20b": { "input": 18182, "output": 27273 }
+  },
+  "embed": { "@cf/baai/bge-m3": { "input": 1075 } },
+  "rerank": { "@cf/baai/bge-reranker-base": { "input": 283 } }
+}

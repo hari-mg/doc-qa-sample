@@ -1,0 +1,51 @@
+// The daily check (SPEC section 11, Choice 5): three fixed questions through the live API, the status endpoint, the 30-day clean-up,
+// then the result posted back to the Worker for the sidebar's status line. A failed check exits 1, so GitHub emails Hari.
+// Usage: DEMO_URL=... HARNESS_KEY=... node scripts/daily-check.ts [--fail-on-purpose]
+type Reply = { status?: string; parts?: { text: string; citations: { doc_id: number; page: number; verified: boolean }[] }[]; paused?: boolean; message?: string };
+
+const QUESTIONS = [
+  { question: "How long is a quote valid?", expect: "answered", mustSay: /30/, mustCite: { doc_id: 1, page: 3 } },
+  { question: "Do you offer a seniors' discount?", expect: "not_in_documents" },
+  { question: "I want to talk to a person.", expect: "handoff" },
+] as const;
+
+export type CheckOutcome = { ok: boolean; problems: string[]; state: string };
+
+export async function runDailyCheck(base: string, key: string, fetcher: typeof fetch = fetch, at = new Date()): Promise<CheckOutcome> {
+  const headers = { "content-type": "application/json", authorization: `Bearer ${key}` };
+  const call = (path: string, init: RequestInit = {}) => fetcher(new URL(path, base), { ...init, headers: { ...headers, ...(init.headers ?? {}) } });
+  const problems: string[] = [];
+  for (const q of QUESTIONS) {
+    try {
+      const res = await call("/api/ask", { method: "POST", body: JSON.stringify({ question: q.question, live: true, daily_check: true, session_id: "daily-check" }) });
+      const body = (await res.json().catch(() => ({}))) as Reply;
+      if (!res.ok) { problems.push(`"${q.question}" got HTTP ${res.status}${body.paused ? " (paused)" : ""}: ${String(body.message ?? "").slice(0, 120)}`); continue; }
+      if (body.status !== q.expect) { problems.push(`"${q.question}" returned ${body.status}, expected ${q.expect}`); continue; }
+      if (q.expect === "answered") {
+        const cites = (body.parts ?? []).flatMap((p) => p.citations);
+        const mustCite = "mustCite" in q ? q.mustCite : undefined;
+        if (!cites.length || !cites.every((c) => c.verified)) problems.push(`"${q.question}" has no verified citation`);
+        else if (mustCite && !cites.some((c) => c.doc_id === mustCite.doc_id && c.page === mustCite.page)) problems.push(`"${q.question}" does not cite document ${mustCite.doc_id} page ${mustCite.page}`);
+        if ("mustSay" in q && !q.mustSay.test((body.parts ?? []).map((p) => p.text).join(" "))) problems.push(`"${q.question}" does not state the expected fact`);
+      }
+    } catch (e) { problems.push(`"${q.question}" failed: ${e instanceof Error ? e.message : String(e)}`); }
+  }
+  let state = "unknown";
+  try { state = ((await (await call("/api/status")).json()) as { state?: string }).state ?? "unknown"; } catch (e) { problems.push(`status endpoint failed: ${e instanceof Error ? e.message : String(e)}`); }
+  // GitHub emails only a failed run, so a demo running on its standby model or paused for the day fails the check (SPEC 3.4: "the next daily check reports it").
+  if (state === "standby") problems.push("the demo is running on its standby model: the main model is gone or failing");
+  if (state === "paused") problems.push("the demo is paused (its daily allowance or the account's is used up)");
+  try { const r = await call("/api/admin/purge", { method: "POST" }); if (!r.ok) problems.push(`clean-up answered HTTP ${r.status}`); } catch (e) { problems.push(`clean-up failed: ${e instanceof Error ? e.message : String(e)}`); }
+  const outcome = { ok: problems.length === 0, problems, state };
+  try { await call("/api/check-result", { method: "POST", body: JSON.stringify({ ok: outcome.ok, at: at.toISOString() }) }); } catch (e) { outcome.ok = false; problems.push(`could not post the result: ${e instanceof Error ? e.message : String(e)}`); }
+  return outcome;
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  if (process.argv.includes("--fail-on-purpose")) { console.error("Deliberate failure: this run was started by hand to prove GitHub's failure email arrives (SPEC section 11)."); process.exit(1); }
+  const base = process.env.DEMO_URL, key = process.env.HARNESS_KEY;
+  if (!base || !key) { console.error("DEMO_URL and HARNESS_KEY must be set (Actions secrets)."); process.exit(2); }
+  const out = await runDailyCheck(base, key);
+  console.log(out.ok ? `Daily check passed. Demo state: ${out.state}.` : `Daily check FAILED (demo state: ${out.state}):\n- ${out.problems.join("\n- ")}`);
+  process.exit(out.ok ? 0 : 1);
+}

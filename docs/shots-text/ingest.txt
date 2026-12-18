@@ -1,0 +1,17 @@
+$ npm run ingest -- public/docs
+index   doc-qa-fake-hash-256   (embedder fake:hash-256, 256 numbers per chunk)
+doc  1    6 pages     8 chunks
+doc  2    4 pages     4 chunks
+doc  3    3 pages     3 chunks
+doc  4    3 pages     3 chunks
+doc  5    3 pages     3 chunks
+doc  6    3 pages     3 chunks
+doc  7    2 pages     2 chunks
+doc  8    8 pages    10 chunks
+doc  9    8 pages    10 chunks
+doc 10    8 pages    15 chunks
+doc 11    3 pages     5 chunks
+doc 12    4 pages     6 chunks
+doc 13    3 pages     4 chunks
+doc 14    2 pages     3 chunks
+done: 14 documents, 60 pages, 79 chunks in 0.1 s (every chunk stays inside one page)

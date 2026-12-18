@@ -1,0 +1,168 @@
+{
+  "_note": "D-59: every feature a page names is built and has a test that proves it. features.test.ts fails on a feature with no test, a test that does not exist, a missing 'Not in this demo' line, or no proof of it working. Feeds the case study, How it works and the Upwork item.",
+  "features": [
+    {
+      "id": "page-citations",
+      "feature": "Every answer cites the exact page, with the quoted passage",
+      "benefit": "Your team can check any answer in one tap instead of trusting it.",
+      "in_demo": true,
+      "shown": "docs/shots/citations.png",
+      "tests": [
+        "test/unit/verify.test.ts::keeps a citation whose quote is on its page",
+        "e2e/ask.spec.ts::answer shows its sources with page and quote"
+      ]
+    },
+    {
+      "id": "verified-quotes",
+      "feature": "Every quote is checked word for word against its page before it is shown",
+      "benefit": "An invented source can never reach a customer.",
+      "in_demo": true,
+      "shown": "docs/shots/verified.png",
+      "tests": [
+        "test/unit/verify.test.ts::never lets an unverified citation through",
+        "test/unit/scoring.test.ts::counts a quote that is not on the cited page"
+      ]
+    },
+    {
+      "id": "honest-refusal",
+      "feature": "Says \"not in the documents\" instead of guessing",
+      "benefit": "Fewer wrong answers reach your customers.",
+      "in_demo": true,
+      "shown": "docs/shots/not-in-documents.png",
+      "tests": [
+        "test/worker/api.test.ts::answers 'not_in_documents' when nothing is verified",
+        "e2e/states.spec.ts::not in the documents shows what was searched and two next steps"
+      ]
+    },
+    {
+      "id": "hand-off",
+      "feature": "Hands over to a person on request, on repeated misses and on listed topics",
+      "benefit": "Customers with a complaint reach your team with the conversation attached.",
+      "in_demo": true,
+      "shown": "docs/shots/handoff.png",
+      "tests": [
+        "test/worker/api.test.ts::hands off when the visitor asks for a person",
+        "e2e/handoff.spec.ts::hand-off card and the Staff inbox (demo)"
+      ]
+    },
+    {
+      "id": "hand-off-delivery",
+      "feature": "Hand-offs delivered to your email or helpdesk",
+      "benefit": "The request lands where your team already works.",
+      "in_demo": false,
+      "not_in_demo": "Not in this demo: sending your request to a real team. In a real deployment, it goes to your inbox or helpdesk.",
+      "shown": "docs/shots/webhook-receiver.png",
+      "tests": [
+        "test/unit/handoff.test.ts::the webhook outlet posts the card as JSON to the receiver",
+        "test/unit/handoff.test.ts::the email outlet hands a message with the card to the email binding"
+      ]
+    },
+    {
+      "id": "own-documents",
+      "feature": "Index your own PDFs with one command",
+      "benefit": "Your documents, not a demo set.",
+      "in_demo": false,
+      "not_in_demo": "Not in this demo: uploading your own PDF. In a real deployment, your documents are indexed with one command.",
+      "shown": "docs/shots/ingest.png",
+      "tests": [
+        "test/unit/ingest.test.ts::indexes a folder of PDFs"
+      ]
+    },
+    {
+      "id": "page-view",
+      "feature": "Open the source page with the passage highlighted beside a picture of the real page",
+      "benefit": "See the layout, the table and the exact words in one place.",
+      "in_demo": true,
+      "shown": "docs/shots/page-view.png",
+      "tests": [
+        "e2e/documents.spec.ts::page view shows the picture and the highlight for a two-column page and a table page"
+      ]
+    },
+    {
+      "id": "test-report",
+      "feature": "A published test report: correct answer, correct source, correct refusal, cost",
+      "benefit": "You see measured quality against stated pass marks, including the misses.",
+      "in_demo": true,
+      "shown": "docs/shots/test-report.png",
+      "tests": [
+        "test/unit/scoring.test.ts::passes every one of the 80 questions",
+        "e2e/report.spec.ts::test report shows the marks and the per-question table"
+      ]
+    },
+    {
+      "id": "harness-your-system",
+      "feature": "Run the same harness against your own system",
+      "benefit": "Audit an existing RAG system with the same method.",
+      "in_demo": true,
+      "shown": "docs/shots/harness-config.png",
+      "tests": [
+        "test/unit/harness-target.test.ts::maps their response to ours"
+      ]
+    },
+    {
+      "id": "swap-model",
+      "feature": "Swap the model, embeddings or vector store by configuration",
+      "benefit": "Use your own OpenAI, Claude or local model without rewriting anything.",
+      "in_demo": true,
+      "shown": "docs/shots/model-interface.png",
+      "tests": [
+        "test/unit/adapters.test.ts::builds the adapter named by CHAT_PROVIDER and CHAT_MODEL"
+      ]
+    },
+    {
+      "id": "cost-caps",
+      "feature": "Daily cost caps and a running-cost estimate",
+      "benefit": "No surprise bill; you know the monthly cost before you start.",
+      "in_demo": true,
+      "shown": "docs/shots/limits.png",
+      "tests": [
+        "test/unit/caps.test.ts::chatNeurons: SPEC section 9's arithmetic",
+        "test/unit/caps.test.ts::the shared pool: poolRemaining and harnessGate",
+        "e2e/states.spec.ts::each forced failure shows its message"
+      ]
+    },
+    {
+      "id": "standby-model",
+      "feature": "Falls back to a standby model if the main one is switched off",
+      "benefit": "A provider retiring a model does not take your assistant down.",
+      "in_demo": true,
+      "shown": "docs/shots/standby.png",
+      "tests": [
+        "test/worker/api.test.ts::uses the standby model when the main model is gone"
+      ]
+    },
+    {
+      "id": "daily-check",
+      "feature": "A daily check that fails the run when anything breaks, set up to email the owner",
+      "benefit": "You hear about a break before your customers do.",
+      "in_demo": true,
+      "shown": "docs/shots/daily-check.png",
+      "tests": [
+        "test/unit/daily-check.test.ts::runs on a schedule at an odd minute",
+        "test/unit/daily-check.test.ts::asks the three fixed questions and posts the result back to the demo"
+      ]
+    },
+    {
+      "id": "privacy",
+      "feature": "Questions kept 30 days, then deleted; each visitor sees only their own data",
+      "benefit": "A clear data promise your customers can read.",
+      "in_demo": true,
+      "shown": "docs/shots/privacy.png",
+      "tests": [
+        "test/worker/retention.test.ts::deletes rows older than 30 days",
+        "e2e/isolation.spec.ts::a second browser sees none of the first one's conversation or hand-offs"
+      ]
+    },
+    {
+      "id": "accessible-phone",
+      "feature": "Works on a phone and is checked with axe-core against WCAG 2.2 AA",
+      "benefit": "Everyone on your team and your customers can use it.",
+      "in_demo": true,
+      "shown": "docs/shots/phone.png",
+      "tests": [
+        "e2e/a11y.spec.ts::no axe violations on any screen",
+        "e2e/layout.spec.ts::six widths by two themes"
+      ]
+    }
+  ]
+}

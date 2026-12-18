@@ -1,0 +1,91 @@
+import { expect, test as base, type Page } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import { readFileSync } from "node:fs";
+
+export const SCREENS = [
+  { name: "Ask", path: "/" },
+  { name: "Documents", path: "/documents" },
+  { name: "Test report", path: "/report" },
+  { name: "Staff inbox (demo)", path: "/inbox" },
+  { name: "How it works", path: "/how-it-works" },
+  { name: "Case study", path: "/case-study" },
+] as const;
+export const WIDTHS = [390, 768, 1024, 1280, 1440, 1920] as const;
+export const THEMES = ["light", "dark"] as const;
+
+export async function openAsk(page: Page): Promise<void> {
+  await page.goto("/");
+  await expect(page.getByTestId("question-input"), "the Ask screen is not built yet").toBeVisible();
+}
+/** Examples fold away once an answer is showing (so the pinned question box never cuts through them); a visitor opens them again with one tap. */
+export async function openExamples(page: Page): Promise<void> {
+  const box = page.locator("details.examples");
+  if (!(await box.evaluate((el) => (el as HTMLDetailsElement).open))) await box.locator("summary").click();
+}
+/** Text that the pinned question box cuts through at rest: a text element with one edge above the box's top edge and the other below it. */
+export async function slicedByQuestionBox(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const composer = document.querySelector<HTMLElement>("#composer");
+    if (!composer || getComputedStyle(composer).position !== "sticky") return [];
+    const edge = composer.getBoundingClientRect().top;
+    if (edge >= window.innerHeight) return [];
+    // A tall answer simply continues under the box, as in any chat: that is allowed only once an answer shows and the box has a fade above it that shows the text goes on. The empty screen (examples, notes) must never be cut.
+    const fade = parseFloat(getComputedStyle(composer, "::before").height) >= 16;
+    const hasAnswer = !!document.querySelector("[data-testid=answer]");
+    const out: string[] = [];
+    for (const el of document.querySelectorAll<HTMLElement>("main *")) {
+      if (fade && hasAnswer) continue;
+      if (composer.contains(el) || !el.offsetParent || !el.checkVisibility()) continue; // checkVisibility: text inside a closed <details> still has a box
+      const hasText = [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && (n.textContent ?? "").trim() !== "");
+      if (!hasText) continue;
+      const r = el.getBoundingClientRect();
+      if (r.height > 0 && r.top < edge - 1 && r.bottom > edge + 1) out.push(`${el.tagName.toLowerCase()}: ${(el.textContent ?? "").trim().slice(0, 50)}`);
+    }
+    return out;
+  });
+}
+/** Taps the first example in a group and waits for its saved answer. */
+export async function tapExample(page: Page, group: "Answered with a source" | "Not in the documents" | "Talk to a person"): Promise<void> {
+  await openExamples(page);
+  await page.locator(`[data-testid=example][data-group="${group}"]`).first().click();
+  await expect(page.getByTestId("answer")).toBeVisible();
+}
+/** On a phone the sidebar (nav, theme switch, status line, byline) is a drawer behind the Menu button; on a laptop it is always there. */
+export async function openSidebar(page: Page, isMobile: boolean): Promise<void> {
+  if (isMobile) await page.getByRole("button", { name: /menu/i }).click();
+}
+export async function axeViolations(page: Page): Promise<string[]> {
+  const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+  return r.violations.map((v) => `${v.id}: ${v.help} (${v.nodes.length} nodes)`);
+}
+/** The case study lives on the site (agreed with the site session, 2026-12-16): the banner and the Case study screen point there. */
+export const SITE_CASE_STUDY = "https://hariharanmohan.com/samples/doc-qa/";
+export const CONTACT = { email: /[\w.+-]+@[\w-]+\.[a-z]{2,}/i, phone: /\b\d{3}[-. ]\d{3,4}[-. ]\d{4}\b|\(\d{3}\)\s?\d{3}/, link: /^(mailto|tel):/i };
+
+/**
+ * Every spec uses this `test`. Before each test it checks that the screens exist (`app-root`); if not, the test fails with
+ * "the screens are not built yet", the only message `scripts/status.ts` counts as not built for browser tests. Any other failure,
+ * before or after the build, is a wrong reason and must be looked at.
+ */
+export const test = base.extend<{ built: void }>({
+  built: [async ({ page }, use) => {
+    await page.goto("/");
+    if ((await page.getByTestId("app-root").count()) === 0) throw new Error("the screens are not built yet");
+    await use();
+  }, { auto: true }],
+});
+
+/** The Test report reads the published runs from /results. The stand-in development run is no longer published (the release runs replaced it), so the tests that need a run with no real model serve it from test/fixtures/results. */
+export async function useStandInRun(page: Page): Promise<void> {
+  const dir = "test/fixtures/results";
+  const index = JSON.parse(readFileSync(`${dir}/index.json`, "utf8")) as { id: string }[];
+  const run = readFileSync(`${dir}/standin-run.json`, "utf8");
+  await page.route("**/results/index.json", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(index) }));
+  await page.route(`**/results/${index[0]!.id}.json`, (r) => r.fulfill({ contentType: "application/json", body: run }));
+}
+
+/** The design tests look at how a version-replaced slip, a table-row quote and the stapled slips are drawn. The saved examples now come from the release run, whose content can change, so those tests serve the earlier hand-written answers (test/fixtures/design-example.json) that have those shapes. */
+export async function useDesignExamples(page: Page): Promise<void> {
+  const body = readFileSync("test/fixtures/design-example.json", "utf8");
+  await page.route("**/api/examples", (r) => r.fulfill({ contentType: "application/json", body }));
+}

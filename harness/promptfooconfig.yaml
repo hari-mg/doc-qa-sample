@@ -1,0 +1,13 @@
+# Runs every question against the target and scores it with code (harness/scoring.ts).
+# Always run through `npm run harness` / `npm run harness:release`: they set the privacy switches below.
+description: Brightnook document Q&A, answer-quality harness
+prompts:
+  - "{{question}}"
+providers:
+  - id: file://provider.ts
+tests: file://tests-from-cases.ts
+defaultTest:
+  assert:
+    - type: javascript
+      value: file://assert-run.ts
+outputPath: results/raw/promptfoo-latest.json
