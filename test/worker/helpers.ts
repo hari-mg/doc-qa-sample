@@ -41,7 +41,7 @@ export async function makeDeps(over: Partial<Deps> = {}): Promise<Deps> {
 
 export const appEnv = (over: Partial<AppEnv> = {}): AppEnv => ({
   DB: env.DB, HARNESS_KEY, VISITOR_SECRET: "test-secret", DEMO_DAILY_NEURON_CAP: "1500", HARNESS_DAILY_NEURON_CAP: "3000", VISITOR_DAILY_QUESTIONS: "5",
-  DAILY_CHECK_RESERVE_NEURONS: "150", ACCOUNT_POOL_NEURONS: "10000", POOL_RESERVE_NEURONS: "500", OTHER_DEMOS_NEURON_CEILING: "1500", POOL_METER: "declared", ...over,
+  DAILY_CHECK_RESERVE_NEURONS: "300", ACCOUNT_POOL_NEURONS: "10000", POOL_RESERVE_NEURONS: "500", OTHER_DEMOS_NEURON_CEILING: "1500", POOL_METER: "declared", ...over,
 });
 
 export type CallOpts = { body?: unknown; ip?: string; ua?: string; harness?: boolean; env?: Partial<AppEnv> };

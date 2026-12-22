@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { BadOutput, ModelGone, QuotaExceeded, Timeout } from "../../src/errors.ts";
 import { chatNeurons, dayUtc, estimateNeurons, failedCallNeurons, harnessGate, poolConfigFromEnv, poolRemaining, resetText, visitorKey, type PoolConfig, type PoolUse, type Prices } from "../../src/caps.ts";
+import { stripJsoncComments } from "../../scripts/deploy-guard.ts";
 
 const prices = JSON.parse(readFileSync("config/prices.json", "utf8")) as Prices & { source_url: string; date_read: string };
 
@@ -115,4 +116,16 @@ describe("failed calls are charged", () => {
     expect(failedCallNeurons(new QuotaExceeded("4006"), M, 8400, 600, prices)).toBe(0);
   });
   it("an unknown model still throws instead of charging nothing", () => expect(() => failedCallNeurons(new Timeout("slow"), "@cf/unknown/model", 100, 100, prices)).toThrow(/price/i));
+});
+
+// 19 and 22 December 2026: a check run by hand on a day the scheduled one also ran was refused at its last question, and the demo's footer said "not working".
+describe("the daily check's own allowance, as deployed", () => {
+  it("fits two full checks on one day (22 Neurons a question, as counted live; 62 is the most the estimate before a question can be)", () => {
+    const wrangler = JSON.parse(stripJsoncComments(readFileSync("wrangler.jsonc", "utf8"))) as { vars: Record<string, string>; env: { production: { vars: Record<string, string> } } };
+    for (const vars of [wrangler.vars, wrangler.env.production.vars]) {
+      const cfg = poolConfigFromEnv(vars);
+      const refused = [0, 1, 2, 3, 4, 5].filter((asked) => !harnessGate("daily_check", 62, cfg, use({ ownUsedToday: asked * 22, checkUsedToday: asked * 22, othersUsedToday: 1_500 })).ok);
+      expect(refused, "questions refused, counting from 0").toEqual([]);
+    }
+  });
 });

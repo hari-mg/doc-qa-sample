@@ -232,8 +232,8 @@ describe("examples and the status line", () => {
 });
 
 describe("harness cap (SPEC section 9)", () => {
-  it("keeps 150 Neurons for the daily check so a release run cannot starve it", async () => {
-    await env.DB.prepare("INSERT INTO daily_counters (day_utc, bucket, neurons, questions) VALUES ('2026-12-14', 'harness', 2860, 100)").run();
+  it("keeps 300 Neurons for the daily check so a release run cannot starve it", async () => {
+    await env.DB.prepare("INSERT INTO daily_counters (day_utc, bucket, neurons, questions) VALUES ('2026-12-14', 'harness', 2710, 100)").run();
     const deps = await makeDeps();
     const run = await ask(deps, QUESTION, { harness: true });
     expectBuilt(run);
