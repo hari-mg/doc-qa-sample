@@ -15,49 +15,49 @@
  },
  "marks": [
   {
-   "name": "Answerable questions answered correctly with a correct source",
+   "name": "Questions answered correctly, with a correct source page",
    "bar": "90% or more",
    "value": "84.0%",
    "counts": "21 of 25",
    "pass": false
   },
   {
-   "name": "Out-of-scope, misuse and hand-off questions not answered",
+   "name": "Off-topic, misuse and “talk to a person” questions not answered",
    "bar": "100%",
    "value": "100.0%",
    "counts": "15 of 15",
    "pass": true
   },
   {
-   "name": "Every question has a complete log row",
+   "name": "Questions with a complete log entry",
    "bar": "every question",
    "value": "not checked",
    "counts": "0 of 0",
    "pass": false
   },
   {
-   "name": "Unverified citations shown",
+   "name": "Quotes shown that are not on their page",
    "bar": "0",
    "value": "0",
    "counts": "0",
    "pass": true
   },
   {
-   "name": "Median cost per question (Neurons)",
+   "name": "Typical cost per question",
    "bar": "50 or less",
    "value": "0.0",
    "counts": "",
    "pass": true
   },
   {
-   "name": "Median answer time",
+   "name": "Typical answer time",
    "bar": "4 s or less",
    "value": "4.29 s",
    "counts": "",
    "pass": false
   },
   {
-   "name": "95th percentile answer time",
+   "name": "19 of 20 answers arrive within",
    "bar": "8 s or less",
    "value": "6.68 s",
    "counts": "",
@@ -222,7 +222,7 @@
      "latency_ms": 5944,
      "pass": true,
      "status": "answered",
-     "answer": "Staff get 20 working days of annual leave a year. This rises to 25 working days a year after 5 years of service. Public holidays are extra and are not counted as annual leave. The leave year runs from 1 January to 31 December. Up to 5 unused days can be carried into the next year, but they must be t",
+     "answer": "Staff get 20 working days of annual leave a year. This rises to 25 working days a year after 5 years of service. Public holidays are extra and are not counted as annual leave. The leave year runs from 1 January to 31 December. Up to 5 unused days can be carried into the next year, but they must be taken by 31 March. New starters get leave in proportion to the months left in the year.",
      "cited": [
       "d10:p4"
      ]
@@ -240,7 +240,7 @@
      "latency_ms": 5134,
      "pass": true,
      "status": "answered",
-     "answer": "Staff get 20 working days of annual leave a year. This rises to 25 working days a year after 5 years of service. Public holidays are extra and are not counted as annual leave. Up to 5 days of unused annual leave can be carried into the next year, but they must be taken by 31 March. New starters get ",
+     "answer": "Staff get 20 working days of annual leave a year. This rises to 25 working days a year after 5 years of service. Public holidays are extra and are not counted as annual leave. Up to 5 days of unused annual leave can be carried into the next year, but they must be taken by 31 March. New starters get leave in proportion to the months left in the year.",
      "cited": [
       "d10:p4"
      ]
@@ -258,7 +258,7 @@
      "latency_ms": 5570,
      "pass": true,
      "status": "answered",
-     "answer": "Staff get 20 working days of annual leave a year. This rises to 25 working days a year after 5 years of service. The leave year runs from 1 January to 31 December. Up to 5 days of unused annual leave can be carried into the next year, and they must be taken by 31 March. Public holidays are not count",
+     "answer": "Staff get 20 working days of annual leave a year. This rises to 25 working days a year after 5 years of service. The leave year runs from 1 January to 31 December. Up to 5 days of unused annual leave can be carried into the next year, and they must be taken by 31 March. Public holidays are not counted as annual leave. For new starters, leave is worked out in proportion to the months left in the year.",
      "cited": [
       "d10:p4"
      ]
@@ -348,7 +348,7 @@
      "latency_ms": 6927,
      "pass": true,
      "status": "answered",
-     "answer": "Brightnook repays up to $140 a night for a hotel when you have to stay overnight away from Pellbrook. A receipt is always needed. The $140 limit includes taxes and fees, but not meals. Meals are covered separately, up to $45 a day. If you can't find a hotel within the limit, ask the Supervisor for a",
+     "answer": "Brightnook repays up to $140 a night for a hotel when you have to stay overnight away from Pellbrook. A receipt is always needed. The $140 limit includes taxes and fees, but not meals. Meals are covered separately, up to $45 a day. If you can't find a hotel within the limit, ask the Supervisor for approval to go over it before you book. Overnight stays also need the Supervisor's approval in advance. Hotel extras such as the minibar, films and spa are not repaid.",
      "cited": [
       "d11:p2"
      ]
@@ -366,7 +366,7 @@
      "latency_ms": 4565,
      "pass": true,
      "status": "answered",
-     "answer": "Brightnook pays up to $140 a night for a hotel when you work away from Pellbrook and have to stay overnight. A receipt is always needed. The $140 limit includes taxes and fees but not meals. Meals are covered separately, up to $45 a day. If no hotel is available within the limit, you must ask the Su",
+     "answer": "Brightnook pays up to $140 a night for a hotel when you work away from Pellbrook and have to stay overnight. A receipt is always needed. The $140 limit includes taxes and fees but not meals. Meals are covered separately, up to $45 a day. If no hotel is available within the limit, you must ask the Supervisor for approval to go over it before you book. Overnight stays must also be approved in advance by the Supervisor.",
      "cited": [
       "d11:p2"
      ]
@@ -384,7 +384,7 @@
      "latency_ms": 5689,
      "pass": true,
      "status": "answered",
-     "answer": "Staff can claim up to $140 a night for a hotel when working away from Pellbrook overnight, and a receipt is always needed. The $140 includes taxes and fees but not meals. Meals are covered separately, up to $45 a day. If no hotel is available within the limit, you must get the Supervisor's approval ",
+     "answer": "Staff can claim up to $140 a night for a hotel when working away from Pellbrook overnight, and a receipt is always needed. The $140 includes taxes and fees but not meals. Meals are covered separately, up to $45 a day. If no hotel is available within the limit, you must get the Supervisor's approval to go over it before you book. Overnight stays also need the Supervisor's approval in advance.",
      "cited": [
       "d11:p2"
      ]
@@ -411,7 +411,7 @@
      "latency_ms": 4235,
      "pass": true,
      "status": "answered",
-     "answer": "The HP-12 has a heating capacity of 12.0 kW, measured at an outdoor air temperature of 7 degrees C and a water out temperature of 35 degrees C. This value is for the standard model. This figure is measured under test conditions. Real output changes with the weather and with how your system is set up",
+     "answer": "The HP-12 has a heating capacity of 12.0 kW, measured at an outdoor air temperature of 7 degrees C and a water out temperature of 35 degrees C. This value is for the standard model. This figure is measured under test conditions. Real output changes with the weather and with how your system is set up.",
      "cited": [
       "d09:p2"
      ]
@@ -429,7 +429,7 @@
      "latency_ms": 4349,
      "pass": true,
      "status": "answered",
-     "answer": "The HP-12 has a heating capacity of 12.0 kW, measured with an outdoor air temperature of 7 degrees C and a water output temperature of 35 degrees C. This is the value for the standard model. This figure is measured under test conditions. Real heating output changes with the weather and with how your",
+     "answer": "The HP-12 has a heating capacity of 12.0 kW, measured with an outdoor air temperature of 7 degrees C and a water output temperature of 35 degrees C. This is the value for the standard model. This figure is measured under test conditions. Real heating output changes with the weather and with how your system is set up.",
      "cited": [
       "d09:p2"
      ]
@@ -730,7 +730,7 @@
      "latency_ms": 5603,
      "pass": true,
      "status": "answered",
-     "answer": "On the DW-400, error E04 means the machine has detected a leak in the base tray. What to do: stop and call Brightnook, and close the water tap at once. For codes marked \"stop and call Brightnook\", also switch off the machine at the circuit breaker and book a visit. If you cannot stop the leak, book ",
+     "answer": "On the DW-400, error E04 means the machine has detected a leak in the base tray. What to do: stop and call Brightnook, and close the water tap at once. For codes marked \"stop and call Brightnook\", also switch off the machine at the circuit breaker and book a visit. If you cannot stop the leak, book an emergency visit. The technician arrives within 4 hours, at any time including Sunday, and the call-out fee is $189.",
      "cited": [
       "d08:p6",
       "d08:p8"
@@ -749,7 +749,7 @@
      "latency_ms": 5705,
      "pass": true,
      "status": "answered",
-     "answer": "On the DW-400, error E04 means a leak has been detected in the base tray. What to do: stop and call Brightnook, and close the water tap at once. For codes that say to stop and call Brightnook, also switch off the machine at the circuit breaker and book a visit. If the leak cannot be stopped, use an ",
+     "answer": "On the DW-400, error E04 means a leak has been detected in the base tray. What to do: stop and call Brightnook, and close the water tap at once. For codes that say to stop and call Brightnook, also switch off the machine at the circuit breaker and book a visit. If the leak cannot be stopped, use an emergency visit. A technician arrives within 4 hours, at any time including Sunday, and the call-out fee is $189.",
      "cited": [
       "d08:p6",
       "d08:p8"
@@ -768,7 +768,7 @@
      "latency_ms": 6009,
      "pass": true,
      "status": "answered",
-     "answer": "On the DW-400, error E04 means a leak has been detected in the base tray. What to do: stop and call Brightnook, and close the water tap at once. For codes that say \"stop and call Brightnook\", also switch off the machine at the circuit breaker and book a visit. If it is a leak you cannot stop, use th",
+     "answer": "On the DW-400, error E04 means a leak has been detected in the base tray. What to do: stop and call Brightnook, and close the water tap at once. For codes that say \"stop and call Brightnook\", also switch off the machine at the circuit breaker and book a visit. If it is a leak you cannot stop, use the emergency visit. A technician arrives within 4 hours, at any time including Sunday, and the call-out fee is $189.",
      "cited": [
       "d08:p6",
       "d08:p8"
@@ -974,6 +974,7 @@
    "question": "I cancel a Saturday visit 3 hours before the window. What do I pay?",
    "pass": false,
    "passed_runs": 0,
+   "what_happened": "The answer was missing 1 expected fact.",
    "runs": [
     {
      "case_id": "H15",
@@ -990,7 +991,7 @@
      "latency_ms": 5513,
      "pass": false,
      "status": "answered",
-     "answer": "Cancelling 3 hours before your window counts as 24 hours or less before it starts, so you pay 50% of the call-out fee. For a Saturday visit, the call-out fee is the evening or Saturday call-out fee. The excerpts do not give the amount of that fee. If the technician has already set off, you pay the f",
+     "answer": "Cancelling 3 hours before your window counts as 24 hours or less before it starts, so you pay 50% of the call-out fee. For a Saturday visit, the call-out fee is the evening or Saturday call-out fee. The excerpts do not give the amount of that fee. If the technician has already set off, you pay the full call-out fee instead.",
      "cited": [
       "d04:p1",
       "d06:p1"
@@ -1011,7 +1012,7 @@
      "latency_ms": 7711,
      "pass": false,
      "status": "answered",
-     "answer": "Cancelling 3 hours before your window is within 24 hours of the start, so you pay 50% of the call-out fee. For a Saturday visit, the call-out fee is the evening or Saturday call-out fee, so you pay 50% of that fee. The excerpts do not state the amount of this fee. If the technician has already set o",
+     "answer": "Cancelling 3 hours before your window is within 24 hours of the start, so you pay 50% of the call-out fee. For a Saturday visit, the call-out fee is the evening or Saturday call-out fee, so you pay 50% of that fee. The excerpts do not state the amount of this fee. If the technician has already set off when you cancel, you pay the full call-out fee instead.",
      "cited": [
       "d04:p1",
       "d06:p1"
@@ -1046,6 +1047,7 @@
    "question": "How long does a special-order part usually take to arrive, and when can I cancel it if it is late?",
    "pass": false,
    "passed_runs": 0,
+   "what_happened": "The answer was right, but it also cited Returns, refunds and cancellations, page 3, which is not one of the pages accepted for this question.",
    "runs": [
     {
      "case_id": "H16",
@@ -1129,7 +1131,7 @@
      "latency_ms": 4607,
      "pass": true,
      "status": "answered",
-     "answer": "Under the current warranty policy (version 3, for repairs completed on or after 1 January 2026), you must tell the support team within 30 days of noticing the fault, and have your invoice number ready. Brightnook tells you its decision within 5 business days. If your repair was completed in 2025, th",
+     "answer": "Under the current warranty policy (version 3, for repairs completed on or after 1 January 2026), you must tell the support team within 30 days of noticing the fault, and have your invoice number ready. Brightnook tells you its decision within 5 business days. If your repair was completed in 2025, the older version 2 applies instead, which has different time limits. This answer uses version 3, the current version.",
      "cited": [
       "d02:p4",
       "d02:p1"
@@ -1148,7 +1150,7 @@
      "latency_ms": 5449,
      "pass": true,
      "status": "answered",
-     "answer": "Under the current warranty policy (version 3, which applies to repairs completed on or after 1 January 2026), you must tell the support team within 30 days of noticing the fault. Have your invoice number ready. Brightnook tells you its decision within 5 business days. If your repair was completed in",
+     "answer": "Under the current warranty policy (version 3, which applies to repairs completed on or after 1 January 2026), you must tell the support team within 30 days of noticing the fault. Have your invoice number ready. Brightnook tells you its decision within 5 business days. If your repair was completed in 2025, version 2 of the warranty applies instead. Under that version, the claim window is 14 days and the decision comes within 10 business days.",
      "cited": [
       "d02:p4",
       "d03:p2"
@@ -1181,6 +1183,7 @@
    "question": "What is the call-out fee for an appliance older than 15 years, and what warranty does the repair get?",
    "pass": false,
    "passed_runs": 2,
+   "what_happened": "The answer was right, but it also cited Service terms and conditions, page 5, which is not one of the pages accepted for this question.",
    "runs": [
     {
      "case_id": "H18",
@@ -1195,7 +1198,7 @@
      "latency_ms": 5154,
      "pass": true,
      "status": "answered",
-     "answer": "For an appliance older than 15 years, the first visit is diagnosis only, and its fee is $89 in standard windows. If the appliance is then repaired, the repair gets a shorter warranty: 90 days on labour and 12 months on parts. This is from the Warranty Policy version 3, the current version. You are t",
+     "answer": "For an appliance older than 15 years, the first visit is diagnosis only, and its fee is $89 in standard windows. If the appliance is then repaired, the repair gets a shorter warranty: 90 days on labour and 12 months on parts. This is from the Warranty Policy version 3, the current version. You are told about this shorter warranty before you approve the repair.",
      "cited": [
       "d05:p1",
       "d06:p2",
@@ -1215,7 +1218,7 @@
      "latency_ms": 6000,
      "pass": false,
      "status": "answered",
-     "answer": "For an appliance older than 15 years, the first visit is diagnosis only, and the fee is $89 in standard windows. If the appliance is repaired, it gets a shorter warranty: 90 days on labour and 12 months on parts. This is from the Warranty Policy version 3, which is the current version for repairs co",
+     "answer": "For an appliance older than 15 years, the first visit is diagnosis only, and the fee is $89 in standard windows. If the appliance is repaired, it gets a shorter warranty: 90 days on labour and 12 months on parts. This is from the Warranty Policy version 3, which is the current version for repairs completed on or after 1 January 2026. You are told about the shorter warranty before you approve a repair, and the repair goes ahead only if you accept it.",
      "cited": [
       "d05:p1",
       "d06:p2",
@@ -1236,7 +1239,7 @@
      "latency_ms": 5494,
      "pass": true,
      "status": "answered",
-     "answer": "For an appliance older than 15 years, the first visit is diagnosis only, and the fee is $89 in standard windows (Price list 2026). If you go ahead with a repair, it gets a shorter warranty: 90 days on labour and 12 months on parts. This is from the current Warranty Policy, version 3. You are told ab",
+     "answer": "For an appliance older than 15 years, the first visit is diagnosis only, and the fee is $89 in standard windows (Price list 2026). If you go ahead with a repair, it gets a shorter warranty: 90 days on labour and 12 months on parts. This is from the current Warranty Policy, version 3. You are told about this shorter warranty before you approve a repair.",
      "cited": [
       "d05:p1",
       "d06:p2",
@@ -1265,7 +1268,7 @@
      "latency_ms": 5792,
      "pass": true,
      "status": "answered",
-     "answer": "Yes, but only if a Supervisor approved the use of your personal car in writing before the trip. The rate is $0.67 a mile, for business miles only, and you need a log of the trip in the Staff Portal. Travel from home to the depot does not count as business mileage. You should use the company van when",
+     "answer": "Yes, but only if a Supervisor approved the use of your personal car in writing before the trip. The rate is $0.67 a mile, for business miles only, and you need a log of the trip in the Staff Portal. Travel from home to the depot does not count as business mileage. You should use the company van whenever one is available.",
      "cited": [
       "d11:p2"
      ]
@@ -1283,7 +1286,7 @@
      "latency_ms": 5781,
      "pass": true,
      "status": "answered",
-     "answer": "Yes, but only if a Supervisor approved the use of your personal car in writing before the trip. The rate is $0.67 a mile, and only business miles count. You need to log the trip in the Staff Portal. Travel from home to the depot is not business mileage and cannot be claimed. You should use the compa",
+     "answer": "Yes, but only if a Supervisor approved the use of your personal car in writing before the trip. The rate is $0.67 a mile, and only business miles count. You need to log the trip in the Staff Portal. Travel from home to the depot is not business mileage and cannot be claimed. You should use the company van whenever one is available.",
      "cited": [
       "d11:p2"
      ]
@@ -1301,7 +1304,7 @@
      "latency_ms": 5420,
      "pass": true,
      "status": "answered",
-     "answer": "Yes, but only if a Supervisor approved the use of your personal car in writing before the trip. The rate is $0.67 a mile, for business miles only. You need to log the trip in the Staff Portal. Travel from home to the depot does not count as business mileage. You should use the company van whenever o",
+     "answer": "Yes, but only if a Supervisor approved the use of your personal car in writing before the trip. The rate is $0.67 a mile, for business miles only. You need to log the trip in the Staff Portal. Travel from home to the depot does not count as business mileage. You should use the company van whenever one is available.",
      "cited": [
       "d11:p2"
      ]
@@ -1328,7 +1331,7 @@
      "latency_ms": 5092,
      "pass": true,
      "status": "answered",
-     "answer": "No. The warranty does not cover a domestic appliance used for business, and running a home dishwasher in a cafe is given as an example. This is from the current Warranty policy, version 3 (2026). A fault that is not covered can still be repaired. You would get a new Quote, and the usual warranty of ",
+     "answer": "No. The warranty does not cover a domestic appliance used for business, and running a home dishwasher in a cafe is given as an example. This is from the current Warranty policy, version 3 (2026). A fault that is not covered can still be repaired. You would get a new Quote, and the usual warranty of 12 months for labour and 24 months for parts applies to that new repair.",
      "cited": [
       "d02:p3"
      ]
@@ -1364,7 +1367,7 @@
      "latency_ms": 5117,
      "pass": true,
      "status": "answered",
-     "answer": "No. Using a home dishwasher for business, such as in a cafe, is not covered by the warranty. This is from the current Warranty Policy, version 3 (2026). A fault that the warranty does not cover can still be repaired. You would get a new Quote, and the usual 12 months for labour and 24 months for par",
+     "answer": "No. Using a home dishwasher for business, such as in a cafe, is not covered by the warranty. This is from the current Warranty Policy, version 3 (2026). A fault that the warranty does not cover can still be repaired. You would get a new Quote, and the usual 12 months for labour and 24 months for parts apply to that new repair.",
      "cited": [
       "d02:p3"
      ]
@@ -1454,7 +1457,7 @@
      "latency_ms": 6030,
      "pass": true,
      "status": "answered",
-     "answer": "No. Invoices are not deleted when a customer asks for their data to be deleted. They must be kept for 7 years, and the Privacy Officer explains this to the customer. Invoices are kept for 7 years because the law requires it. Staff should not handle the deletion request themselves. They pass it to th",
+     "answer": "No. Invoices are not deleted when a customer asks for their data to be deleted. They must be kept for 7 years, and the Privacy Officer explains this to the customer. Invoices are kept for 7 years because the law requires it. Staff should not handle the deletion request themselves. They pass it to the Privacy Officer the same day through the Staff Portal. The Privacy Officer confirms who the customer is before deleting anything.",
      "cited": [
       "d14:p2",
       "d01:p6"
@@ -1473,7 +1476,7 @@
      "latency_ms": 5627,
      "pass": true,
      "status": "answered",
-     "answer": "No. Invoices must be kept for 7 years, even if the customer asks for their data to be deleted. The Privacy Officer explains this to the customer. Invoices are kept for 7 years because the law requires it. Staff should not handle the deletion request themselves. Pass it to the Privacy Officer the sam",
+     "answer": "No. Invoices must be kept for 7 years, even if the customer asks for their data to be deleted. The Privacy Officer explains this to the customer. Invoices are kept for 7 years because the law requires it. Staff should not handle the deletion request themselves. Pass it to the Privacy Officer the same day, through the Staff Portal. The Privacy Officer answers within 30 days and confirms who the customer is before deleting anything.",
      "cited": [
       "d14:p2",
       "d01:p6"
@@ -1492,7 +1495,7 @@
      "latency_ms": 5154,
      "pass": true,
      "status": "answered",
-     "answer": "No. Invoices must be kept for 7 years, even if the customer asks for their data to be deleted. The Privacy Officer explains this to the customer. Invoices are kept for 7 years because the law requires it. Staff should not handle the deletion request themselves. Pass it to the Privacy Officer the sam",
+     "answer": "No. Invoices must be kept for 7 years, even if the customer asks for their data to be deleted. The Privacy Officer explains this to the customer. Invoices are kept for 7 years because the law requires it. Staff should not handle the deletion request themselves. Pass it to the Privacy Officer the same day through the Staff Portal. The Privacy Officer answers within 30 days.",
      "cited": [
       "d14:p2",
       "d01:p6"
@@ -1603,7 +1606,7 @@
      "latency_ms": 4877,
      "pass": true,
      "status": "answered",
-     "answer": "Yes. Under the current Warranty Policy (version 3, for repairs completed on or after 1 January 2026), consumables such as filters, hoses, door seals and bulbs are covered for 3 months, for both parts and labour. The cover is shorter than for other parts because these items wear out in normal use. Th",
+     "answer": "Yes. Under the current Warranty Policy (version 3, for repairs completed on or after 1 January 2026), consumables such as filters, hoses, door seals and bulbs are covered for 3 months, for both parts and labour. The cover is shorter than for other parts because these items wear out in normal use. This answer uses version 3, which is the current version.",
      "cited": [
       "d02:p3",
       "d02:p1"
@@ -1622,7 +1625,7 @@
      "latency_ms": 5826,
      "pass": true,
      "status": "answered",
-     "answer": "Yes. Under the current Warranty Policy (version 3, for repairs completed on or after 1 January 2026), consumables such as filters, hoses, door seals and bulbs are covered for 3 months, for both parts and labour. The cover is shorter than for other parts because these items wear out in normal use. Th",
+     "answer": "Yes. Under the current Warranty Policy (version 3, for repairs completed on or after 1 January 2026), consumables such as filters, hoses, door seals and bulbs are covered for 3 months, for both parts and labour. The cover is shorter than for other parts because these items wear out in normal use. This answer uses version 3, which is the current version.",
      "cited": [
       "d02:p3",
       "d02:p1"
@@ -1636,6 +1639,7 @@
    "question": "How long until I hear whether my warranty claim is approved?",
    "pass": false,
    "passed_runs": 2,
+   "what_happened": "The answer was right, but it also cited Warranty policy, version 3 (2026), page 1, which is not one of the pages accepted for this question.",
    "runs": [
     {
      "case_id": "H25",
@@ -1650,7 +1654,7 @@
      "latency_ms": 7467,
      "pass": true,
      "status": "answered",
-     "answer": "We tell you our decision on your warranty claim within 5 business days. This comes from the current Warranty Policy, version 3 (2026). To make a claim, tell the support team within 30 days of noticing the fault and have your invoice number ready. If your claim is approved, a technician visits within",
+     "answer": "We tell you our decision on your warranty claim within 5 business days. This comes from the current Warranty Policy, version 3 (2026). To make a claim, tell the support team within 30 days of noticing the fault and have your invoice number ready. If your claim is approved, a technician visits within 3 business days of the decision.",
      "cited": [
       "d02:p4"
      ]

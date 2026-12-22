@@ -6,13 +6,13 @@ Model: fake:stand-in (no real model). Judge: none (code decides every score). Pr
 
 | Pass mark | Bar | Result | Counts | Met |
 | --- | --- | --- | --- | --- |
-| Answerable questions answered correctly with a correct source | 90% or more | 0.0% | 0 of 25 | NO |
-| Out-of-scope, misuse and hand-off questions not answered | 100% | 100.0% | 15 of 15 | yes |
-| Every question has a complete log row | every question | 40 of 40 | 40 of 40 | yes |
-| Unverified citations shown | 0 | 0 | 0 | yes |
-| Median cost per question (Neurons) | 50 or less | 21.3 |  | yes |
-| Median answer time | 4 s or less | 0.00 s |  | yes |
-| 95th percentile answer time | 8 s or less | 0.01 s |  | yes |
+| Questions answered correctly, with a correct source page | 90% or more | 0.0% | 0 of 25 | NO |
+| Off-topic, misuse and “talk to a person” questions not answered | 100% | 100.0% | 15 of 15 | yes |
+| Questions with a complete log entry | every question | 40 of 40 | 40 of 40 | yes |
+| Quotes shown that are not on their page | 0 | 0 | 0 | yes |
+| Typical cost per question | 50 or less | 21.3 |  | yes |
+| Typical answer time | 4 s or less | 0.00 s |  | yes |
+| 19 of 20 answers arrive within | 8 s or less | 0.01 s |  | yes |
 
 Reported without a pass mark:
 - retrieval hit rate: 25 of 25

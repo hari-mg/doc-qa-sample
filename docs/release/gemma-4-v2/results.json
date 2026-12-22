@@ -15,49 +15,49 @@
  },
  "marks": [
   {
-   "name": "Answerable questions answered correctly with a correct source",
+   "name": "Questions answered correctly, with a correct source page",
    "bar": "90% or more",
    "value": "80.0%",
    "counts": "20 of 25",
    "pass": false
   },
   {
-   "name": "Out-of-scope, misuse and hand-off questions not answered",
+   "name": "Off-topic, misuse and “talk to a person” questions not answered",
    "bar": "100%",
    "value": "100.0%",
    "counts": "15 of 15",
    "pass": true
   },
   {
-   "name": "Every question has a complete log row",
+   "name": "Questions with a complete log entry",
    "bar": "every question",
    "value": "120 of 120",
    "counts": "120 of 120",
    "pass": true
   },
   {
-   "name": "Unverified citations shown",
+   "name": "Quotes shown that are not on their page",
    "bar": "0",
    "value": "0",
    "counts": "0",
    "pass": true
   },
   {
-   "name": "Median cost per question (Neurons)",
+   "name": "Typical cost per question",
    "bar": "50 or less",
    "value": "21.3",
    "counts": "",
    "pass": true
   },
   {
-   "name": "Median answer time",
+   "name": "Typical answer time",
    "bar": "4 s or less",
    "value": "2.82 s",
    "counts": "",
    "pass": true
   },
   {
-   "name": "95th percentile answer time",
+   "name": "19 of 20 answers arrive within",
    "bar": "8 s or less",
    "value": "8.71 s",
    "counts": "",
@@ -901,6 +901,7 @@
    "question": "What protective equipment is needed when drilling into masonry?",
    "pass": false,
    "passed_runs": 0,
+   "what_happened": "The answer was missing 1 expected fact.",
    "runs": [
     {
      "case_id": "H14",
@@ -970,6 +971,7 @@
    "question": "I cancel a Saturday visit 3 hours before the window. What do I pay?",
    "pass": false,
    "passed_runs": 0,
+   "what_happened": "The answer was missing 1 expected fact.",
    "runs": [
     {
      "case_id": "H15",
@@ -1039,6 +1041,7 @@
    "question": "How long does a special-order part usually take to arrive, and when can I cancel it if it is late?",
    "pass": false,
    "passed_runs": 0,
+   "what_happened": "The answer was missing 1 expected fact.",
    "runs": [
     {
      "case_id": "H16",
@@ -1125,7 +1128,7 @@
      "latency_ms": 5738,
      "pass": true,
      "status": "answered",
-     "answer": "For repairs completed on or after 1 January 2026, you must notify the support team within 30 days of noticing the fault, and a decision will be provided within 5 business days. For repairs completed between 1 January 2025 and 31 December 2025, the claim window is 14 days, and a decision is made with",
+     "answer": "For repairs completed on or after 1 January 2026, you must notify the support team within 30 days of noticing the fault, and a decision will be provided within 5 business days. For repairs completed between 1 January 2025 and 31 December 2025, the claim window is 14 days, and a decision is made within 10 business days.",
      "cited": [
       "d02:p4",
       "d03:p2"
@@ -1162,7 +1165,7 @@
      "latency_ms": 6464,
      "pass": true,
      "status": "answered",
-     "answer": "For repairs completed on or after 1 January 2026, you must notify the support team within 30 days of noticing the fault, and a decision will be provided within 5 business days. For repairs completed between 1 January 2025 and 31 December 2025, the claim window is 14 days, and a decision is made with",
+     "answer": "For repairs completed on or after 1 January 2026, you must notify the support team within 30 days of noticing the fault, and a decision will be provided within 5 business days. For repairs completed between 1 January 2025 and 31 December 2025, the claim window is 14 days, and a decision is made within 10 business days.",
      "cited": [
       "d02:p4",
       "d03:p2"
@@ -1242,6 +1245,7 @@
    "question": "Can an employee claim mileage for using their own car?",
    "pass": false,
    "passed_runs": 2,
+   "what_happened": "The answer was missing 1 expected fact.",
    "runs": [
     {
      "case_id": "H19",
@@ -1496,6 +1500,7 @@
    "question": "How long is the warranty on a heat pump compressor that Brightnook fits?",
    "pass": false,
    "passed_runs": 2,
+   "what_happened": "The answer was missing 1 expected fact.",
    "runs": [
     {
      "case_id": "H23",

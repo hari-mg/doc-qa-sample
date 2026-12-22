@@ -51,7 +51,8 @@ async function main(): Promise<void> {
   mkdirSync(OUT, { recursive: true });
   mkdirSync(HTML_OUT, { recursive: true });
   const browser = await chromium.launch();
-  const page = await browser.newPage();
+  // Two dots to a pixel, so a page picture stays sharp on today's screens and when it is enlarged; every measure below stays in page pixels (816 x 1056).
+  const page = await browser.newPage({ deviceScaleFactor: 2 });
   const manifest: unknown[] = [];
   const pagesText: Record<string, string[]> = {};
   const pagesGeo: Record<string, number[][][][]> = {}; // per document, per page, per text unit (heading, paragraph, list item, table cell, in the order of pages.json): its lines as [first character, x, y, width, height, then (character, left, right) per word] in page-picture pixels
@@ -153,7 +154,7 @@ async function main(): Promise<void> {
       // The picture of page N is a screenshot of the same fixed-size box the PDF's page N is printed from (SPEC 3.5).
       mkdirSync(join(OUT, "pages"), { recursive: true });
       const boxes = await page.$$(".page");
-      for (let i = 0; i < boxes.length; i++) await boxes[i]!.screenshot({ path: join(OUT, "pages", `${d.id}-${i + 1}.jpg`), type: "jpeg", quality: 82 });
+      for (let i = 0; i < boxes.length; i++) await boxes[i]!.screenshot({ path: join(OUT, "pages", `${d.id}-${i + 1}.jpg`), type: "jpeg", quality: 65 });
     }
     if (!CHECK_ONLY && !PICTURES_ONLY && !GEO_ONLY) await page.pdf({ path: join(OUT, pdfPath), width: "8.5in", height: "11in", printBackground: true, preferCSSPageSize: true });
     manifest.push({ id: d.id, slug: d.slug, title: d.title, audience: d.audience, version: d.version, superseded_by: d.supersededBy, pages: d.pages.length, pdf_path: `docs/${pdfPath}` });

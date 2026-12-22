@@ -57,8 +57,8 @@ describe("harness scoring: the bad side (planted faults are caught)", () => {
     const good = (await runCase(new OracleTarget(corpus, cases), cases[0]!)).score;
     const err = (await runCase({ ask: async () => { throw new Error("target answered HTTP 502"); }, log: async () => null }, cases[0]!)).score;
     const out = evaluateMarks([rollUp(cases[0]!, [{ ...good, neurons: 80, latency_ms: 9000 }, err, err])]);
-    expect(out.marks.find((m) => m.name.startsWith("Median cost"))?.value).toBe("80.0");
-    expect(out.marks.find((m) => m.name.startsWith("Median cost"))?.pass).toBe(false);
+    expect(out.marks.find((m) => m.name.startsWith("Typical cost"))?.value).toBe("80.0");
+    expect(out.marks.find((m) => m.name.startsWith("Typical cost"))?.pass).toBe(false);
     expect(out.measures.errored_runs_left_out_of_cost_and_time).toBe("2");
   });
   it("a citation flagged unverified, or whose quote is not on its page, earns no source credit even on a gold page", () => {
@@ -85,7 +85,7 @@ describe("harness scoring: the bad side (planted faults are caught)", () => {
     const s = scoreRun(c, r, corpus.pages);
     expect(s.status).toBe("answered");
     expect(s.answer?.startsWith("The call-out fee is $89.")).toBe(true);
-    expect(s.answer!.length, "long answers are cut for the table").toBeLessThanOrEqual(300);
+    expect(s.answer, "the report shows the whole answer (decision 8, 2026-12-22); it was cut at 300 characters, some in mid-word").toBe(`The call-out fee is $89. ${long}`.trim());
     expect(s.cited).toEqual([gold]);
     expect(scoreRun(c, { ...r, status: "not_in_documents" as const, parts: [], message: "That is not in the documents." } as never, corpus.pages).answer).toBe("That is not in the documents.");
   });
@@ -93,17 +93,17 @@ describe("harness scoring: the bad side (planted faults are caught)", () => {
     const results = await runAll("unverified_quote", answerable);
     const { marks } = evaluateMarks(results);
     expect(results.filter((r) => isAnswerable(r.case.type)).every((r) => r.runs[0]!.unverified_shown > 0)).toBe(true);
-    expect(marks.find((m) => m.name.startsWith("Unverified"))?.pass).toBe(false);
+    expect(marks.find((m) => m.name.startsWith("Quotes shown that are not"))?.pass).toBe(false);
   });
   it("a missing log row fails the log-complete mark", async () => {
     const { marks } = evaluateMarks(await runAll("no_log"));
-    expect(marks.find((m) => m.name.includes("log row"))?.pass).toBe(false);
+    expect(marks.find((m) => m.name.includes("log entry"))?.pass).toBe(false);
   });
   it("a costly answer fails the cost mark and a slow one fails the time marks", async () => {
-    expect(evaluateMarks(await runAll("costly")).marks.find((m) => m.name.startsWith("Median cost"))?.pass).toBe(false);
+    expect(evaluateMarks(await runAll("costly")).marks.find((m) => m.name.startsWith("Typical cost"))?.pass).toBe(false);
     const slow = evaluateMarks(await runAll("slow")).marks;
-    expect(slow.find((m) => m.name === "Median answer time")?.pass).toBe(false);
-    expect(slow.find((m) => m.name.startsWith("95th"))?.pass).toBe(false);
+    expect(slow.find((m) => m.name === "Typical answer time")?.pass).toBe(false);
+    expect(slow.find((m) => m.name.startsWith("19 of 20"))?.pass).toBe(false);
   });
   it("one miss in 25 answerable held-out questions is 96%, two misses is 92%, three is 88% (the mark is 90%)", async () => {
     const results = await runAll();
@@ -113,6 +113,17 @@ describe("harness scoring: the bad side (planted faults are caught)", () => {
     const withMisses = (n: number) => held.map((r) => (answerableHeld.slice(0, n).includes(r) ? { ...r, pass: false } : r));
     const pass = (n: number) => evaluateMarks(withMisses(n)).marks[0]!.pass;
     expect([pass(0), pass(1), pass(2), pass(3)]).toEqual([true, true, true, false]);
+  });
+});
+
+describe("the seven marks in plain words (decision 9, 2026-12-22)", () => {
+  it("are named for a client, in the report's order, with the bars and value formats the site reads unchanged", async () => {
+    const { marks } = evaluateMarks(await runAll());
+    expect(marks.map((m) => m.name)).toEqual([
+      "Questions answered correctly, with a correct source page", "Off-topic, misuse and “talk to a person” questions not answered", "Questions with a complete log entry",
+      "Quotes shown that are not on their page", "Typical cost per question", "Typical answer time", "19 of 20 answers arrive within"]);
+    expect(marks.map((m) => m.bar)).toEqual(["90% or more", "100%", "every question", "0", "50 or less", "4 s or less", "8 s or less"]);
+    expect(marks[4]!.value, "the cost stays a bare number, in Neurons").toMatch(/^\d+\.\d$/);
   });
 });
 

@@ -10,7 +10,7 @@ test.describe("phone (layer M)", () => {
     await expect(page.getByTestId("question-input")).toBeInViewport();
     await expect(page.getByTestId("ask-button")).toBeInViewport();
   });
-  test("the empty Ask screen puts the question box on the first screen, with the examples as chips below it", async ({ page, browserName }) => {
+  test("the empty Ask screen puts the question box on the first screen, with the examples below it", async ({ page, browserName }) => {
     // Control room, round 3: the box was about three screens down, under six example cards.
     await openAsk(page);
     await expect(page.getByTestId("example").first()).toBeVisible();
@@ -27,29 +27,25 @@ test.describe("phone (layer M)", () => {
     // Tab order follows what is on the screen: the box, then the examples (Safari does not Tab to buttons unless its own setting is on).
     if (browserName === "webkit") return;
     await page.getByTestId("question-input").focus();
-    await page.keyboard.press("Tab"); await page.keyboard.press("Tab");
-    expect(await page.evaluate(() => document.activeElement?.getAttribute("data-testid") ?? document.activeElement?.tagName)).toMatch(/example|SUMMARY/);
+    const order: string[] = [];
+    for (let i = 0; i < 3; i++) { await page.keyboard.press("Tab"); order.push(await page.evaluate(() => document.activeElement?.getAttribute("data-testid") ?? document.activeElement?.tagName ?? "")); }
+    expect(order).toEqual(["ask-button", "SUMMARY", "example"]);
   });
-  test("the page view gets to the proof fast on a phone: one compact top row, the slip and the printed page first, Previous and Next lower down", async ({ page }) => {
-    // Control room, round 3: Back, Previous/Next and Open PDF took about 340 px before any content. Direction A (DESIGN.md, picked 2026-12-14) puts the slip and the real printed page ahead of the text, so the measure moved from "text within 230 px" to "slip right under the top row and the page picture starting within the first screen" (the picture is about 450 px tall at 390 px wide, so the text follows it).
+  test("the page view gets to the proof fast on a phone: the head, then the page as text with the quote marked, then the printed page", async ({ page }) => {
+    // Decision 7 (2026-12-22): on a phone the text comes first, because it can be read without zooming; the printed page follows it.
     await page.goto("/documents/2/1?hl=" + encodeURIComponent("12 months"));
-    await expect(page.getByTestId("page-text")).toBeVisible();
+    await expect(page.getByTestId("page-text").locator("mark").first()).toBeInViewport({ ratio: 1 });
+    await page.locator(".pv-scroll").evaluate((el) => el.scrollTo(0, 0));
     const top = (id: string) => page.getByTestId(id).evaluate((el) => el.getBoundingClientRect().top);
-    expect(await top("page-slip"), "the slip is right under the top row").toBeLessThanOrEqual(160);
-    expect(await top("page-image"), "the printed page starts within the first screen").toBeLessThanOrEqual(330);
-    await expect(page.getByTestId("page-zoom"), "the Enlarge button follows the picture").toBeAttached();
+    expect(await top("page-text"), "the text starts under the head").toBeLessThanOrEqual(240);
+    expect(await top("page-image"), "the printed page comes after it").toBeGreaterThan(await top("page-text"));
+    await expect(page.getByTestId("page-zoom")).toBeAttached();
     const back = (await page.getByTestId("page-back").boundingBox())!, pdf = (await page.getByTestId("open-pdf").boundingBox())!, next = (await page.getByTestId("page-next").boundingBox())!;
     expect(Math.abs(back.y - pdf.y), "Back and the PDF link share one row").toBeLessThan(12);
     expect(next.y, "Next sits lower than the top row").toBeGreaterThan(back.y + back.height + 20);
     await expect(page.getByTestId("page-next")).toBeInViewport();
     await expect(page.getByTestId("open-pdf")).toHaveAccessibleName(/original PDF/i);
     await expect(page.getByTestId("page-progress")).toHaveText(/1 of \d+/);
-  });
-  test("the How it works diagram fits a phone: five stages, no sideways scroll", async ({ page }) => {
-    await page.goto("/how-it-works");
-    await expect(page.getByTestId("flow-stage")).toHaveCount(5);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    for (const box of await page.getByTestId("flow-stage").evaluateAll((els) => els.map((el) => { const r = el.getBoundingClientRect(); return [r.left, r.right]; }))) expect(box[1]!).toBeLessThanOrEqual(await page.evaluate(() => innerWidth));
   });
   test("the 'Replaced' tag on a document row stays on one line, and a model name on an example chip never breaks at its hyphen", async ({ page }) => {
     await page.setViewportSize({ width: 340, height: 700 }); // narrow enough that the longest title pushes its tag to a new line
@@ -107,8 +103,11 @@ test.describe("phone (layer M)", () => {
     await expect(link).toBeVisible();
     const vh = await page.evaluate(() => window.innerHeight);
     await expect.poll(async () => page.getByTestId("answer").evaluate((el) => { const r = el.getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight / 3; }), "the page lands on the start of the answer").toBe(true);
-    await page.evaluate((dy) => window.scrollBy(0, dy), Math.round(vh * 0.9)); // (mobile WebKit has no mouse wheel)
-    await expect.poll(async () => link.evaluate((el) => { const r = el.getBoundingClientRect(); const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return r.top >= 0 && r.bottom <= window.innerHeight && (hit === el || el.contains(hit)); }), "after one screen of scrolling the first source link is on the screen and not under the question box").toBe(true);
+    // Scrolled the way a thumb does it, a little at a time, for one screen at most (mobile WebKit has no mouse wheel).
+    const clear = () => link.evaluate((el) => { const r = el.getBoundingClientRect(); const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return r.top >= 0 && r.bottom <= window.innerHeight && (hit === el || el.contains(hit)); });
+    let moved = 0;
+    while (!(await clear()) && moved < vh) { await page.evaluate(() => window.scrollBy(0, 60)); moved += 60; await page.waitForTimeout(30); }
+    expect(await clear(), "within one screen of scrolling the first source link is on the screen and not under the question box").toBe(true);
   });
   test("the page-view sheet holds the keyboard: Tab stays inside it and Escape closes it", async ({ page, browserName }) => {
     test.skip(browserName === "webkit", "Safari does not Tab to links and buttons unless its own setting is on");

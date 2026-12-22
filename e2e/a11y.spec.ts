@@ -12,14 +12,22 @@ test.describe("accessibility (layer J, WCAG 2.2 AA)", () => {
       }
     }
   });
-  test("no axe violations in the answer, hand-off and page view states", async ({ page }) => {
+  test("no axe violations in the answer, not in the documents, hand-off and page view states, light and dark", async ({ page }) => {
+    for (const theme of THEMES) {
+    await page.emulateMedia({ colorScheme: theme });
+    // A fresh page for each answer: examples the visitor opens again stay open, and one half under the pinned bar would be reported although it scrolls clear.
     await openAsk(page);
     await tapExample(page, "Answered with a source");
-    expect(await axeViolations(page), "answered").toEqual([]);
+    expect(await axeViolations(page), `answered (${theme})`).toEqual([]);
+    await openAsk(page);
+    await tapExample(page, "Not in the documents");
+    expect(await axeViolations(page), `not in the documents (${theme})`).toEqual([]);
+    await openAsk(page);
     await tapExample(page, "Talk to a person");
-    expect(await axeViolations(page), "hand-off").toEqual([]);
+    expect(await axeViolations(page), `hand-off (${theme})`).toEqual([]);
     await page.goto("/documents/5/1?hl=Standard%20call-out");
-    expect(await axeViolations(page), "page view").toEqual([]);
+    expect(await axeViolations(page), `page view (${theme})`).toEqual([]);
+    }
   });
   test("a keyboard-only run: Tab reaches the question box, and then the Ask button", async ({ page, browserName }) => {
     await openAsk(page);

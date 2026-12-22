@@ -36,6 +36,14 @@ describe("report (SPEC 7.4: JSON and REPORT.md from the same run)", () => {
     expect(md).toContain("3 of 3: 40");
     for (const s of ["Model: oracle", "Dataset: deadbeef", "Prompt version: p0", "Price table read: 2026-12-13", "Commit: abc1234"]) expect(md).toContain(s);
   });
+  it("each missed question says what happened, from the run that failed; a passed one says nothing", async () => {
+    const full = await results(), bad = await results("wrong_fact");
+    // H01 passes twice and fails on its third run only: the reason must come from that run, not from run 1.
+    const mixed = full.map((r) => (r.case.id === "H01" ? rollUp(r.case, [r.runs[0]!, r.runs[1]!, bad.find((b) => b.case.id === "H01")!.runs[2]!]) : r));
+    const out = buildReport(mixed, META).results;
+    expect(out.find((r) => r.id === "H01")!.what_happened).toMatch(/missing \d+ expected fact/);
+    expect(out.filter((r) => r.pass).every((r) => r.what_happened === undefined)).toBe(true);
+  });
   it("has the seven marks of SPEC 7.3", async () => expect(buildReport(await results(), META).marks).toHaveLength(7));
   it("a release run needs every held-out question asked exactly 3 times, or the report is refused", async () => {
     const full = await results();

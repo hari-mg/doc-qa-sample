@@ -20,7 +20,6 @@
     "build:docs": "node corpus/build.ts",
     "build:pictures": "node corpus/build.ts --pictures-only",
     "ingest": "node scripts/ingest.ts",
-    "build:case-study": "node scripts/build-case-study.ts",
     "check:set": "node scripts/check-set.ts",
     "test": "vitest run --project unit",
     "test:worker": "vitest run --project worker",

@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { test, SCREENS } from "./helpers.ts";
+import { test, SCREENS, SITE_CASE_STUDY } from "./helpers.ts";
 
 test.describe("navigation (layers A, C, G, O)", () => {
   test("every nav item has an icon and a text label, with the agreed names", async ({ page, isMobile }) => {
@@ -13,26 +13,24 @@ test.describe("navigation (layers A, C, G, O)", () => {
     expect(labels.map((l) => l.trim())).toEqual(SCREENS.map((s) => s.name));
     for (const item of await items.all()) await expect(item.getByTestId("nav-icon")).toBeVisible();
   });
-  test("the case study is in the sidebar (and the phone drawer), highlighted while it is open", async ({ page, isMobile }) => {
-    // Control room, round 3: the case study was reachable only from the banner and a small byline.
-    await page.goto("/case-study");
-    if (isMobile) await page.getByRole("button", { name: /menu/i }).click();
-    const item = page.getByTestId("nav-item").filter({ hasText: "Case study" });
-    await expect(item).toBeVisible();
-    await expect(item).toHaveAttribute("aria-current", "page");
-    await expect(page.getByTestId("nav-item").filter({ hasText: "Ask" })).not.toHaveAttribute("aria-current", "page");
-  });
   test("every page loads directly and on reload as the whole app, not a bare fragment (an outside link or a reload)", async ({ page }) => {
     // Found by the audit of batch 3: /case-study returned a bare HTML fragment with no banner.
-    for (const path of ["/", "/documents", "/documents/1/3", "/report", "/inbox", "/how-it-works", "/case-study"]) {
+    for (const path of ["/", "/documents", "/documents/1/3", "/report", "/inbox", "/how-it-works"]) {
       await page.goto(path);
       await expect(page.getByTestId("app-root"), path).toBeAttached();
       await expect(page.getByTestId("sample-banner"), path).toBeVisible();
       await page.reload();
       await expect(page.getByTestId("sample-banner"), `${path} after a reload`).toBeVisible();
     }
-    await page.goto("/case-study");
-    await expect(page.locator("main").getByRole("link", { name: "Read the case study" })).toBeVisible();
+  });
+  test("the old case study address forwards to the site, and the menu no longer lists it (decision 6, 2026-12-22)", async ({ page, request }) => {
+    for (const path of ["/case-study", "/case-study/"]) {
+      const res = await request.get(path, { maxRedirects: 0 });
+      expect(res.status(), path).toBe(301);
+      expect(res.headers()["location"], path).toBe(SITE_CASE_STUDY);
+    }
+    await page.goto("/");
+    expect(await page.getByTestId("nav-item").allTextContents()).not.toContain("Case study");
   });
   test("a missing file is a plain 404, not the app's HTML with a 200", async ({ request }) => {
     for (const path of ["/docs/nope.pdf", "/missing.js", "/shots/nope.png", "/results/nope.json", "/favicon.ico"]) {

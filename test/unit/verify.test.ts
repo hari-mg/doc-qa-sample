@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { quoteAppearsOnPage, verifyAnswer } from "../../src/verify.ts";
 import type { Chunk, ModelAnswer, PageText } from "../../src/types.ts";
 
-// SPEC 3.1 step 6, section 1 ("Verified citation") and pass mark "Unverified citations shown: 0".
+// SPEC 3.1 step 6, section 1 ("Verified citation") and pass mark "Quotes shown that are not on their page: 0".
 const pages: PageText[] = [
   { doc_id: 2, page: 1, text: "Labour (our work)  12 months\nParts fitted by Brightnook 24 months. You must tell us within 30 days of noticing the fault." },
   { doc_id: 4, page: 1, text: "More than 24 hours before the window starts: nothing. 24 hours or less: 50% of the call-out fee." },

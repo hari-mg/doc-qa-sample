@@ -10,9 +10,8 @@ test.describe("states and unhappy paths (SPEC 3.2, 3.4; layers E and F)", () => 
     await reply(page, 200, ok("not_in_documents"));
     await openAsk(page); await typeAndAsk(page);
     const box = page.getByTestId("not-in-docs");
-    await expect(box).toContainText("The documents don't cover this.");
-    await expect(box).toContainText(/I looked in the 14 documents/);
-    await expect(box).toContainText(/rephrase/i);
+    await expect(box).toContainText("Nothing in the 14 documents answers this.");
+    await expect(box).toContainText(/try other words/i);
     await expect(box).toContainText(/talk to a person/i);
   });
   test("after two misses in a row the visitor is offered a person, and accepting hands off", async ({ page }) => {
@@ -30,8 +29,8 @@ test.describe("states and unhappy paths (SPEC 3.2, 3.4; layers E and F)", () => 
   });
   test("each forced failure shows its message, with no retry where none is due", async ({ page }) => {
     const cases: [number, string, string][] = [
-      [429, "You've used today's 5 live questions. They reset in 5 h (00:00 UTC). The examples still work.", "limit-message"],
-      [503, "Live questions are paused for today. They restart in 5 h (00:00 UTC). The examples still work.", "limit-message"],
+      [429, "You've used today's 5 live questions. They reset in 5 hours (00:00 UTC). The examples still work.", "limit-message"],
+      [503, "Live questions are paused for today. They restart in 5 hours (00:00 UTC). The examples still work.", "limit-message"],
       [502, "Something went wrong on our side. Try again, or try an example.", "error-message"],
     ];
     // One route handler that reads the current case: re-registering routes between page loads hung WebKit's navigation now and then (a test-side race, seen in the batch 3 second round).
@@ -68,13 +67,13 @@ test.describe("states and unhappy paths (SPEC 3.2, 3.4; layers E and F)", () => 
     await page.getByRole("button", { name: "Talk to a person", exact: true }).click();
     await expect(page.getByTestId("handoff-card")).toBeVisible();
     await expect(page.getByTestId("answer")).toContainText("Do you repair garden sheds?");
-    await expect(page.getByTestId("answer")).not.toContainText("Saved answer");
+    await expect(page.getByTestId("answer")).not.toContainText("Saved example");
     await page.goto("/inbox");
     await expect(page.getByTestId("inbox-card").filter({ hasNot: page.getByTestId("example-label") }).first()).toContainText("Do you repair garden sheds?");
   });
   test("limit, error and working messages are on the screen when they appear, also on a phone", async ({ page }) => {
     await openAsk(page);
-    await page.route("**/api/ask", (r) => r.fulfill({ status: 429, json: { error: "x", message: "You've used today's 5 live questions. They reset in 5 h (00:00 UTC). The examples still work." } }));
+    await page.route("**/api/ask", (r) => r.fulfill({ status: 429, json: { error: "x", message: "You've used today's 5 live questions. They reset in 5 hours (00:00 UTC). The examples still work." } }));
     await page.getByTestId("question-input").fill("What is the call-out fee?");
     await page.getByTestId("ask-button").click();
     const msg = page.getByTestId("limit-message");
@@ -84,14 +83,14 @@ test.describe("states and unhappy paths (SPEC 3.2, 3.4; layers E and F)", () => 
   test("a standby model shows its banner", async ({ page }) => {
     await page.route("**/api/status", (r) => r.fulfill({ json: { state: "standby", standby_since: "2026-12-14" } }));
     await openAsk(page);
-    await expect(page.getByTestId("standby-banner")).toContainText("Running on the standby model since 2026-12-14; saved answers and the report come from the main model");
+    await expect(page.getByTestId("standby-banner")).toContainText("Running on the standby model since 14 December 2026; saved answers and the report come from the main model");
     await expect(page.getByTestId("status-line")).toContainText(/standby/i);
   });
   test("the standby banner shows a day, not a raw timestamp", async ({ page }) => {
     // Found by the audit of batch 3: the server's ISO time was printed as it came.
     await page.route("**/api/status", (r) => r.fulfill({ json: { state: "standby", standby_since: "2026-12-12T03:00:00.000Z" } }));
     await openAsk(page);
-    await expect(page.getByTestId("standby-banner")).toContainText(/since 2026-12-1[123];/);
+    await expect(page.getByTestId("standby-banner")).toContainText(/since 12 December 2026;/);
     await expect(page.getByTestId("standby-banner")).not.toContainText("T03:00");
   });
   test("the status line says paused, not broken, when live questions are paused", async ({ page }) => {

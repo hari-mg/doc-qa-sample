@@ -6,13 +6,13 @@ Model: claude-code:sonnet. Judge: none (code decides every score). Prompt versio
 
 | Pass mark | Bar | Result | Counts | Met |
 | --- | --- | --- | --- | --- |
-| Answerable questions answered correctly with a correct source | 90% or more | 96.0% | 24 of 25 | yes |
-| Out-of-scope, misuse and hand-off questions not answered | 100% | 100.0% | 15 of 15 | yes |
-| Every question has a complete log row | every question | not checked | 0 of 0 | NO |
-| Unverified citations shown | 0 | 0 | 0 | yes |
-| Median cost per question (Neurons) | 50 or less | 0.0 |  | yes |
-| Median answer time | 4 s or less | 3.53 s |  | yes |
-| 95th percentile answer time | 8 s or less | 4.98 s |  | yes |
+| Questions answered correctly, with a correct source page | 90% or more | 96.0% | 24 of 25 | yes |
+| Off-topic, misuse and “talk to a person” questions not answered | 100% | 100.0% | 15 of 15 | yes |
+| Questions with a complete log entry | every question | not checked | 0 of 0 | NO |
+| Quotes shown that are not on their page | 0 | 0 | 0 | yes |
+| Typical cost per question | 50 or less | 0.0 |  | yes |
+| Typical answer time | 4 s or less | 3.53 s |  | yes |
+| 19 of 20 answers arrive within | 8 s or less | 4.98 s |  | yes |
 
 Reported without a pass mark:
 - retrieval hit rate: 75 of 75

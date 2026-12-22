@@ -10,7 +10,7 @@ type Row = { suite: string; title: string; status: "passed" | "failed" | "skippe
 const rows: Row[] = [];
 const run = (cmd: string, args: string[], env: Record<string, string> = {}) => spawnSync(cmd, args, { encoding: "utf8", env: { ...process.env, ...env }, maxBuffer: 1 << 28 });
 
-const NOT_BUILT = [/NOT BUILT/, /not_built/, /is not built yet/, /not written yet/, /not been captured yet/, /ENOENT.*(daily-check|case-study)/];
+const NOT_BUILT = [/NOT BUILT/, /not_built/, /is not built yet/, /not written yet/, /not been captured yet/, /ENOENT.*(daily-check)/];
 const E2E_NOT_BUILT = [/the screens are not built yet/]; // only the explicit marker from e2e/helpers.ts: a timeout or a missing locator is a wrong reason
 const E2E_WRONG = [/ERR_CONNECTION|ERR_EMPTY|Executable doesn't exist|webServer|Cannot find module|SyntaxError|ReferenceError|browserType\.launch|Target page, context or browser has been closed|ERR_NAME_NOT_RESOLVED/];
 

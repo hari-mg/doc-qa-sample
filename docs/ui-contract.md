@@ -9,7 +9,8 @@ The Playwright specs in `e2e/` find things only through the names below, so the 
 | `/report`, `/report/<run id>` | Test report | Test report |
 | `/inbox` | Staff inbox (demo) | Staff inbox (demo) |
 | `/how-it-works` | How it works | How it works |
-| `/case-study` | Case study | A short pointer with one button to the case study on the site; in the nav |
+
+`/case-study` is no screen: the Worker forwards it (301) to the case study on the site.
 
 | `data-testid` | What it is |
 | --- | --- |
@@ -24,22 +25,21 @@ The Playwright specs in `e2e/` find things only through the names below, so the 
 | `question-input`, `ask-button`, `one-question-hint`, `privacy-line`, `live-left` | The question box and its lines |
 | `example` (with `data-group`) | One tap target per example, in three labelled groups |
 | `ask-live`, `saved-note` | In a saved answer: its note, and "Ask this live" beside it |
-| `cite-mark`, `source` (`data-active`) | The [n] chips in an answer, and the source cards (the one tapped or open is `data-active="true"`) |
+| `cite-mark`, `source` (`data-active`) | The numbered flags in an answer, and one row for each quote, in one list for each document (the quote tapped or open is `data-active="true"` and highlighted) |
 | `page-progress`, `drawer-close` | "Page 3 of 6" between Previous and Next; the close button of the phone drawer |
-| `flow-stage`, `flow-check`, `built-with` | How it works: the five stages, the Check stage, the "Built with" line |
-| `results-table`, `run-summary`, `neurons-note` | Test report: the per-question table, the one-line run summary, the plain sentence on Neurons (`run-meta` is now a "Run details" toggle) |
-| `card-why`, `card-visitor`, `card-assistant`, `card-pages`, `inbox-empty-hint`, `inbox-privacy` | Staff inbox: a card's detail and the two quiet lines |
+| `built-with` | How it works: the "Built with" line |
+| `results-table`, `run-summary`, `table-note`, `why` | Test report: the per-question table, the one-line run summary, the note under the pass marks (the score line, what Neurons are), and why a missed question failed (`run-meta` is the "Run details" toggle) |
+| `card-why`, `card-visitor`, `card-assistant`, `card-pages`, `inbox-empty-hint` | Staff inbox: a card's detail and the quiet line |
 | `step-text` | "Searching the documents", then "Writing the answer" |
 | `answer` | The answer, inside the conversation live region (`aria-live=polite`); text only, never HTML from the model |
 | `answer-status` | `answered`, `not_in_documents` or `handoff` as a data attribute `data-status` |
-| `source` | One per citation, with `source-doc`, `source-page`, `source-quote` and a real link `a[data-testid=source-link]` to the page view |
+| `source` | One per citation, with `source-quote`, its document's title (`source-doc`) at the head of the list, and a real link `a[data-testid=source-link]` to the page view |
 | `offer-person`, `offer-accept` | The offer of a person shown after two misses in a row (not after one), and its accept button |
 | `not-in-docs`, `handoff-card`, `limit-message`, `standby-banner`, `offline-message`, `error-message`, `retry` | State messages |
 | `page-view`, `page-image`, `page-text`, `page-prev`, `page-next`, `page-back`, `open-pdf` | The page view; `mark` elements inside `page-text` hold the highlighted passage |
 | `doc-row` | One per document on the Documents screen |
 | `marks-table`, `mark-row`, `result-row`, `failed-only`, `download-json`, `run-meta`, `no-runs` | The Test report |
 | `inbox-card`, `example-label` | The Staff inbox (demo) |
-| `not-in-demo` | A "Not in this demo: ... In a real deployment, ..." line |
 
 ## API shapes the tests rely on (beyond SPEC section 5)
 

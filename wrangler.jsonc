@@ -16,7 +16,7 @@
   "workers_dev": true,
   "preview_urls": false,
   // The Worker answers /api/* and every page route (the app shell, so a reload or an outside link works); files under the listed folders and the two app files are served by the asset store directly. A missing file is a plain 404.
-  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/*", "!/docs/*", "!/results/*", "!/shots/*", "!/fragments/*", "!/app.js", "!/app.css"] },
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/*", "!/docs/*", "!/results/*", "!/app.js", "!/app.css"] },
   "d1_databases": [
     { "binding": "DB", "database_name": "doc-qa-local", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
   ],

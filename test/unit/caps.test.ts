@@ -27,10 +27,10 @@ describe("chatNeurons: SPEC section 9's arithmetic (2,800 tokens in, 350 out)", 
 });
 
 describe("daily reset text (layer K: time left plus 00:00 UTC)", () => {
-  it("shows hours left", () => expect(resetText(new Date("2026-12-14T19:00:00Z"))).toBe("5 h (00:00 UTC)"));
+  it("shows hours left", () => expect(resetText(new Date("2026-12-14T19:00:00Z"))).toBe("5 hours (00:00 UTC)"));
   it("shows minutes when under an hour", () => expect(resetText(new Date("2026-12-14T23:30:00Z"))).toBe("30 min (00:00 UTC)"));
   it("rounds up, never shows 0", () => expect(resetText(new Date("2026-12-14T23:59:30Z"))).toBe("1 min (00:00 UTC)"));
-  it("counts to the next UTC midnight from just after midnight", () => expect(resetText(new Date("2026-12-14T00:00:30Z"))).toBe("24 h (00:00 UTC)"));
+  it("counts to the next UTC midnight from just after midnight", () => expect(resetText(new Date("2026-12-14T00:00:30Z"))).toBe("24 hours (00:00 UTC)"));
   it("names the UTC day", () => expect(dayUtc(new Date("2026-12-14T23:59:59Z"))).toBe("2026-12-14"));
 });
 

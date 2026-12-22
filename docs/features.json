@@ -1,5 +1,5 @@
 {
-  "_note": "D-59: every feature a page names is built and has a test that proves it. features.test.ts fails on a feature with no test, a test that does not exist, a missing 'Not in this demo' line, or no proof of it working. Feeds the case study, How it works and the Upwork item.",
+  "_note": "D-59: every feature a page names is built and has a test that proves it. features.test.ts fails on a feature with no test, a test that does not exist, a missing 'Not in this demo' line, or no proof of it working. The case study on the site imports this file, with docs/shots/ and docs/shots/shots.json.",
   "features": [
     {
       "id": "page-citations",
@@ -91,8 +91,8 @@
     },
     {
       "id": "harness-your-system",
-      "feature": "Run the same harness against your own system",
-      "benefit": "Audit an existing RAG system with the same method.",
+      "feature": "Test your current AI assistant with the same questions",
+      "benefit": "Find out how accurate your existing document Q&A is.",
       "in_demo": true,
       "shown": "docs/shots/harness-config.png",
       "tests": [
@@ -133,7 +133,7 @@
     },
     {
       "id": "daily-check",
-      "feature": "A daily check that fails the run when anything breaks, set up to email the owner",
+      "feature": "A daily test run that emails the owner when a test fails",
       "benefit": "You hear about a break before your customers do.",
       "in_demo": true,
       "shown": "docs/shots/daily-check.png",
@@ -155,7 +155,7 @@
     },
     {
       "id": "accessible-phone",
-      "feature": "Works on a phone and is checked with axe-core against WCAG 2.2 AA",
+      "feature": "Works on a phone and passes automated accessibility checks (WCAG 2.2 AA)",
       "benefit": "Everyone on your team and your customers can use it.",
       "in_demo": true,
       "shown": "docs/shots/phone.png",

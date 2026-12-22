@@ -8,7 +8,6 @@ export const SCREENS = [
   { name: "Test report", path: "/report" },
   { name: "Staff inbox (demo)", path: "/inbox" },
   { name: "How it works", path: "/how-it-works" },
-  { name: "Case study", path: "/case-study" },
 ] as const;
 export const WIDTHS = [390, 768, 1024, 1280, 1440, 1920] as const;
 export const THEMES = ["light", "dark"] as const;
@@ -58,7 +57,7 @@ export async function axeViolations(page: Page): Promise<string[]> {
   const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
   return r.violations.map((v) => `${v.id}: ${v.help} (${v.nodes.length} nodes)`);
 }
-/** The case study lives on the site (agreed with the site session, 2026-12-16): the banner and the Case study screen point there. */
+/** The case study lives on the site (agreed with the site session, 2026-12-16): the strip points there, and the demo's old address for it forwards there. */
 export const SITE_CASE_STUDY = "https://hariharanmohan.com/samples/doc-qa/";
 export const CONTACT = { email: /[\w.+-]+@[\w-]+\.[a-z]{2,}/i, phone: /\b\d{3}[-. ]\d{3,4}[-. ]\d{4}\b|\(\d{3}\)\s?\d{3}/, link: /^(mailto|tel):/i };
 
@@ -68,6 +67,8 @@ export const CONTACT = { email: /[\w.+-]+@[\w-]+\.[a-z]{2,}/i, phone: /\b\d{3}[-
  * before or after the build, is a wrong reason and must be looked at.
  */
 export const test = base.extend<{ built: void }>({
+  // Every test is a visitor of its own (the demo counts visitors by address and browser name), so the whole suite never adds up to one visitor's daily limit.
+  userAgent: async ({ userAgent }, use, info) => { await use(`${userAgent} test/${info.testId}-${info.retry}`); },
   built: [async ({ page }, use) => {
     await page.goto("/");
     if ((await page.getByTestId("app-root").count()) === 0) throw new Error("the screens are not built yet");

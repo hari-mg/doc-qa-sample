@@ -9,10 +9,15 @@ const assets = { fetch: async (input: Request | string) => {
 } } as unknown as Fetcher;
 
 describe("page routes and missing files", () => {
-  it.each(["/case-study", "/documents", "/documents/3/2", "/report", "/report/20261213-1633-dev", "/inbox", "/how-it-works", "/inbox/"])("%s serves the app", async (path) => {
+  it.each(["/documents", "/documents/3/2", "/report", "/report/20261213-1633-dev", "/inbox", "/how-it-works", "/inbox/"])("%s serves the app", async (path) => {
     const res = await call(await makeDeps(), "GET", path, { env: { ASSETS: assets } });
     expect(res.status).toBe(200);
     expect(await res.text()).toContain("SHELL");
+  });
+  it.each(["/case-study", "/case-study/", "/case-study?from=old"])("the retired address %s forwards to the case study on the site (decision 6, 2026-12-22)", async (path) => {
+    const res = await call(await makeDeps(), "GET", path, { env: { ASSETS: assets } });
+    expect(res.status).toBe(301);
+    expect(res.headers.get("location")).toBe("https://hariharanmohan.com/samples/doc-qa/");
   });
   it("an unknown page serves the app with a 404, so the screen can say 'not found'", async () => {
     const res = await call(await makeDeps(), "GET", "/no/such/page", { env: { ASSETS: assets } });

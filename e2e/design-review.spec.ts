@@ -6,11 +6,14 @@ import { test, openAsk, tapExample, SCREENS, useStandInRun, useDesignExamples } 
 const WARRANTY_QUOTE = "Labour (our work) 12 months From the date the repair is completed Parts fitted by Brightnook 24 months";
 
 test.describe("fresh reviewer's findings on the built screens (DESIGN.md)", () => {
-  test("a disabled button is quiet and solid, not dashed (dashes mean 'not the real thing': a replaced page, the hand-off aside, an example)", async ({ page }) => {
-    await page.goto("/");
-    const ask = page.getByTestId("ask-button");
-    await expect(ask).toBeDisabled();
-    expect(await ask.evaluate((el) => getComputedStyle(el).borderTopStyle)).toBe("solid");
+  test("the Ask button works from the start: with nothing typed it puts the cursor in the box and sends nothing", async ({ page }) => {
+    let sent = 0;
+    await page.route("**/api/ask", (r) => { sent++; return r.abort(); });
+    await openAsk(page);
+    await expect(page.getByTestId("ask-button")).toBeEnabled();
+    await page.getByTestId("ask-button").click();
+    await expect(page.getByTestId("question-input")).toBeFocused();
+    expect(sent).toBe(0);
   });
 
   test("the pinned question box is a compact bar: no more than 120 px tall and a short placeholder", async ({ page }) => {
@@ -48,17 +51,6 @@ test.describe("fresh reviewer's findings on the built screens (DESIGN.md)", () =
     expect(style, "a heading that only receives focus from script needs no ring").toBe("none");
   });
 
-  test("a source slip says 'Page 1 of 4', carries its status tag and offers the page as a button", async ({ page }) => {
-    await openAsk(page);
-    await tapExample(page, "Answered with a source");
-    const slip = page.getByTestId("source").first();
-    await expect(slip.getByTestId("source-page")).toHaveText(/^Page 1 of \d+$/);
-    await expect(slip.locator(".tag")).toHaveText("In force");
-    const link = slip.getByTestId("source-link");
-    expect(await link.evaluate((el) => el.classList.contains("btn")), "the link is drawn as a button").toBe(true);
-    expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  });
-
   test("a table quote is one continuous marked line per row, with the cells set apart by a colon and commas", async ({ page }) => {
     await useDesignExamples(page);
     await openAsk(page);
@@ -83,10 +75,9 @@ test.describe("fresh reviewer's findings on the built screens (DESIGN.md)", () =
     await expect(page.locator("#site-foot").getByTestId("theme-switch")).toBeVisible();
   });
 
-  test("the Ask band names what is inside: documents and pages, counted from the document list", async ({ page }) => {
+  test("the first screen names what is inside: how many documents and pages", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByTestId("inside")).toHaveText(/14 documents/);
-    await expect(page.getByTestId("inside")).toHaveText(/60 pages/);
+    await expect(page.locator(".band").getByTestId("help")).toContainText("14 documents (60 pages)");
   });
 
   test("200% text on a laptop: the page panel's buttons keep their words on one line", async ({ page, isMobile }) => {
@@ -117,7 +108,7 @@ test.describe("fresh reviewer's findings on the built screens (DESIGN.md)", () =
     await expect(page.getByTestId("result-row").first().locator(".pill")).not.toHaveText(/Failed/);
   });
 
-  test("the control room's five: the hand-off aside sits beside the answer on a laptop, and Talk to a person works from it", async ({ page, isMobile }) => {
+  test("laptop: the hand-off offer sits under the answer, in the answer's own column, and Talk to a person works from it", async ({ page, isMobile }) => {
     test.skip(!!isMobile, "laptop layout");
     await page.setViewportSize({ width: 1440, height: 900 });
     await openAsk(page);
@@ -125,9 +116,9 @@ test.describe("fresh reviewer's findings on the built screens (DESIGN.md)", () =
     const aside = page.getByTestId("handoff-aside");
     await expect(aside).toBeVisible();
     const a = (await aside.boundingBox())!, t = (await page.locator(".answer-text").boundingBox())!;
-    expect(a.x, "beside, not under, the answer text").toBeGreaterThanOrEqual(t.x + t.width);
+    expect(Math.abs(a.x - t.x), "one left edge with the answer").toBeLessThanOrEqual(1);
+    expect(a.y, "under the answer").toBeGreaterThanOrEqual(t.y + t.height - 1);
     expect(a.y + a.height, "inside the first screen").toBeLessThanOrEqual(900);
-    expect(await aside.evaluate((el) => getComputedStyle(el).borderTopStyle)).toBe("dashed");
     await aside.getByRole("button", { name: "Talk to a person" }).click();
     await expect(page.getByTestId("handoff-card")).toBeVisible();
   });
@@ -140,15 +131,13 @@ test.describe("fresh reviewer's findings on the built screens (DESIGN.md)", () =
     expect(aside.y).toBeGreaterThan(src.y);
   });
 
-  test("citations are round numbered badges on the slips and plain numbers in the flags, no square brackets (mockup A)", async ({ page }) => {
+  test("the number beside a quote is the same flag as the number in the answer, with no square brackets, so the two are matched by eye", async ({ page }) => {
     await openAsk(page);
     await tapExample(page, "Answered with a source");
-    await expect(page.getByTestId("cite-mark").first()).toHaveText(/^\d$/);
-    const badge = page.locator(".source-n").first();
-    await expect(badge).toHaveText(/^\d$/);
-    const m = await badge.evaluate((el) => { const r = el.getBoundingClientRect(), cs = getComputedStyle(el); return { w: r.width, h: r.height, radius: parseFloat(cs.borderTopLeftRadius) }; });
-    expect(Math.abs(m.w - m.h), "a circle is as wide as it is tall").toBeLessThanOrEqual(1);
-    expect(m.radius, "fully round").toBeGreaterThanOrEqual(m.h / 2 - 1);
+    const look = (sel: string) => page.locator(sel).first().evaluate((el) => { const c = getComputedStyle(el); return { text: el.textContent, ground: c.backgroundColor, ink: c.color, corners: [c.borderTopLeftRadius, c.borderTopRightRadius] }; });
+    const flag = await look("[data-testid=cite-mark]"), badge = await look(".source-n");
+    expect(flag).toEqual(badge);
+    expect(flag.text).toBe("1");
   });
 
   for (const [label, fontSize] of [["390 wide", "100%"], ["390 wide at 200% text", "200%"]] as const) {

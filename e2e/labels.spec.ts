@@ -6,7 +6,7 @@ test.describe("labels, names, theme, time zones (layers D, K, O)", () => {
     for (const s of SCREENS) {
       await page.goto(s.path);
       await expect(page.getByTestId("sample-banner"), s.name).toContainText("Sample project with made-up data");
-      // The case study is published on the site (2026-12-16), so the banner links there from every screen, the Case study screen included
+      // The case study is published on the site (2026-12-16), so the banner links there from every screen
       await expect(page.getByTestId("sample-banner").getByRole("link"), s.name).toHaveAttribute("href", SITE_CASE_STUDY);
     }
   });
@@ -19,7 +19,6 @@ test.describe("labels, names, theme, time zones (layers D, K, O)", () => {
       await expect(page.getByRole("link", { name: /contact/i }), where).toHaveCount(0);
     };
     for (const s of SCREENS) { await page.goto(s.path); await expect(page.getByTestId("sample-banner")).toBeVisible(); await check(s.name); }
-    await page.goto("/case-study"); await check("case study");
     await openAsk(page); await tapExample(page, "Talk to a person"); await check("hand-off card");
   });
   test("the footer of the sidebar names the sample's author and links to the case study", async ({ page, isMobile }) => {
@@ -46,10 +45,19 @@ test.describe("labels, names, theme, time zones (layers D, K, O)", () => {
 
 test.describe("time zones (layer K)", () => {
   test.use({ timezoneId: "Asia/Singapore", locale: "en-GB" });
-  test("hand-off times are shown in the viewer's zone, with the zone named", async ({ page }) => {
-    await openAsk(page);
-    await tapExample(page, "Talk to a person");
+  test("a hand-off shows the day it was made, in the viewer's own zone, and not the hour", async ({ page }) => {
+    // 17:30 UTC on 21 December is already the 22nd in Singapore.
+    await page.route(/\/api\/handoffs\?/, async (r) => { const res = await r.fetch(); const body = await res.json(); const card = { ...body.examples[0].card, time_utc: "2026-12-21T17:30:00.000Z" }; await r.fulfill({ response: res, json: { ...body, own: [card] } }); });
     await page.goto("/inbox");
-    await expect(page.getByTestId("inbox-card").first()).toContainText(/GMT\+8|SGT|Singapore/);
+    await expect(page.getByTestId("inbox-card").first().locator("time")).toHaveText("22 December 2026");
+  });
+});
+
+test.describe("dates of saved answers", () => {
+  test.use({ timezoneId: "America/Los_Angeles" });
+  test("a saved answer names the day it was made, the same day for every viewer", async ({ page }) => {
+    await openAsk(page);
+    await tapExample(page, "Answered with a source");
+    await expect(page.getByTestId("saved-note")).toContainText("17 December 2026");
   });
 });

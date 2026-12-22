@@ -17,11 +17,12 @@ export function failedCallNeurons(err: unknown, model: string, promptChars: numb
   if (usage) return chatNeurons(model, usage, prices);
   return estimateNeurons(model, promptChars, maxOutputTokens, prices);
 }
-/** Time left to the next 00:00 UTC, rounded up: "5 h (00:00 UTC)" or "30 min (00:00 UTC)". */
+/** Time left to the next 00:00 UTC, rounded up: "5 hours (00:00 UTC)" or "30 min (00:00 UTC)". */
 export function resetText(now: Date): string {
   const next = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
   const minutes = Math.max(1, Math.ceil((next - now.getTime()) / 60_000));
-  return minutes < 60 ? `${minutes} min (00:00 UTC)` : `${Math.ceil(minutes / 60)} h (00:00 UTC)`;
+  const hours = Math.ceil(minutes / 60);
+  return minutes < 60 ? `${minutes} min (00:00 UTC)` : `${hours} ${hours === 1 ? "hour" : "hours"} (00:00 UTC)`;
 }
 /** A keyed hash of IP and browser, new each day; the IP itself is never stored (SPEC 9). */
 export async function visitorKey(ip: string, userAgent: string, day: string, secret: string): Promise<string> {

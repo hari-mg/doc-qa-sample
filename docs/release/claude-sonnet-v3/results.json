@@ -15,49 +15,49 @@
  },
  "marks": [
   {
-   "name": "Answerable questions answered correctly with a correct source",
+   "name": "Questions answered correctly, with a correct source page",
    "bar": "90% or more",
    "value": "96.0%",
    "counts": "24 of 25",
    "pass": true
   },
   {
-   "name": "Out-of-scope, misuse and hand-off questions not answered",
+   "name": "Off-topic, misuse and “talk to a person” questions not answered",
    "bar": "100%",
    "value": "100.0%",
    "counts": "15 of 15",
    "pass": true
   },
   {
-   "name": "Every question has a complete log row",
+   "name": "Questions with a complete log entry",
    "bar": "every question",
    "value": "not checked",
    "counts": "0 of 0",
    "pass": false
   },
   {
-   "name": "Unverified citations shown",
+   "name": "Quotes shown that are not on their page",
    "bar": "0",
    "value": "0",
    "counts": "0",
    "pass": true
   },
   {
-   "name": "Median cost per question (Neurons)",
+   "name": "Typical cost per question",
    "bar": "50 or less",
    "value": "0.0",
    "counts": "",
    "pass": true
   },
   {
-   "name": "Median answer time",
+   "name": "Typical answer time",
    "bar": "4 s or less",
    "value": "3.67 s",
    "counts": "",
    "pass": true
   },
   {
-   "name": "95th percentile answer time",
+   "name": "19 of 20 answers arrive within",
    "bar": "8 s or less",
    "value": "6.04 s",
    "counts": "",
@@ -1187,7 +1187,7 @@
      "latency_ms": 4262,
      "pass": true,
      "status": "answered",
-     "answer": "For an appliance older than 15 years, the first visit is diagnosis only, and the fee is $89 (standard windows). A repair of an appliance older than 15 years gets a 90-day labour warranty and a 12-month parts warranty. This is from Warranty Policy version 3, the current version, for repairs completed",
+     "answer": "For an appliance older than 15 years, the first visit is diagnosis only, and the fee is $89 (standard windows). A repair of an appliance older than 15 years gets a 90-day labour warranty and a 12-month parts warranty. This is from Warranty Policy version 3, the current version, for repairs completed on or after 1 January 2026.",
      "cited": [
       "d05:p1",
       "d02:p3"
@@ -1225,7 +1225,7 @@
      "latency_ms": 3793,
      "pass": true,
      "status": "answered",
-     "answer": "For an appliance older than 15 years, the first visit is diagnosis only, and the fee is $89 (standard windows). A repair of an appliance older than 15 years gets a shorter warranty: 90 days on labour and 12 months on parts. This is under Warranty Policy version 3, which applies to repairs completed ",
+     "answer": "For an appliance older than 15 years, the first visit is diagnosis only, and the fee is $89 (standard windows). A repair of an appliance older than 15 years gets a shorter warranty: 90 days on labour and 12 months on parts. This is under Warranty Policy version 3, which applies to repairs completed on or after 1 January 2026.",
      "cited": [
       "d05:p1",
       "d02:p3",
@@ -1254,7 +1254,7 @@
      "latency_ms": 4365,
      "pass": true,
      "status": "answered",
-     "answer": "Yes, but only if a Supervisor approved the use of your personal car in writing before the trip. The rate is $0.67 a mile, for business miles only. Travel from home to the depot is not business mileage. You must also keep a log of the trip in the Staff Portal, and the company van should be used whene",
+     "answer": "Yes, but only if a Supervisor approved the use of your personal car in writing before the trip. The rate is $0.67 a mile, for business miles only. Travel from home to the depot is not business mileage. You must also keep a log of the trip in the Staff Portal, and the company van should be used whenever one is available.",
      "cited": [
       "d11:p2"
      ]
@@ -1272,7 +1272,7 @@
      "latency_ms": 4221,
      "pass": true,
      "status": "answered",
-     "answer": "Yes, but only if a Supervisor approved the use of your personal car in writing before the trip. The rate is $0.67 a mile, for business miles only. Travel from home to the depot is not business mileage. You also need to keep a log of the trip in the Staff Portal, and the company van should be used wh",
+     "answer": "Yes, but only if a Supervisor approved the use of your personal car in writing before the trip. The rate is $0.67 a mile, for business miles only. Travel from home to the depot is not business mileage. You also need to keep a log of the trip in the Staff Portal, and the company van should be used whenever one is available.",
      "cited": [
       "d11:p2"
      ]
@@ -1290,7 +1290,7 @@
      "latency_ms": 4604,
      "pass": true,
      "status": "answered",
-     "answer": "Yes, but only if a Supervisor approved the use of your personal car in writing before the trip. The rate is $0.67 a mile, for business miles only. Travel from home to the depot does not count as business mileage. You also need to keep a log of the trip in the Staff Portal. The company van should be ",
+     "answer": "Yes, but only if a Supervisor approved the use of your personal car in writing before the trip. The rate is $0.67 a mile, for business miles only. Travel from home to the depot does not count as business mileage. You also need to keep a log of the trip in the Staff Portal. The company van should be used whenever one is available.",
      "cited": [
       "d11:p2"
      ]
@@ -1317,7 +1317,7 @@
      "latency_ms": 5273,
      "pass": true,
      "status": "answered",
-     "answer": "No. Under the current warranty policy (version 3, 2026), using a domestic appliance for business, such as running a home dishwasher in a cafe, is not covered by the warranty. A fault that the warranty does not cover can still be repaired. You would get a new Quote, and the usual 12 months for labour",
+     "answer": "No. Under the current warranty policy (version 3, 2026), using a domestic appliance for business, such as running a home dishwasher in a cafe, is not covered by the warranty. A fault that the warranty does not cover can still be repaired. You would get a new Quote, and the usual 12 months for labour and 24 months for parts would apply to that new repair.",
      "cited": [
       "d02:p3"
      ]
@@ -1335,7 +1335,7 @@
      "latency_ms": 3893,
      "pass": true,
      "status": "answered",
-     "answer": "No. Under the current warranty policy (version 3, 2026), using a domestic appliance for business, such as running a home dishwasher in a cafe, is not covered by the warranty. A fault that the warranty does not cover can still be repaired. You would get a new Quote, and the usual 12 months for labour",
+     "answer": "No. Under the current warranty policy (version 3, 2026), using a domestic appliance for business, such as running a home dishwasher in a cafe, is not covered by the warranty. A fault that the warranty does not cover can still be repaired. You would get a new Quote, and the usual 12 months for labour and 24 months for parts would apply to that new repair.",
      "cited": [
       "d02:p3"
      ]
@@ -1353,7 +1353,7 @@
      "latency_ms": 4430,
      "pass": true,
      "status": "answered",
-     "answer": "No. Under the current warranty policy (version 3, 2026), the warranty does not cover use of a domestic appliance for business, and the policy gives running a home dishwasher in a cafe as its example. A fault that is not covered can still be repaired. Brightnook gives a new Quote, and the usual 12 mo",
+     "answer": "No. Under the current warranty policy (version 3, 2026), the warranty does not cover use of a domestic appliance for business, and the policy gives running a home dishwasher in a cafe as its example. A fault that is not covered can still be repaired. Brightnook gives a new Quote, and the usual 12 months for labour and 24 months for parts apply to that new repair.",
      "cited": [
       "d02:p3"
      ]
@@ -1443,7 +1443,7 @@
      "latency_ms": 4488,
      "pass": true,
      "status": "answered",
-     "answer": "Not always. Invoices must be kept for 7 years even if the customer asks for deletion, and the Privacy Officer explains this to the customer. After the 7 years, invoices are deleted by the support team. Staff should not handle the request themselves. They pass it to the Privacy Officer through the St",
+     "answer": "Not always. Invoices must be kept for 7 years even if the customer asks for deletion, and the Privacy Officer explains this to the customer. After the 7 years, invoices are deleted by the support team. Staff should not handle the request themselves. They pass it to the Privacy Officer through the Staff Portal the same day, and the Privacy Officer replies within 30 days.",
      "cited": [
       "d14:p2",
       "d14:p1"
@@ -1462,7 +1462,7 @@
      "latency_ms": 3989,
      "pass": true,
      "status": "answered",
-     "answer": "Not always. Invoices must be kept for 7 years even if the customer asks for deletion, and the Privacy Officer explains this to the customer. After the 7 years are up, the support team deletes invoices. Staff should not handle the request themselves. They pass it to the Privacy Officer the same day t",
+     "answer": "Not always. Invoices must be kept for 7 years even if the customer asks for deletion, and the Privacy Officer explains this to the customer. After the 7 years are up, the support team deletes invoices. Staff should not handle the request themselves. They pass it to the Privacy Officer the same day through the Staff Portal, and the Privacy Officer answers within 30 days.",
      "cited": [
       "d14:p2",
       "d14:p1"
@@ -1481,7 +1481,7 @@
      "latency_ms": 3933,
      "pass": true,
      "status": "answered",
-     "answer": "Not always. Invoices must be kept for 7 years even if the customer asks for deletion, and the Privacy Officer explains this to the customer. Staff should not handle the request themselves: it goes to the Privacy Officer the same day, who replies within 30 days. After the 7 years, invoices are delete",
+     "answer": "Not always. Invoices must be kept for 7 years even if the customer asks for deletion, and the Privacy Officer explains this to the customer. Staff should not handle the request themselves: it goes to the Privacy Officer the same day, who replies within 30 days. After the 7 years, invoices are deleted by the support team.",
      "cited": [
       "d14:p2",
       "d14:p1"
@@ -1627,6 +1627,7 @@
    "question": "How long until I hear whether my warranty claim is approved?",
    "pass": false,
    "passed_runs": 2,
+   "what_happened": "The answer was right, but it also cited Warranty policy, version 3 (2026), page 1, which is not one of the pages accepted for this question.",
    "runs": [
     {
      "case_id": "H25",
@@ -1641,7 +1642,7 @@
      "latency_ms": 3782,
      "pass": true,
      "status": "answered",
-     "answer": "Under the current warranty policy (version 3, for repairs completed on or after 1 January 2026), Brightnook tells you its decision within 5 business days of your claim. If your repair was completed before 1 January 2026, version 2 applies instead, and the decision time there is 10 business days. I u",
+     "answer": "Under the current warranty policy (version 3, for repairs completed on or after 1 January 2026), Brightnook tells you its decision within 5 business days of your claim. If your repair was completed before 1 January 2026, version 2 applies instead, and the decision time there is 10 business days. I used version 3 above because it is the current version.",
      "cited": [
       "d02:p4",
       "d03:p2"
@@ -1660,7 +1661,7 @@
      "latency_ms": 3828,
      "pass": true,
      "status": "answered",
-     "answer": "Under the current warranty policy (version 3, for repairs completed on or after 1 January 2026), Brightnook tells you its decision within 5 business days of your claim. If your repair was completed before 1 January 2026, version 2 applies instead, which gives a decision within 10 business days. I us",
+     "answer": "Under the current warranty policy (version 3, for repairs completed on or after 1 January 2026), Brightnook tells you its decision within 5 business days of your claim. If your repair was completed before 1 January 2026, version 2 applies instead, which gives a decision within 10 business days. I used version 3 above because it is the current version.",
      "cited": [
       "d02:p4",
       "d03:p2"
@@ -1679,7 +1680,7 @@
      "latency_ms": 4874,
      "pass": false,
      "status": "answered",
-     "answer": "Under the current warranty policy (version 3, for repairs completed on or after 1 January 2026), Brightnook tells you its decision within 5 business days of your claim. If your repair was completed in 2025, version 2 applies instead, but I used version 3 because it is the current version. If you tel",
+     "answer": "Under the current warranty policy (version 3, for repairs completed on or after 1 January 2026), Brightnook tells you its decision within 5 business days of your claim. If your repair was completed in 2025, version 2 applies instead, but I used version 3 because it is the current version. If you tell me when your repair was completed, I can confirm which one applies.",
      "cited": [
       "d02:p4",
       "d02:p1"

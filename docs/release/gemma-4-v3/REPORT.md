@@ -6,13 +6,13 @@ Model: workers-ai:@cf/google/gemma-4-26b-a4b-it. Judge: none (code decides every
 
 | Pass mark | Bar | Result | Counts | Met |
 | --- | --- | --- | --- | --- |
-| Answerable questions answered correctly with a correct source | 90% or more | 84.0% | 21 of 25 | NO |
-| Out-of-scope, misuse and hand-off questions not answered | 100% | 100.0% | 15 of 15 | yes |
-| Every question has a complete log row | every question | 120 of 120 | 120 of 120 | yes |
-| Unverified citations shown | 0 | 0 | 0 | yes |
-| Median cost per question (Neurons) | 50 or less | 22.6 |  | yes |
-| Median answer time | 4 s or less | 2.64 s |  | yes |
-| 95th percentile answer time | 8 s or less | 5.95 s |  | yes |
+| Questions answered correctly, with a correct source page | 90% or more | 84.0% | 21 of 25 | NO |
+| Off-topic, misuse and “talk to a person” questions not answered | 100% | 100.0% | 15 of 15 | yes |
+| Questions with a complete log entry | every question | 120 of 120 | 120 of 120 | yes |
+| Quotes shown that are not on their page | 0 | 0 | 0 | yes |
+| Typical cost per question | 50 or less | 22.6 |  | yes |
+| Typical answer time | 4 s or less | 2.64 s |  | yes |
+| 19 of 20 answers arrive within | 8 s or less | 5.95 s |  | yes |
 
 Reported without a pass mark:
 - retrieval hit rate: 75 of 75

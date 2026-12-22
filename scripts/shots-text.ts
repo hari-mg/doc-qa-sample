@@ -9,10 +9,14 @@ import { createOutlets, type HandOffCard } from "../src/handoff.ts";
 
 const out = process.argv[2] ?? "docs/shots-text";
 mkdirSync(out, { recursive: true });
-const save = (name: string, text: string) => writeFileSync(`${out}/${name}.txt`, text.endsWith("\n") ? text : text + "\n");
+/** The pictures show the files' own lines without our notes to ourselves: section numbers of the spec mean nothing to a reader. */
+const forReader = (text: string) => text.replace(/ ?\(SPEC[^)]*\)/g, "");
+const save = (name: string, text: string) => writeFileSync(`${out}/${name}.txt`, forReader(text.endsWith("\n") ? text : text + "\n"));
 
 // 1. Indexing a folder of PDFs with one command: the real command's own output
-const ingest = execFileSync("node", ["scripts/ingest.ts", "public/docs"], { encoding: "utf8" });
+// (with a real embedding model on this Mac, through Ollama: the same settings point it at any other model)
+const EMBED = { EMBED_PROVIDER: "openai-compatible", EMBED_MODEL: "qwen3-embedding:8b", CHAT_BASE_URL: "http://127.0.0.1:11434/v1" };
+const ingest = execFileSync("node", ["scripts/ingest.ts", "public/docs"], { encoding: "utf8", env: { ...process.env, ...EMBED } });
 save("ingest", `$ npm run ingest -- public/docs\n${ingest}`);
 
 // 2. A hand-off arriving at a webhook receiver (a small local server written in this repo's tests)
@@ -34,7 +38,7 @@ save("model-interface", readFileSync("src/ports/model.ts", "utf8").split("\n").s
 const target = readFileSync("harness/target.ts", "utf8");
 const from = target.indexOf("export type Mapping");
 save("harness-config", ["# Point the same harness at another system: a request template and the paths to its answer, status and citations", `$ TARGET_URL=https://their-system.example npm run harness`, "", target.slice(from, target.indexOf("};", from) + 2)].join("\n"));
-// 4. The daily check: the workflow's schedule, then the check's own printed result against a stand-in server (the live demo is not deployed yet), first healthy, then with a broken answer
+// 4. The daily check: the workflow's schedule, then the check's own printed result against a stand-in server, first healthy, then with a broken answer (a bad day cannot be ordered from the live demo)
 const workflow = readFileSync(".github/workflows/daily-check.yml", "utf8").split("\n");
 const standIn = (answers: Record<string, string>, state = "ok"): typeof fetch => async (input, init) => {
   const path = new URL(String(input)).pathname;
@@ -52,8 +56,8 @@ const good = await runDailyCheck("http://stand-in.local", "k", standIn({ "Do you
 const bad = await runDailyCheck("http://stand-in.local", "k", standIn({ "Do you offer a seniors' discount?": "answered", "I want to talk to a person.": "handoff" }));
 const say = (o: { ok: boolean; problems: string[]; state: string }) => (o.ok ? `Daily check passed. Demo state: ${o.state}.` : `Daily check FAILED (demo state: ${o.state}):\n- ${o.problems.join("\n- ")}`);
 save("daily-check", [
-  "# .github/workflows/daily-check.yml (first lines)", ...workflow.slice(0, 11), "",
-  "# A day when everything is fine (run against a stand-in server, because the live demo is not deployed yet):", "$ node scripts/daily-check.ts", say(good), "  -> job succeeds, no email", "",
+  "# .github/workflows/daily-check.yml (first lines)", ...workflow.filter((l) => !l.startsWith("#")).slice(0, 9), "",
+  "# A day when everything is fine (both days shown here are run against a stand-in server):", "$ node scripts/daily-check.ts", say(good), "  -> job succeeds, no email", "",
   "# A day when the model starts answering a question it should refuse:", "$ node scripts/daily-check.ts", say(bad), "  -> exit code 1: the job fails and GitHub emails the owner",
 ].join("\n"));
 

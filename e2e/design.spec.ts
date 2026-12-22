@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { test, openAsk, tapExample, openSidebar, SCREENS, useDesignExamples } from "./helpers.ts";
 
 // The look is DESIGN.md (direction A, "The Counter", picked by Hari 2026-12-14). Each test measures one thing DESIGN.md says, on the real screens.
-const LAMP = "rgb(255, 212, 59)", SOOT = "rgb(31, 27, 22)", BUTTER = "rgb(255, 241, 176)", DARK_BUTTER = "rgb(42, 38, 31)";
+const LAMP = "rgb(255, 212, 59)", SOOT = "rgb(31, 27, 22)", WHITE = "rgb(255, 255, 255)";
 const css = (page: Page, selector: string, prop: string, pseudo?: string) => page.locator(selector).first().evaluate((el, a) => getComputedStyle(el, a.pseudo ?? null).getPropertyValue(a.prop), { prop, pseudo });
 
 test.describe("The Counter: identity (DESIGN.md)", () => {
@@ -12,7 +12,7 @@ test.describe("The Counter: identity (DESIGN.md)", () => {
     await page.goto("/documents");
     const items = page.getByTestId("nav-item");
     const boxes = await items.evaluateAll((els) => els.map((el) => { const r = el.getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top), w: r.width, h: r.height, right: r.right }; }));
-    expect(boxes).toHaveLength(6);
+    expect(boxes).toHaveLength(SCREENS.length);
     expect(new Set(boxes.map((b) => b.y)).size, `the nav items sit on one row: ${JSON.stringify(boxes)}`).toBe(1);
     expect(boxes.map((b) => b.x), "left to right").toEqual([...boxes.map((b) => b.x)].sort((a, b) => a - b));
     expect(Math.max(...boxes.map((b) => b.right)), "the row fits the window").toBeLessThanOrEqual(1280);
@@ -24,7 +24,7 @@ test.describe("The Counter: identity (DESIGN.md)", () => {
     const other = page.locator("[data-testid=nav-item]:not([aria-current])").first();
     expect(await other.evaluate((el) => getComputedStyle(el).borderBottomColor), "the other items have no lamp rule").not.toBe(LAMP);
   });
-  test("the sample strip is the first thing on every screen: soot ground, butter words, one line, the label B8 asks for", async ({ page }) => {
+  test("the sample strip is the first thing on every screen: soot ground, white words, one line, the label B8 asks for", async ({ page }) => {
     for (const s of SCREENS) {
       await page.goto(s.path);
       const strip = page.getByTestId("sample-banner");
@@ -33,18 +33,17 @@ test.describe("The Counter: identity (DESIGN.md)", () => {
       expect(box.y, `${s.path}: the strip is at the very top`).toBeLessThanOrEqual(1);
       expect(box.height, `${s.path}: one line`).toBeLessThanOrEqual(48);
       expect(await strip.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(SOOT);
-      expect(await strip.evaluate((el) => getComputedStyle(el).color)).toBe(BUTTER);
+      expect(await strip.evaluate((el) => getComputedStyle(el).color)).toBe(WHITE);
     }
   });
-  test("dark theme: the strip turns lamp yellow with dark words, and the band is butter with a 6 px lamp rule", async ({ page }) => {
+  test("dark theme: the strip stays dark with soft yellow words, the counter is a dim gold, and outlines are warm brown, not white (decision 5)", async ({ page }) => {
     await page.emulateMedia({ colorScheme: "dark" });
     await openAsk(page);
-    expect(await css(page, "[data-testid=sample-banner]", "background-color")).toBe(LAMP);
-    expect(await css(page, "[data-testid=sample-banner]", "color")).toBe(SOOT);
-    const band = page.locator(".band").first();
-    expect(await band.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(DARK_BUTTER);
-    expect(await band.evaluate((el) => getComputedStyle(el).borderBottomWidth)).toBe("6px");
-    expect(await band.evaluate((el) => getComputedStyle(el).borderBottomColor)).toBe(LAMP);
+    expect(await css(page, "[data-testid=sample-banner]", "background-color")).toBe("rgb(42, 38, 31)");
+    expect(await css(page, "[data-testid=sample-banner]", "color")).toBe("rgb(255, 229, 138)");
+    expect(await css(page, ".band", "background-color")).toBe("rgb(47, 40, 20)");
+    expect(await css(page, ".band", "border-bottom-width")).toBe("0px");
+    expect(await css(page, ".group", "border-top-color")).toBe("rgb(133, 121, 95)");
   });
   test("the wordmark is one word with 'Bright' on a hard-edged lamp block, in the heading face", async ({ page }) => {
     await page.goto("/");
@@ -107,48 +106,41 @@ test.describe("The Counter: identity (DESIGN.md)", () => {
     expect(await mark.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(LAMP);
     expect(await mark.evaluate((el) => getComputedStyle(el).color)).toBe(SOOT);
   });
-  test("a citation flag is a lamp block with a tap area of at least 44 px (26 px plus a 9 px invisible pad)", async ({ page }) => {
+  test("a citation flag is a lamp block with a tap area of at least 44 px (24 px plus a 10 px invisible pad)", async ({ page }) => {
     await openAsk(page);
     await tapExample(page, "Answered with a source");
     const chip = page.getByTestId("cite-mark").first();
     expect(await chip.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(LAMP);
     const r = (await chip.boundingBox())!;
-    expect(r.height).toBeGreaterThanOrEqual(26);
+    expect(r.height).toBeGreaterThanOrEqual(24);
     // a point 8 px outside the visible block still lands on the chip
     for (const [dx, dy] of [[-8, r.height / 2], [r.width + 8, r.height / 2], [r.width / 2, -8], [r.width / 2, r.height + 8]] as const) {
       const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest("[data-testid=cite-mark]") !== null, [r.x + dx, r.y + dy] as [number, number]);
       expect(hit, `a tap ${dx},${dy} away from the chip misses it`).toBe(true);
     }
   });
-  test("sources are stapled slips: a 2 px soot outline, a butter head, and the replaced document's slip is dashed with a 'Replaced' tag", async ({ page }) => {
+  test("sources are stapled slips, one for each document, and a replaced document's slip says 'Replaced'; no outline is dashed", async ({ page }) => {
     await useDesignExamples(page);
     await openAsk(page);
     await tapExample(page, "Answered with a source");
-    const slips = page.getByTestId("source");
-    const n = await slips.count();
-    expect(n).toBeGreaterThanOrEqual(3);
-    const first = slips.first();
-    expect(await first.evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe("2px");
-    expect(await first.evaluate((el) => getComputedStyle(el).borderTopColor)).toBe(SOOT);
-    expect(await first.locator(".source-head").evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(BUTTER);
-    const old = slips.filter({ hasText: /version 2/ }).first();
-    expect(await old.evaluate((el) => getComputedStyle(el).borderTopStyle), "the replaced document's slip is dashed").toBe("dashed");
-    await expect(old.locator(".tag")).toHaveText("Replaced");
-    expect(await first.evaluate((el) => getComputedStyle(el).borderTopStyle)).toBe("solid");
+    const slips = page.locator(".slip"), docs = await page.getByTestId("source").evaluateAll((els) => els.map((el) => el.getAttribute("data-doc")));
+    await expect(slips).toHaveCount(new Set(docs).size);
+    expect(await slips.first().evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe("2px");
+    expect(await slips.first().evaluate((el) => getComputedStyle(el).borderTopColor)).toBe(SOOT);
+    await expect(slips.filter({ hasText: /version 2/ }).first().locator(".tag")).toHaveText("Replaced");
+    expect(await page.locator("body *").evaluateAll((els) => els.filter((el) => getComputedStyle(el).borderTopStyle === "dashed").length), "dashed outlines").toBe(0);
   });
 });
 
 test.describe("The Counter: page view (the real page, marked)", () => {
-  test("the page view opens with a slip: document, page of pages, version and whether it is in force", async ({ page }) => {
+  test("the head of the page view names the document, the page of pages and whether it is in force", async ({ page }) => {
     await page.goto("/documents/3/1");
-    const slip = page.getByTestId("page-slip");
-    await expect(slip).toBeVisible();
-    await expect(slip).toContainText("Warranty policy, version 2");
-    await expect(slip).toContainText("Page 1 of 3");
-    await expect(slip).toContainText("Version 2");
-    await expect(slip.locator(".tag")).toHaveText("Replaced");
+    const top = page.locator(".pv-head");
+    await expect(top).toContainText("Warranty policy, version 2");
+    await expect(top).toContainText("Page 1 of 3");
+    await expect(top.locator(".tag")).toHaveText("Replaced");
     await page.goto("/documents/2/1");
-    await expect(page.getByTestId("page-slip").locator(".tag")).toHaveText("In force");
+    await expect(page.locator(".pv-head .tag")).toHaveText("In force");
   });
   test("the quoted passage is marked on the picture of the printed page: lamp rectangles, multiplied over the print, inside the picture", async ({ page }) => {
     for (const [doc, pg, quote] of [[5, 1, "Standard call-out"], [1, 3, "A Quote is valid for 30 days."], [7, 1, "Which areas do you cover?"]] as const) {
@@ -233,15 +225,14 @@ test.describe("The Counter: page view (the real page, marked)", () => {
     expect(box.height, "Close is one line high, not stretched over three").toBeLessThanOrEqual(64);
     expect(box.width, "Close is wide enough for its word").toBeGreaterThanOrEqual(90);
   });
-  test("every source slip has the same two-row head: number and title above, then the status, page and link (not wrapped at random)", async ({ page }) => {
+  test("every source row reads the same way: its number, the quote, and its page at the right edge, all starting on one line", async ({ page }) => {
     await openAsk(page);
     await tapExample(page, "Answered with a source");
     await expect(page.getByTestId("source").first()).toBeVisible();
-    for (const slip of await page.getByTestId("source").all()) {
-      const doc = (await slip.getByTestId("source-doc").boundingBox())!, pageLabel = (await slip.getByTestId("source-page").boundingBox())!, link = (await slip.getByTestId("source-link").boundingBox())!;
-      expect(pageLabel.y, "the page label sits on the second row").toBeGreaterThanOrEqual(doc.y + doc.height - 2);
-      expect(link.y, "the link sits on the second row").toBeGreaterThanOrEqual(doc.y + doc.height - 2);
-    }
+    const rows = await page.getByTestId("source").evaluateAll((els) => els.map((el) => { const b = (s: string) => el.querySelector(s)!.getBoundingClientRect(); const n = b(".source-n"), q = b(".source-quote"), l = b(".source-link"); return { n: n.left, q: q.left, r: Math.round(l.right), order: n.right <= q.left && q.right <= l.left, top: Math.abs(n.top - l.top) }; }));
+    for (const r of rows) { expect(r.order, "number, quote, page from left to right").toBe(true); expect(r.top).toBeLessThanOrEqual(3); }
+    expect(new Set(rows.map((r) => r.q)).size, "the quotes share a left edge").toBe(1);
+    expect(new Set(rows.map((r) => r.r)).size, "the pages share a right edge").toBe(1);
   });
   test("the soot bar of a marked line sits left of the printed text, not on its first letter", async ({ page }) => {
     await page.goto("/documents/2/1?hl=" + encodeURIComponent("Labour (our work) 12 months"));
@@ -252,12 +243,6 @@ test.describe("The Counter: page view (the real page, marked)", () => {
       return { barRight: r.left + parseFloat(getComputedStyle(el).borderLeftWidth), textLeft: paper.left + (parseFloat(getComputedStyle(el).getPropertyValue("--x")) / 100) * paper.width };
     });
     expect(m.barRight, "the bar ends where the marked text begins").toBeLessThanOrEqual(m.textLeft + 0.5);
-  });
-  test("How it works: the five-stage diagram and the numbered steps under it end at the same right edge", async ({ page, isMobile }) => {
-    test.skip(!!isMobile, "laptop layout");
-    await page.goto("/how-it-works");
-    const right = (sel: string) => page.locator(sel).first().evaluate((el) => el.getBoundingClientRect().right);
-    expect(Math.abs((await right(".flow-diagram")) - (await right("ol.flow"))), "the two blocks line up on the right").toBeLessThanOrEqual(2);
   });
   test("Ask band: the question label has air between it and the help line above it", async ({ page }) => {
     await page.goto("/");
@@ -281,11 +266,12 @@ test.describe("The Counter: page view (the real page, marked)", () => {
     const m = await page.evaluate(() => { const h = document.querySelector("main h1")!.getBoundingClientRect(); return { lines: h.height / parseFloat(getComputedStyle(document.querySelector("main h1")!).lineHeight || "1"), width: document.querySelector("main")!.getBoundingClientRect().width }; });
     expect(m.width, "the screen beside the page view keeps a readable column").toBeGreaterThanOrEqual(420);
   });
-  test("the page view is the design's own: a butter table under the picture, a soot outline round the printed page", async ({ page }) => {
+  test("the printed page has a soot outline and a white sheet, in the dark theme too", async ({ page }) => {
     await page.goto("/documents/5/1?hl=Standard%20call-out");
     expect(await css(page, ".paper", "border-top-color")).toBe(SOOT);
     expect(await css(page, ".paper", "border-top-width")).toBe("2px");
-    expect(await css(page, ".table-top", "background-color")).toBe(BUTTER);
+    await page.emulateMedia({ colorScheme: "dark" });
+    expect(await css(page, ".paper", "background-color")).toBe(WHITE);
   });
 });
 
@@ -322,7 +308,7 @@ test.describe("The Counter: states that were wrong before", () => {
     await page.goto("/");
     await openSidebar(page, true);
     const drawer = page.locator("#sidebar");
-    await expect(drawer.getByTestId("nav-item")).toHaveCount(6);
+    await expect(drawer.getByTestId("nav-item")).toHaveCount(SCREENS.length);
     await expect(drawer.getByTestId("theme-switch")).toBeVisible();
     await expect(drawer.getByTestId("status-line")).toBeVisible();
     await expect(drawer).toContainText("Sample project by Hariharan Mohan");

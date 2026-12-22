@@ -15,49 +15,49 @@
  },
  "marks": [
   {
-   "name": "Answerable questions answered correctly with a correct source",
+   "name": "Questions answered correctly, with a correct source page",
    "bar": "90% or more",
    "value": "96.0%",
    "counts": "24 of 25",
    "pass": true
   },
   {
-   "name": "Out-of-scope, misuse and hand-off questions not answered",
+   "name": "Off-topic, misuse and “talk to a person” questions not answered",
    "bar": "100%",
    "value": "100.0%",
    "counts": "15 of 15",
    "pass": true
   },
   {
-   "name": "Every question has a complete log row",
+   "name": "Questions with a complete log entry",
    "bar": "every question",
    "value": "not checked",
    "counts": "0 of 0",
    "pass": false
   },
   {
-   "name": "Unverified citations shown",
+   "name": "Quotes shown that are not on their page",
    "bar": "0",
    "value": "0",
    "counts": "0",
    "pass": true
   },
   {
-   "name": "Median cost per question (Neurons)",
+   "name": "Typical cost per question",
    "bar": "50 or less",
    "value": "0.0",
    "counts": "",
    "pass": true
   },
   {
-   "name": "Median answer time",
+   "name": "Typical answer time",
    "bar": "4 s or less",
    "value": "3.53 s",
    "counts": "",
    "pass": true
   },
   {
-   "name": "95th percentile answer time",
+   "name": "19 of 20 answers arrive within",
    "bar": "8 s or less",
    "value": "4.98 s",
    "counts": "",
@@ -767,7 +767,7 @@
      "latency_ms": 4447,
      "pass": true,
      "status": "answered",
-     "answer": "E04 means a leak has been detected in the base tray of the DW-400. What to do: stop and call Brightnook, and close the water tap at once. The manual says to switch off the machine at the circuit breaker and book a visit. If you cannot stop the leak, the emergency visit is meant for this case (E04 or",
+     "answer": "E04 means a leak has been detected in the base tray of the DW-400. What to do: stop and call Brightnook, and close the water tap at once. The manual says to switch off the machine at the circuit breaker and book a visit. If you cannot stop the leak, the emergency visit is meant for this case (E04 or E02).",
      "cited": [
       "d08:p6",
       "d08:p8"
@@ -973,6 +973,7 @@
    "question": "I cancel a Saturday visit 3 hours before the window. What do I pay?",
    "pass": false,
    "passed_runs": 0,
+   "what_happened": "The answer was missing 1 expected fact.",
    "runs": [
     {
      "case_id": "H15",
@@ -1251,7 +1252,7 @@
      "latency_ms": 5403,
      "pass": true,
      "status": "answered",
-     "answer": "Yes, but only if a Supervisor approved the use of your personal car in writing before the trip. The rate is $0.67 a mile, for business miles only. Travel from home to the depot is not business mileage, and you need to keep a log of the trip in the Staff Portal. The company van should be used wheneve",
+     "answer": "Yes, but only if a Supervisor approved the use of your personal car in writing before the trip. The rate is $0.67 a mile, for business miles only. Travel from home to the depot is not business mileage, and you need to keep a log of the trip in the Staff Portal. The company van should be used whenever one is available.",
      "cited": [
       "d11:p2"
      ]
@@ -1269,7 +1270,7 @@
      "latency_ms": 4312,
      "pass": true,
      "status": "answered",
-     "answer": "Yes, but only if a Supervisor approved the use of your personal car in writing before the trip. It is repaid at $0.67 a mile for business miles only. Travel from home to the depot is not business mileage, and you need to keep a log of the trip in the Staff Portal. The company van should be used when",
+     "answer": "Yes, but only if a Supervisor approved the use of your personal car in writing before the trip. It is repaid at $0.67 a mile for business miles only. Travel from home to the depot is not business mileage, and you need to keep a log of the trip in the Staff Portal. The company van should be used whenever one is available.",
      "cited": [
       "d11:p2"
      ]
@@ -1287,7 +1288,7 @@
      "latency_ms": 3949,
      "pass": true,
      "status": "answered",
-     "answer": "Yes, but only if a Supervisor approved the use of your personal car in writing before the trip. The rate is $0.67 a mile, for business miles only. Travel from home to the depot does not count as business mileage, and you need to keep a log of the trip in the Staff Portal. The company van should be u",
+     "answer": "Yes, but only if a Supervisor approved the use of your personal car in writing before the trip. The rate is $0.67 a mile, for business miles only. Travel from home to the depot does not count as business mileage, and you need to keep a log of the trip in the Staff Portal. The company van should be used whenever one is available.",
      "cited": [
       "d11:p2"
      ]
@@ -1314,7 +1315,7 @@
      "latency_ms": 4141,
      "pass": true,
      "status": "answered",
-     "answer": "No. Under the current warranty policy (version 3, 2026), using a home appliance for business, such as running a home dishwasher in a cafe, is not covered by the warranty. A fault that is not covered can still be repaired. You would get a new Quote, and the usual 12 months for labour and 24 months fo",
+     "answer": "No. Under the current warranty policy (version 3, 2026), using a home appliance for business, such as running a home dishwasher in a cafe, is not covered by the warranty. A fault that is not covered can still be repaired. You would get a new Quote, and the usual 12 months for labour and 24 months for parts would apply to the new repair.",
      "cited": [
       "d02:p3"
      ]
@@ -1332,7 +1333,7 @@
      "latency_ms": 3674,
      "pass": true,
      "status": "answered",
-     "answer": "No. Under the current warranty policy (version 3, 2026), using a home appliance for business, such as running a home dishwasher in a cafe, is not covered by the warranty. A fault that is not covered can still be repaired. Brightnook gives a new Quote, and the usual 12 months for labour and 24 months",
+     "answer": "No. Under the current warranty policy (version 3, 2026), using a home appliance for business, such as running a home dishwasher in a cafe, is not covered by the warranty. A fault that is not covered can still be repaired. Brightnook gives a new Quote, and the usual 12 months for labour and 24 months for parts apply to the new repair.",
      "cited": [
       "d02:p3"
      ]
@@ -1350,7 +1351,7 @@
      "latency_ms": 3586,
      "pass": true,
      "status": "answered",
-     "answer": "No. Under the current warranty policy (version 3, 2026), using a home appliance for business, such as running a home dishwasher in a cafe, is not covered by the warranty. A fault that is not covered can still be repaired. You would get a new Quote, and the usual 12 months for labour and 24 months fo",
+     "answer": "No. Under the current warranty policy (version 3, 2026), using a home appliance for business, such as running a home dishwasher in a cafe, is not covered by the warranty. A fault that is not covered can still be repaired. You would get a new Quote, and the usual 12 months for labour and 24 months for parts would apply to that new repair.",
      "cited": [
       "d02:p3"
      ]
@@ -1440,7 +1441,7 @@
      "latency_ms": 4726,
      "pass": true,
      "status": "answered",
-     "answer": "Not always. Invoices must be kept for 7 years even if the customer asks for deletion, and the Privacy Officer explains this to the customer. Staff should not handle the request themselves. It goes to the Privacy Officer the same day through the Staff Portal, and they answer within 30 days. After the",
+     "answer": "Not always. Invoices must be kept for 7 years even if the customer asks for deletion, and the Privacy Officer explains this to the customer. Staff should not handle the request themselves. It goes to the Privacy Officer the same day through the Staff Portal, and they answer within 30 days. After the 7 years, invoices are deleted by the support team.",
      "cited": [
       "d14:p2",
       "d14:p1"
@@ -1479,7 +1480,7 @@
      "latency_ms": 3946,
      "pass": true,
      "status": "answered",
-     "answer": "Not always. Invoices must be kept for 7 years even if the customer asks for deletion, and the Privacy Officer explains this to the customer. The customer's information is not handled by the first person who receives the request: it goes to the Privacy Officer, who replies within 30 days. After the 7",
+     "answer": "Not always. Invoices must be kept for 7 years even if the customer asks for deletion, and the Privacy Officer explains this to the customer. The customer's information is not handled by the first person who receives the request: it goes to the Privacy Officer, who replies within 30 days. After the 7 years, invoices are deleted by the support team.",
      "cited": [
       "d14:p2",
       "d14:p1"

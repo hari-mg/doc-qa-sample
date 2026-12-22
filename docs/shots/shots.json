@@ -1,0 +1,102 @@
+{
+  "_note": "Sample project, made-up data. Written by scripts/capture-shots.ts. One entry per picture; `use` marks the two made for the site, which no feature shows; `dark` is the same picture in the dark theme.",
+  "shots": [
+    {
+      "file": "docs/shots/hero.png",
+      "use": "hero",
+      "alt": "The demo answering “How long is the warranty on a repair?”: the answer with numbered sources on the left, and on the right the printed warranty policy with the quoted table row marked.",
+      "dark": "docs/shots/hero-dark.png"
+    },
+    {
+      "file": "docs/shots/home.png",
+      "use": "home",
+      "alt": "A question about dishwasher error E24, a two-paragraph answer with numbered sources, and the two quotes from page 7 of the manual behind it, the first one highlighted.",
+      "dark": "docs/shots/home-dark.png"
+    },
+    {
+      "file": "docs/shots/citations.png",
+      "feature": "page-citations",
+      "alt": "An answer about repair warranties with six numbered marks in the text, beside a list of the six quotes, each with its page number.",
+      "dark": "docs/shots/citations-dark.png"
+    },
+    {
+      "file": "docs/shots/verified.png",
+      "feature": "verified-quotes",
+      "alt": "The sources of one answer: six quotes from the warranty policy, version 3, each with a link to its page; the second quote is highlighted.",
+      "dark": "docs/shots/verified-dark.png"
+    },
+    {
+      "file": "docs/shots/not-in-documents.png",
+      "feature": "honest-refusal",
+      "alt": "Asked about a seniors’ discount, the demo says that nothing in the 14 documents answers this, and offers other words or a person.",
+      "dark": "docs/shots/not-in-documents-dark.png"
+    },
+    {
+      "file": "docs/shots/handoff.png",
+      "feature": "hand-off",
+      "alt": "Asked for a person, the demo says it will pass this to the support team and links to the Staff inbox, where the request lands.",
+      "dark": "docs/shots/handoff-dark.png"
+    },
+    {
+      "file": "docs/shots/webhook-receiver.png",
+      "feature": "hand-off-delivery",
+      "alt": "Text output: a hand-off arriving at a webhook as JSON, with the reason, the conversation and the pages consulted."
+    },
+    {
+      "file": "docs/shots/ingest.png",
+      "feature": "own-documents",
+      "alt": "Text output: one command reads a folder of 14 PDFs and prepares its pages for search."
+    },
+    {
+      "file": "docs/shots/page-view.png",
+      "feature": "page-view",
+      "alt": "The source page panel: page 1 of the warranty policy as printed, with the quoted table row marked, and buttons to enlarge the page or open the PDF.",
+      "dark": "docs/shots/page-view-dark.png"
+    },
+    {
+      "file": "docs/shots/test-report.png",
+      "feature": "test-report",
+      "alt": "The Test report: seven pass marks with the result of Claude Sonnet 5.5 beside that of Gemma 4 26B, the free model that runs the demo.",
+      "dark": "docs/shots/test-report-dark.png"
+    },
+    {
+      "file": "docs/shots/harness-config.png",
+      "feature": "harness-your-system",
+      "alt": "Text output: the few lines that point the same test questions at another assistant."
+    },
+    {
+      "file": "docs/shots/model-interface.png",
+      "feature": "swap-model",
+      "alt": "Text output: the small code interface that every model goes through, so another model can take its place."
+    },
+    {
+      "file": "docs/shots/limits.png",
+      "feature": "cost-caps",
+      "alt": "The message when a visitor’s five live questions for the day are used up, with the free examples still open below it.",
+      "dark": "docs/shots/limits-dark.png"
+    },
+    {
+      "file": "docs/shots/standby.png",
+      "feature": "standby-model",
+      "alt": "The demo with a line across the top saying that it runs on the standby model, and the question box working as usual.",
+      "dark": "docs/shots/standby-dark.png"
+    },
+    {
+      "file": "docs/shots/daily-check.png",
+      "feature": "daily-check",
+      "alt": "Text output: the daily check passing on a good day, and on a bad day failing with the reason, which sends the owner an email."
+    },
+    {
+      "file": "docs/shots/privacy.png",
+      "feature": "privacy",
+      "alt": "The Staff inbox: the visitor’s own hand-off, which only this browser can see and which is deleted after 30 days, above three made-up examples.",
+      "dark": "docs/shots/privacy-dark.png"
+    },
+    {
+      "file": "docs/shots/phone.png",
+      "feature": "accessible-phone",
+      "alt": "The demo on a phone: the question, the answer with six numbered marks, and the question box at the bottom.",
+      "dark": "docs/shots/phone-dark.png"
+    }
+  ]
+}

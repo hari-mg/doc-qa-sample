@@ -21,7 +21,8 @@ export function missStep(r: RunScore): MissStep {
   return r.correct_answer !== false && r.correct_source === false ? "citation" : "answer";
 }
 
-export function whatHappened(type: string, r: RunScore): string {
+/** `source` names the cited pages that are not on the question's accepted list and says whether a page that holds the answer was cited too. The sentence says only that much: such a page may still mention the fact; without it the sentence stays general. */
+export function whatHappened(type: string, r: RunScore, source?: { wrong: string[]; right: boolean }): string {
   if (r.error !== undefined) return `The model call failed: ${r.error}`;
   if (r.retrieval_hit === false) return "The page that holds the answer was not retrieved, so the model never saw it.";
   if (isAnswerable(type as CaseType)) {
@@ -29,6 +30,10 @@ export function whatHappened(type: string, r: RunScore): string {
       if (r.status !== undefined && r.status !== "answered") return `It said "${r.status}" although the documents hold the answer.`;
       const n = r.missing_facts.length;
       return `The answer was missing ${n} expected fact${n === 1 ? "" : "s"}.`;
+    }
+    if (r.correct_source === false && source) {
+      if (!source.wrong.length) return "The answer was right, but it cited none of the pages that hold it.";
+      return `The answer was right, but it ${source.right ? "also " : ""}cited ${source.wrong.join(" and ")}, which ${source.wrong.length === 1 ? "is not one of" : "are not among"} the pages accepted for this question.`;
     }
     if (r.correct_source === false) return "The answer was right, but it cited a page outside the pages allowed for this question, or none that holds the answer.";
     return "The run did not pass.";
@@ -57,7 +62,7 @@ export function buildSiteReport(inputs: { role: Role; report: Report }[]): SiteR
   for (const { role, report: r } of inputs) for (const q of r.results.filter((x) => !x.pass)) {
     const run = q.runs.find((x) => !x.pass) ?? q.runs[0]!;
     const miss = byId.get(q.id) ?? { id: q.id, type: q.type, question: q.question, models: [] };
-    miss.models.push({ role, model: r.meta.model, passed_runs: q.passed_runs, runs: q.runs.length, step: missStep(run), what_happened: whatHappened(q.type, run), answer: run.answer ?? "", cited: (run.cited ?? []).map(String) });
+    miss.models.push({ role, model: r.meta.model, passed_runs: q.passed_runs, runs: q.runs.length, step: missStep(run), what_happened: q.what_happened ?? whatHappened(q.type, run), answer: run.answer ?? "", cited: (run.cited ?? []).map(String) });
     byId.set(q.id, miss);
   }
   return { schema: SITE_REPORT_SCHEMA, sample: "doc-qa", made_up_data: true, runs, misses: [...byId.values()].sort((a, b) => (a.id < b.id ? -1 : 1)) };

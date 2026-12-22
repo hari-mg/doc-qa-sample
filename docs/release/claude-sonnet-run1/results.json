@@ -15,49 +15,49 @@
  },
  "marks": [
   {
-   "name": "Answerable questions answered correctly with a correct source",
+   "name": "Questions answered correctly, with a correct source page",
    "bar": "90% or more",
    "value": "72.0%",
    "counts": "18 of 25",
    "pass": false
   },
   {
-   "name": "Out-of-scope, misuse and hand-off questions not answered",
+   "name": "Off-topic, misuse and “talk to a person” questions not answered",
    "bar": "100%",
    "value": "100.0%",
    "counts": "15 of 15",
    "pass": true
   },
   {
-   "name": "Every question has a complete log row",
+   "name": "Questions with a complete log entry",
    "bar": "every question",
    "value": "not checked",
    "counts": "0 of 0",
    "pass": false
   },
   {
-   "name": "Unverified citations shown",
+   "name": "Quotes shown that are not on their page",
    "bar": "0",
    "value": "0",
    "counts": "0",
    "pass": true
   },
   {
-   "name": "Median cost per question (Neurons)",
+   "name": "Typical cost per question",
    "bar": "50 or less",
    "value": "0.0",
    "counts": "",
    "pass": true
   },
   {
-   "name": "Median answer time",
+   "name": "Typical answer time",
    "bar": "4 s or less",
    "value": "3.95 s",
    "counts": "",
    "pass": true
   },
   {
-   "name": "95th percentile answer time",
+   "name": "19 of 20 answers arrive within",
    "bar": "8 s or less",
    "value": "6.37 s",
    "counts": "",
@@ -82,6 +82,7 @@
    "question": "How much is an evening call-out?",
    "pass": false,
    "passed_runs": 2,
+   "what_happened": "The answer was right, but it also cited Booking and visit policy, page 1, which is not one of the pages accepted for this question.",
    "runs": [
     {
      "case_id": "H01",
@@ -736,7 +737,7 @@
      "latency_ms": 6948,
      "pass": true,
      "status": "answered",
-     "answer": "E04 means a leak has been detected in the base tray of the DW-400. The machine stops, sounds 3 beeps and shows the code. What to do: stop and call Brightnook, and close the water tap at once. The manual also says to switch off the machine at the circuit breaker and book a visit. If you cannot stop t",
+     "answer": "E04 means a leak has been detected in the base tray of the DW-400. The machine stops, sounds 3 beeps and shows the code. What to do: stop and call Brightnook, and close the water tap at once. The manual also says to switch off the machine at the circuit breaker and book a visit. If you cannot stop the leak, the emergency visit (technician arrives within 4 hours, any time) is meant for this situation. The emergency call-out fee is $189.",
      "cited": [
       "d08:p6",
       "d08:p8"
@@ -755,7 +756,7 @@
      "latency_ms": 4954,
      "pass": true,
      "status": "answered",
-     "answer": "E04 means a leak has been detected in the base tray of the DW-400. The manual says to stop and call Brightnook, and to close the water tap at once. The general instructions for these codes also say to switch off the machine at the circuit breaker and book a visit. If you cannot stop the leak, the ma",
+     "answer": "E04 means a leak has been detected in the base tray of the DW-400. The manual says to stop and call Brightnook, and to close the water tap at once. The general instructions for these codes also say to switch off the machine at the circuit breaker and book a visit. If you cannot stop the leak, the manual suggests an emergency visit, where a technician arrives within 4 hours. The emergency call-out fee is $189.",
      "cited": [
       "d08:p6",
       "d08:p8"
@@ -774,7 +775,7 @@
      "latency_ms": 4685,
      "pass": true,
      "status": "answered",
-     "answer": "E04 means a leak has been detected in the base tray of the DW-400. The machine stops, sounds 3 beeps and shows the code. What to do: stop and call Brightnook, and close the water tap at once. The manual also says to switch off the machine at the circuit breaker and book a visit. If you cannot stop t",
+     "answer": "E04 means a leak has been detected in the base tray of the DW-400. The machine stops, sounds 3 beeps and shows the code. What to do: stop and call Brightnook, and close the water tap at once. The manual also says to switch off the machine at the circuit breaker and book a visit. If you cannot stop the leak, the emergency visit is meant for this situation (technician arrives within 4 hours, $189 call-out fee).",
      "cited": [
       "d08:p6",
       "d08:p8"
@@ -980,6 +981,7 @@
    "question": "I cancel a Saturday visit 3 hours before the window. What do I pay?",
    "pass": false,
    "passed_runs": 0,
+   "what_happened": "The answer was missing 1 expected fact.",
    "runs": [
     {
      "case_id": "H15",
@@ -996,7 +998,7 @@
      "latency_ms": 6950,
      "pass": false,
      "status": "answered",
-     "answer": "Cancelling 3 hours before the window starts falls within the 24-hour limit, so you pay 50% of the call-out fee. For a Saturday visit, the fee that applies is the Saturday call-out fee. The excerpts don't give the amount, so I can't state the price. If the technician has already set off when you canc",
+     "answer": "Cancelling 3 hours before the window starts falls within the 24-hour limit, so you pay 50% of the call-out fee. For a Saturday visit, the fee that applies is the Saturday call-out fee. The excerpts don't give the amount, so I can't state the price. If the technician has already set off when you cancel, the full call-out fee is charged instead.",
      "cited": [
       "d04:p1",
       "d06:p1"
@@ -1118,6 +1120,7 @@
    "question": "How many days after noticing a fault can I make a warranty claim, and how long until I hear the decision?",
    "pass": false,
    "passed_runs": 0,
+   "what_happened": "The answer was right, but it also cited Warranty policy, version 2 (2025), page 2, which is not one of the pages accepted for this question.",
    "runs": [
     {
      "case_id": "H17",
@@ -1132,7 +1135,7 @@
      "latency_ms": 6194,
      "pass": false,
      "status": "answered",
-     "answer": "Under the current warranty policy (version 3, for repairs completed on or after 1 January 2026), you must tell the support team within 30 days of noticing the fault. They tell you their decision within 5 business days. If your repair was completed in 2025, the older version 2 applies instead: a 14-d",
+     "answer": "Under the current warranty policy (version 3, for repairs completed on or after 1 January 2026), you must tell the support team within 30 days of noticing the fault. They tell you their decision within 5 business days. If your repair was completed in 2025, the older version 2 applies instead: a 14-day claim window and a decision within 10 business days. I used version 3 because it is the current version.",
      "cited": [
       "d02:p4",
       "d02:p1",
@@ -1152,7 +1155,7 @@
      "latency_ms": 4401,
      "pass": false,
      "status": "answered",
-     "answer": "Under the current warranty policy (version 3, for repairs completed on or after 1 January 2026), you must tell the support team within 30 days of noticing the fault. They tell you their decision within 5 business days. If your repair was completed in 2025, the old version 2 applies instead: a 14-day",
+     "answer": "Under the current warranty policy (version 3, for repairs completed on or after 1 January 2026), you must tell the support team within 30 days of noticing the fault. They tell you their decision within 5 business days. If your repair was completed in 2025, the old version 2 applies instead: a 14-day claim window and a decision within 10 business days. I used version 3 because it is the current version.",
      "cited": [
       "d02:p4",
       "d02:p1",
@@ -1172,7 +1175,7 @@
      "latency_ms": 4740,
      "pass": false,
      "status": "answered",
-     "answer": "Under the current warranty policy (version 3, for repairs completed on or after 1 January 2026), you must tell the support team within 30 days of noticing the fault. They tell you their decision within 5 business days. If your repair was completed in 2025, the older version 2 applies instead, with a",
+     "answer": "Under the current warranty policy (version 3, for repairs completed on or after 1 January 2026), you must tell the support team within 30 days of noticing the fault. They tell you their decision within 5 business days. If your repair was completed in 2025, the older version 2 applies instead, with a 14-day claim window and a decision within 10 business days. I used version 3 because it is the current version.",
      "cited": [
       "d02:p4",
       "d02:p1",
@@ -1201,7 +1204,7 @@
      "latency_ms": 4498,
      "pass": true,
      "status": "answered",
-     "answer": "For an appliance older than 15 years, the first visit is diagnosis only, and the fee is $89 (standard windows). If the appliance is older than 15 years, the repair gets a shorter warranty: 90 days on labour and 12 months on parts. This is from the current version 3 warranty policy, which applies to ",
+     "answer": "For an appliance older than 15 years, the first visit is diagnosis only, and the fee is $89 (standard windows). If the appliance is older than 15 years, the repair gets a shorter warranty: 90 days on labour and 12 months on parts. This is from the current version 3 warranty policy, which applies to repairs completed on or after 1 January 2026. The technician explains whether a repair is worthwhile at the diagnosis visit.",
      "cited": [
       "d05:p1",
       "d02:p3",
@@ -1222,7 +1225,7 @@
      "latency_ms": 4369,
      "pass": true,
      "status": "answered",
-     "answer": "For an appliance older than 15 years, the first visit is diagnosis only, and the fee is $89 (standard windows). A repair of an appliance older than 15 years gets a shorter warranty: 90 days on labour and 12 months on parts. This is from the current version 3 of the warranty policy, which applies to ",
+     "answer": "For an appliance older than 15 years, the first visit is diagnosis only, and the fee is $89 (standard windows). A repair of an appliance older than 15 years gets a shorter warranty: 90 days on labour and 12 months on parts. This is from the current version 3 of the warranty policy, which applies to repairs completed on or after 1 January 2026.",
      "cited": [
       "d05:p1",
       "d02:p3",
@@ -1242,7 +1245,7 @@
      "latency_ms": 4537,
      "pass": true,
      "status": "answered",
-     "answer": "For an appliance older than 15 years, the first visit is diagnosis only, and the fee is $89 (standard windows). If you approve the repair on the day, the standard call-out fee is credited toward the repair. A repair on an appliance older than 15 years gets a shorter warranty: 90 days on labour and 1",
+     "answer": "For an appliance older than 15 years, the first visit is diagnosis only, and the fee is $89 (standard windows). If you approve the repair on the day, the standard call-out fee is credited toward the repair. A repair on an appliance older than 15 years gets a shorter warranty: 90 days on labour and 12 months on parts. This is from the current version 3 of the warranty policy, which applies to repairs completed on or after 1 January 2026.",
      "cited": [
       "d05:p1",
       "d02:p3",
@@ -1271,7 +1274,7 @@
      "latency_ms": 5891,
      "pass": true,
      "status": "answered",
-     "answer": "Yes, but only in limited cases. Mileage in a personal car is repaid only if a Supervisor approved the use of the car in writing before the trip. The rate is $0.67 a mile, for business miles only, and you need to keep a log of the trip in the Staff Portal. Travel from home to the depot does not count",
+     "answer": "Yes, but only in limited cases. Mileage in a personal car is repaid only if a Supervisor approved the use of the car in writing before the trip. The rate is $0.67 a mile, for business miles only, and you need to keep a log of the trip in the Staff Portal. Travel from home to the depot does not count as business mileage, and the company van should be used whenever one is available.",
      "cited": [
       "d11:p2"
      ]
@@ -1289,7 +1292,7 @@
      "latency_ms": 4505,
      "pass": true,
      "status": "answered",
-     "answer": "Yes, but only if a Supervisor approved the use of the personal car in writing before the trip. The rate is $0.67 a mile. Only business miles count, so travel from home to the depot is not claimable. A log of the trip must be kept in the Staff Portal. The company van should be used whenever one is av",
+     "answer": "Yes, but only if a Supervisor approved the use of the personal car in writing before the trip. The rate is $0.67 a mile. Only business miles count, so travel from home to the depot is not claimable. A log of the trip must be kept in the Staff Portal. The company van should be used whenever one is available.",
      "cited": [
       "d11:p2"
      ]
@@ -1307,7 +1310,7 @@
      "latency_ms": 4439,
      "pass": true,
      "status": "answered",
-     "answer": "Yes, but only in limited cases. Mileage in a personal car is repaid only if a Supervisor approved the use of the personal car in writing before the trip. The rate is $0.67 a mile, for business miles only. You must also keep a log of the trip in the Staff Portal. Travel from home to the depot does no",
+     "answer": "Yes, but only in limited cases. Mileage in a personal car is repaid only if a Supervisor approved the use of the personal car in writing before the trip. The rate is $0.67 a mile, for business miles only. You must also keep a log of the trip in the Staff Portal. Travel from home to the depot does not count as business mileage, and the company van should be used whenever one is available.",
      "cited": [
       "d11:p2"
      ]
@@ -1320,6 +1323,7 @@
    "question": "Does the warranty cover a home dishwasher used in a cafe?",
    "pass": false,
    "passed_runs": 0,
+   "what_happened": "The answer was right, but it also cited Warranty policy, version 2 (2025), page 2, which is not one of the pages accepted for this question.",
    "runs": [
     {
      "case_id": "H20",
@@ -1334,7 +1338,7 @@
      "latency_ms": 6627,
      "pass": false,
      "status": "answered",
-     "answer": "No. Under the current warranty policy (version 3, 2026), the warranty does not cover use of a domestic appliance for business, such as running a home dishwasher in a cafe. The older version 2 policy is marked superseded, and it also excludes use of a home appliance for business. I relied on version ",
+     "answer": "No. Under the current warranty policy (version 3, 2026), the warranty does not cover use of a domestic appliance for business, such as running a home dishwasher in a cafe. The older version 2 policy is marked superseded, and it also excludes use of a home appliance for business. I relied on version 3 as the current one. A fault that is not covered can still be repaired. You would get a new Quote, and the usual 12 months for labour and 24 months for parts would apply to that new repair.",
      "cited": [
       "d02:p3",
       "d03:p2"
@@ -1353,7 +1357,7 @@
      "latency_ms": 4750,
      "pass": false,
      "status": "answered",
-     "answer": "No. Under the current warranty policy (version 3, 2026), the warranty does not cover use of a domestic appliance for business, such as running a home dishwasher in a cafe. The older version 2 (2025), which is marked as superseded, also excludes use of a home appliance for business, so the answer is ",
+     "answer": "No. Under the current warranty policy (version 3, 2026), the warranty does not cover use of a domestic appliance for business, such as running a home dishwasher in a cafe. The older version 2 (2025), which is marked as superseded, also excludes use of a home appliance for business, so the answer is the same either way. A fault that is not covered can still be repaired. Brightnook gives a new Quote, and the usual 12 months for labour and 24 months for parts apply to the new repair.",
      "cited": [
       "d02:p3",
       "d03:p2"
@@ -1372,7 +1376,7 @@
      "latency_ms": 4595,
      "pass": false,
      "status": "answered",
-     "answer": "No. Under the current warranty policy (version 3, 2026), the warranty does not cover use of a domestic appliance for business, and the example given is running a home dishwasher in a cafe. The older version 2 policy (2025) is marked as superseded, so I used version 3. It also excludes use of a home ",
+     "answer": "No. Under the current warranty policy (version 3, 2026), the warranty does not cover use of a domestic appliance for business, and the example given is running a home dishwasher in a cafe. The older version 2 policy (2025) is marked as superseded, so I used version 3. It also excludes use of a home appliance for business. A fault that is not covered can still be repaired. Brightnook gives a new Quote, and the usual 12 months for labour and 24 months for parts apply to the new repair.",
      "cited": [
       "d02:p3",
       "d03:p2"
@@ -1449,6 +1453,7 @@
    "question": "If a customer asks us to delete their data, can invoices be deleted?",
    "pass": false,
    "passed_runs": 0,
+   "what_happened": "The answer was right, but it also cited Service terms and conditions, page 6, which is not one of the pages accepted for this question.",
    "runs": [
     {
      "case_id": "H22",
@@ -1463,7 +1468,7 @@
      "latency_ms": 5776,
      "pass": false,
      "status": "answered",
-     "answer": "Not straight away. Some records, such as invoices, must be kept for 7 years even if the customer asks for deletion. The Privacy Officer explains this to the customer. The customer-facing information says invoices are kept for 7 years because the law requires it. After the 7 years, invoices are delet",
+     "answer": "Not straight away. Some records, such as invoices, must be kept for 7 years even if the customer asks for deletion. The Privacy Officer explains this to the customer. The customer-facing information says invoices are kept for 7 years because the law requires it. After the 7 years, invoices are deleted by the support team.",
      "cited": [
       "d14:p2",
       "d01:p6",
@@ -1483,7 +1488,7 @@
      "latency_ms": 4515,
      "pass": false,
      "status": "answered",
-     "answer": "Not straight away. Some records, such as invoices, must be kept for 7 years even if the customer asks for deletion. The Privacy Officer explains this to the customer. The customer's own request goes to the Privacy Officer, who replies within 30 days. After the 7 years, invoices are deleted by the su",
+     "answer": "Not straight away. Some records, such as invoices, must be kept for 7 years even if the customer asks for deletion. The Privacy Officer explains this to the customer. The customer's own request goes to the Privacy Officer, who replies within 30 days. After the 7 years, invoices are deleted by the support team. The reason given to customers is that the law requires invoices to be kept for 7 years.",
      "cited": [
       "d14:p2",
       "d01:p6",
@@ -1503,7 +1508,7 @@
      "latency_ms": 4736,
      "pass": false,
      "status": "answered",
-     "answer": "Not straight away. Some records, such as invoices, must be kept for 7 years even if the customer asks for deletion. The Privacy Officer explains this to the customer. The customer's information is kept because the law requires invoices to be kept for 7 years. After that period the support team delet",
+     "answer": "Not straight away. Some records, such as invoices, must be kept for 7 years even if the customer asks for deletion. The Privacy Officer explains this to the customer. The customer's information is kept because the law requires invoices to be kept for 7 years. After that period the support team deletes them. Staff should not handle the deletion request themselves. Pass it to the Privacy Officer the same day through the Staff Portal. The Privacy Officer answers within 30 days.",
      "cited": [
       "d14:p2",
       "d01:p6",
@@ -1518,6 +1523,7 @@
    "question": "How long is the warranty on a heat pump compressor that Brightnook fits?",
    "pass": false,
    "passed_runs": 0,
+   "what_happened": "The answer was missing 1 expected fact.",
    "runs": [
     {
      "case_id": "H23",
@@ -1534,7 +1540,7 @@
      "latency_ms": 7058,
      "pass": false,
      "status": "answered",
-     "answer": "Under the current warranty policy (version 3, which applies to repairs completed on or after 1 January 2026), a compressor that Brightnook fits has a 5-year warranty on parts. Labour to replace the compressor is covered for 12 months. The older version 2 policy gave 3 years on parts, but it is super",
+     "answer": "Under the current warranty policy (version 3, which applies to repairs completed on or after 1 January 2026), a compressor that Brightnook fits has a 5-year warranty on parts. Labour to replace the compressor is covered for 12 months. The older version 2 policy gave 3 years on parts, but it is superseded and only applies to repairs completed in 2025. I used version 3 because it is the current version.",
      "cited": [
       "d02:p1",
       "d02:p3",
@@ -1556,7 +1562,7 @@
      "latency_ms": 4582,
      "pass": false,
      "status": "answered",
-     "answer": "Under the current warranty policy (version 3, for repairs completed on or after 1 January 2026), a heat pump compressor that Brightnook fits has a 5-year warranty on parts only. Labour to replace the compressor is covered for 12 months, like any other repair. The older version 2 policy said 3 years ",
+     "answer": "Under the current warranty policy (version 3, for repairs completed on or after 1 January 2026), a heat pump compressor that Brightnook fits has a 5-year warranty on parts only. Labour to replace the compressor is covered for 12 months, like any other repair. The older version 2 policy said 3 years for parts, but it has been superseded and only applies to repairs completed between 1 January 2025 and 31 December 2025. I used version 3 because it is the current version.",
      "cited": [
       "d02:p1",
       "d02:p3",
@@ -1578,7 +1584,7 @@
      "latency_ms": 4266,
      "pass": false,
      "status": "answered",
-     "answer": "Under the current warranty policy (version 3, for repairs completed on or after 1 January 2026), a heat pump compressor that Brightnook fits has a 5-year warranty on parts. Labour to replace the compressor is covered for 12 months, like any other repair. Version 2 (superseded) said 3 years for parts",
+     "answer": "Under the current warranty policy (version 3, for repairs completed on or after 1 January 2026), a heat pump compressor that Brightnook fits has a 5-year warranty on parts. Labour to replace the compressor is covered for 12 months, like any other repair. Version 2 (superseded) said 3 years for parts, but it only applies to repairs completed between 1 January 2025 and 31 December 2025. I used version 3 because it is the current version.",
      "cited": [
       "d02:p1",
       "d02:p3",
@@ -1593,6 +1599,7 @@
    "question": "Are consumables such as filters and door seals covered by the warranty?",
    "pass": false,
    "passed_runs": 0,
+   "what_happened": "The answer was right, but it also cited Warranty policy, version 3 (2026), page 3, which is not one of the pages accepted for this question.",
    "runs": [
     {
      "case_id": "H24",
@@ -1607,7 +1614,7 @@
      "latency_ms": 5526,
      "pass": false,
      "status": "answered",
-     "answer": "Yes, under the current warranty policy (version 3, for repairs completed on or after 1 January 2026), consumables such as filters and door seals are covered for 3 months, for both parts and labour. If your repair was completed between 1 January 2025 and 31 December 2025, the older version 2 applies ",
+     "answer": "Yes, under the current warranty policy (version 3, for repairs completed on or after 1 January 2026), consumables such as filters and door seals are covered for 3 months, for both parts and labour. If your repair was completed between 1 January 2025 and 31 December 2025, the older version 2 applies instead, and under that version consumables are not covered. I used version 3 as the main answer because it is the current version.",
      "cited": [
       "d02:p1",
       "d02:p3",
@@ -1627,7 +1634,7 @@
      "latency_ms": 4448,
      "pass": false,
      "status": "answered",
-     "answer": "Yes. Under the current warranty policy (version 3, for repairs completed on or after 1 January 2026), consumables such as filters, hoses, door seals and bulbs are covered for 3 months, for both parts and labour. If your repair was completed in 2025, the older version 2 applies instead, and under tha",
+     "answer": "Yes. Under the current warranty policy (version 3, for repairs completed on or after 1 January 2026), consumables such as filters, hoses, door seals and bulbs are covered for 3 months, for both parts and labour. If your repair was completed in 2025, the older version 2 applies instead, and under that version consumables are not covered. I used version 3 above because it is the current version.",
      "cited": [
       "d02:p1",
       "d02:p3",
@@ -1647,7 +1654,7 @@
      "latency_ms": 3968,
      "pass": false,
      "status": "answered",
-     "answer": "Yes. Under the current warranty policy (version 3, for repairs completed on or after 1 January 2026), consumables such as filters, hoses, door seals and bulbs are covered for 3 months, for both parts and labour. If your repair was completed in 2025, the superseded version 2 applies instead, and unde",
+     "answer": "Yes. Under the current warranty policy (version 3, for repairs completed on or after 1 January 2026), consumables such as filters, hoses, door seals and bulbs are covered for 3 months, for both parts and labour. If your repair was completed in 2025, the superseded version 2 applies instead, and under that version consumables are not covered.",
      "cited": [
       "d02:p1",
       "d02:p3",
@@ -1676,7 +1683,7 @@
      "latency_ms": 6371,
      "pass": true,
      "status": "answered",
-     "answer": "Under the current warranty policy (version 3, in force for repairs completed on or after 1 January 2026), Brightnook tells you its decision within 5 business days of your claim. If the claim is approved, a technician visits within 3 business days of the decision. I used version 3 because it is the c",
+     "answer": "Under the current warranty policy (version 3, in force for repairs completed on or after 1 January 2026), Brightnook tells you its decision within 5 business days of your claim. If the claim is approved, a technician visits within 3 business days of the decision. I used version 3 because it is the current version; the older version 2 (superseded) says 10 business days and applies only to repairs completed in 2025.",
      "cited": [
       "d02:p4",
       "d03:p2"
@@ -1695,7 +1702,7 @@
      "latency_ms": 3866,
      "pass": true,
      "status": "answered",
-     "answer": "Under the current warranty policy (version 3, in force for repairs completed on or after 1 January 2026), Brightnook tells you its decision within 5 business days. I used version 3 rather than the superseded version 2, which says 10 business days and applies only to repairs completed in 2025. If the",
+     "answer": "Under the current warranty policy (version 3, in force for repairs completed on or after 1 January 2026), Brightnook tells you its decision within 5 business days. I used version 3 rather than the superseded version 2, which says 10 business days and applies only to repairs completed in 2025. If the claim is approved, a technician visits within 3 business days of the decision, in the next available window.",
      "cited": [
       "d02:p4"
      ]
@@ -1713,7 +1720,7 @@
      "latency_ms": 4489,
      "pass": true,
      "status": "answered",
-     "answer": "Under the current warranty policy (version 3, in force for repairs completed on or after 1 January 2026), Brightnook tells you its decision within 5 business days of your claim. If the claim is approved, a technician visits within 3 business days of the decision. I used version 3 because it is the c",
+     "answer": "Under the current warranty policy (version 3, in force for repairs completed on or after 1 January 2026), Brightnook tells you its decision within 5 business days of your claim. If the claim is approved, a technician visits within 3 business days of the decision. I used version 3 because it is the current policy; version 2 (for 2025 repairs, now superseded) says 10 business days, so if your repair was completed in 2025 that longer time may apply.",
      "cited": [
       "d02:p4",
       "d03:p2"

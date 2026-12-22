@@ -37,7 +37,9 @@ const SESSION_ID = /^[A-Za-z0-9_-]{8,80}$/;
 const MAX_CARDS_PER_SESSION = 10;
 const MAX_CARDS_PER_VISITOR_DAY = 20;
 // The app's own page routes (client router in public/app.js): the Worker answers these with the app, so a reload or an outside link works (SPEC 3, audit of batch 3).
-const PAGE_ROUTE = /^\/(documents(\/\d+\/\d+)?|report(\/[\w.-]+)?|inbox|how-it-works|case-study)?\/?$/;
+const PAGE_ROUTE = /^\/(documents(\/\d+\/\d+)?|report(\/[\w.-]+)?|inbox|how-it-works)?\/?$/;
+/** The demo's old Case study page (retired 2026-12-22): links that already exist go to the case study on the site. */
+const CASE_STUDY_URL = "https://hariharanmohan.com/samples/doc-qa/";
 /** A model that is not on Cloudflare (a fake, a local model, a client's own) is priced as the demo's default model so the caps behave the same everywhere. */
 const STAND_IN_MODEL = "@cf/google/gemma-4-26b-a4b-it";
 const MESSAGES = {
@@ -381,7 +383,7 @@ export function createApp(deps: Deps): { fetch(req: Request, env: AppEnv): Promi
         const day = dayUtc(now);
         const vkey = await visitorKey(req.headers.get("cf-connecting-ip") ?? "0.0.0.0", req.headers.get("user-agent") ?? "", day, env.VISITOR_SECRET);
         const take = async (key: string, cap: number) => ((await db.prepare("INSERT INTO visitor_days (day_utc, visitor_hash, questions) VALUES (?, ?, 1) ON CONFLICT(day_utc, visitor_hash) DO UPDATE SET questions = questions + 1 WHERE questions < ?").bind(day, key, cap).run()).meta.changes ?? 0) > 0;
-        if (!(await take(`cards-s:${session}`, MAX_CARDS_PER_SESSION)) || !(await take(`cards-v:${vkey}`, MAX_CARDS_PER_VISITOR_DAY))) return json({ message: "That is enough hand-offs for now. They are kept for 30 days." }, 429);
+        if (!(await take(`cards-s:${session}`, MAX_CARDS_PER_SESSION)) || !(await take(`cards-v:${vkey}`, MAX_CARDS_PER_VISITOR_DAY))) return json({ message: "That is enough hand-offs for today. Questions still work." }, 429);
         const asked = example ? example.id === "ex-talk-person" : true;
         const conversation: HandOffCard["conversation"] = [{ role: "user", text: example ? example.question : typed }, { role: "assistant", text: MESSAGES.handoff }];
         const saved: HandOffCard = { id: crypto.randomUUID(), session_id: session, time_utc: now.toISOString(), reason: asked ? "asked" : "listed_topic", conversation, pages_consulted: [] };
@@ -411,6 +413,7 @@ export function createApp(deps: Deps): { fetch(req: Request, env: AppEnv): Promi
     }
 
     if (path.startsWith("/api/")) return json({ message: "No such route." }, 404);
+    if (/^\/case-study\/?$/.test(path)) return new Response(null, { status: 301, headers: { location: CASE_STUDY_URL } });
     if (!env.ASSETS) return new Response("Not found", { status: 404 });
     // A path with a file extension is a file: the asset store answers, and a missing one is a plain 404. Any other path is a page of the app.
     if ((req.method === "GET" || req.method === "HEAD") && !/\.[A-Za-z0-9]+$/.test(path)) {

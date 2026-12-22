@@ -31,6 +31,16 @@ describe("DESIGN.md itself", () => {
     expect(contrast(design.dark.soot!, design.dark.lamp!)).toBeLessThan(3);
     expect(contrast(design.dark["on-lamp"]!, design.dark.lamp!)).toBeGreaterThanOrEqual(4.5);
   });
+  it("what is seen but is not text on a solid colour passes too: outlines 3:1, and the dark theme's see-through highlight 4.5:1 over its paper", () => {
+    for (const t of ["light", "dark"] as const) for (const ground of ["paper", "band"]) expect(contrast(design[t].edge!, design[t][ground]!), `${t} edge on ${ground}`).toBeGreaterThanOrEqual(3);
+    const [r, g, b, a] = design.dark.hl!.match(/[\d.]+/g)!.map(Number) as [number, number, number, number], paper = [1, 3, 5].map((i) => parseInt(design.dark.paper!.slice(i, i + 2), 16));
+    const mixed = `#${[r, g, b].map((c, i) => Math.round(c * a + paper[i]! * (1 - a)).toString(16).padStart(2, "0")).join("")}`;
+    expect(contrast(design.dark["hl-ink"]!, mixed)).toBeCloseTo(7.87, 1);
+  });
+  it("one text scale (decision 1, 2026-12-22): normal text and quotes 16, the answer 18, the page heading 28 to 40", () => {
+    expect(design.sizes).toMatchObject({ body: "1rem", lead: "1.125rem", display: "clamp(1.75rem, 1rem + 2.2vw, 2.5rem)" });
+    expect(Object.values(design.sizes).filter((v) => /^[\d.]+rem$/.test(v)).every((v) => parseFloat(v) >= 0.8125 && parseFloat(v) <= 1.625)).toBe(true);
+  });
   it("reads the front matter the way the checks assume", () => {
     expect((parseFrontMatter(md).rounded as Record<string, string>).slip).toBe("12px");
     expect(design.durations).toEqual(["150ms", "200ms", "1200ms"]);

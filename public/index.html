@@ -16,7 +16,7 @@
 <div id="app" class="app" data-testid="app-root">
   <a class="skip" href="#main">Skip to the content</a>
 
-  <div class="sample-banner" data-testid="sample-banner"><span>Sample project with made-up data.<span class="wide-only"> Brightnook Home Services is not a real company.</span></span> <a href="https://hariharanmohan.com/samples/doc-qa/"><span class="wide-only">Read the case study</span><span class="narrow-only">Case study</span></a></div>
+  <aside class="sample-banner" data-testid="sample-banner" aria-label="About this demo"><span>Sample project with made-up data.<span class="wide-only"> Brightnook Home Services is not a real company.</span></span> <a href="https://hariharanmohan.com/samples/doc-qa/"><span class="wide-only">Read the case study</span><span class="narrow-only">Case study</span></a></aside>
   <div class="standby-banner" data-testid="standby-banner" role="status" hidden></div>
 
   <header class="topbar">
@@ -27,8 +27,7 @@
   </header>
 
   <aside class="sidebar" id="sidebar" aria-label="Menu">
-    <button type="button" class="drawer-close" data-testid="drawer-close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-    <div class="brand"><div class="brand-name"><span class="sw">Bright</span>nook Q&amp;A</div><div class="drawer-sub">Sample, made-up company</div></div>
+    <div class="brand"><div class="brand-name"><span class="sw">Bright</span>nook</div><button type="button" class="drawer-close" data-testid="drawer-close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg><span>Close</span></button><div class="drawer-sub">Brightnook Home Services is not a real company.</div></div>
     <nav aria-label="Main" id="nav"></nav>
     <div class="sidebar-foot" id="sidebar-foot">
       <fieldset class="theme-switch" data-testid="theme-switch">
@@ -43,7 +42,7 @@
         <p class="status-label"><a href="/how-it-works" data-testid="status-label">Daily self-check</a></p>
         <p class="status-line" data-testid="status-line" role="status">Checking the demo&hellip;</p>
       </div>
-      <p class="byline"><a href="/case-study">Sample project by Hariharan Mohan</a></p>
+      <p class="byline"><a href="https://hariharanmohan.com/samples/doc-qa/">Sample project by Hariharan Mohan</a></p>
     </div>
   </aside>
   <div class="scrim" id="scrim" hidden></div>

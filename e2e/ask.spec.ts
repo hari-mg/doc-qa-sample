@@ -9,7 +9,7 @@ test.describe("asking (SPEC 3.1)", () => {
     await tapExample(page, "Answered with a source");
     // Visitor wording (control room, 2026-12-13): plain words, and no claim of a release until a release run has written one.
     // The saved answers come from the working model's release run (2026-12-17), so the note says so, in plain words: the date and "Claude Sonnet 5.5", not the adapter's label.
-    await expect(page.getByTestId("saved-note")).toHaveText("Example answer, saved from the 2026-12-17 release (Claude Sonnet 5.5). It did not use one of your live questions.");
+    await expect(page.getByTestId("saved-note")).toHaveText("Saved example, answered by Claude Sonnet 5.5 on 17 December 2026.");
     await expect(page.getByTestId("answer")).not.toContainText(/claude-code|hand-written|saved in advance/i);
     expect(live).toBe(0);
   });
@@ -24,7 +24,7 @@ test.describe("asking (SPEC 3.1)", () => {
     await openAsk(page);
     await tapExample(page, "Answered with a source");
     await expect(page.getByTestId("saved-note")).toContainText("written for this demo");
-    await expect(page.getByTestId("saved-note")).not.toContainText("release");
+    await expect(page.getByTestId("saved-note")).not.toContainText("answered by");
     await page.unroute("**/api/examples");
     // the same example as a release run would write it: another model name and date
     await page.route("**/api/examples", async (r) => {
@@ -34,7 +34,7 @@ test.describe("asking (SPEC 3.1)", () => {
     });
     await page.goto("/");
     await tapExample(page, "Answered with a source");
-    await expect(page.getByTestId("saved-note")).toContainText("2027-01-05 release (some-model)");
+    await expect(page.getByTestId("saved-note")).toHaveText("Saved example, answered by some-model on 5 January 2027.");
     await expect(page.getByTestId("saved-note")).not.toContainText("written for this demo");
   });
   test("the featured answer cites three sources, and each [n] is a tappable chip that marks its source card as active", async ({ page }) => {
@@ -57,6 +57,7 @@ test.describe("asking (SPEC 3.1)", () => {
     await openAsk(page);
     await tapExample(page, "Not in the documents");
     await expect(page.getByTestId("saved-note")).toBeVisible();
+    await expect(page.getByTestId("ask-live"), "the button says what it spends").toHaveText(/^Ask this live \(uses 1 of your \d\)$/);
     await page.getByTestId("answer").getByTestId("ask-live").click();
     await expect(page.getByTestId("saved-note")).toHaveCount(0);
     await expect(page.getByTestId("answer")).toBeVisible();
@@ -65,8 +66,9 @@ test.describe("asking (SPEC 3.1)", () => {
     await openAsk(page);
     await tapExample(page, "Answered with a source");
     const source = page.getByTestId("source").first();
-    await expect(source.getByTestId("source-doc")).not.toBeEmpty();
-    await expect(source.getByTestId("source-page")).toContainText(/page \d+/i);
+    await expect(page.locator(".slip").first().getByTestId("source-doc")).not.toBeEmpty();
+    await expect(source.getByTestId("source-link")).toHaveText(/^Page \d+$/);
+    await expect(source.getByTestId("source-link"), "a screen reader hears which document and which source").toHaveAccessibleName(/^Open page \d+ of .+, source \d$/);
     await expect(source.getByTestId("source-quote")).not.toBeEmpty();
     await expect(page.getByText("Sources", { exact: true }).first()).toBeVisible();
   });

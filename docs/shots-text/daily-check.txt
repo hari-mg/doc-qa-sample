@@ -1,6 +1,4 @@
 # .github/workflows/daily-check.yml (first lines)
-# The daily check (SPEC section 11, Choice 5). Runs in the private repo; the harness key and the demo's address are Actions secrets.
-# The minute is odd on purpose: GitHub can drop jobs queued at the start of the hour.
 name: daily-check
 on:
   schedule:
@@ -8,10 +6,10 @@ on:
   workflow_dispatch:
     inputs:
       fail_on_purpose:
-        description: "Fail on purpose, once, to prove GitHub's failure email arrives (SPEC section 11)"
+        description: "Fail on purpose, once, to prove GitHub's failure email arrives"
         type: boolean
 
-# A day when everything is fine (run against a stand-in server, because the live demo is not deployed yet):
+# A day when everything is fine (both days shown here are run against a stand-in server):
 $ node scripts/daily-check.ts
 Daily check passed. Demo state: ok.
   -> job succeeds, no email

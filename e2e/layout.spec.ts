@@ -20,6 +20,7 @@ test.describe("layout (layer B)", () => {
     await openAsk(page);
     await tapExample(page, "Answered with a source");
     await page.getByTestId("source-link").first().click();
+    await expect(page.getByTestId("page-view")).toBeVisible();
     const chat = (await page.getByTestId("answer").boundingBox())!;
     const view = (await page.getByTestId("page-view").boundingBox())!;
     expect(chat.width).toBeGreaterThanOrEqual(560);
@@ -78,8 +79,8 @@ test.describe("layout (layer B)", () => {
         await page.waitForTimeout(50);
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${s.name} at ${width}`).toBe(true);
       }
-      // the page view and the case study too, and the Menu button must not break its word across lines
-      for (const path of ["/documents/1/3?hl=Quote", "/case-study"]) {
+      // the page view too, and the Menu button must not break its word across lines
+      for (const path of ["/documents/1/3?hl=Quote"]) {
         await page.goto(path);
         await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
         await page.waitForTimeout(80);

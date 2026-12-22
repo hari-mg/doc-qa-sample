@@ -1,5 +1,5 @@
 $ npm run ingest -- public/docs
-index   doc-qa-fake-hash-256   (embedder fake:hash-256, 256 numbers per chunk)
+index   doc-qa-openai-compatible-qwen3-embedding-8b   (embedder openai-compatible:qwen3-embedding:8b, 4096 numbers per chunk)
 doc  1    6 pages     8 chunks
 doc  2    4 pages     4 chunks
 doc  3    3 pages     3 chunks
@@ -14,4 +14,4 @@ doc 11    3 pages     5 chunks
 doc 12    4 pages     6 chunks
 doc 13    3 pages     4 chunks
 doc 14    2 pages     3 chunks
-done: 14 documents, 60 pages, 79 chunks in 0.1 s (every chunk stays inside one page)
+done: 14 documents, 60 pages, 79 chunks in 22.8 s (every chunk stays inside one page)

@@ -89,7 +89,7 @@ describe("limits and fallbacks (SPEC 3.4)", () => {
     for (let i = 0; i < 5; i++) { const r = await ask(deps, QUESTION); expectBuilt(r); expect(r.status).toBe(200); }
     const sixth = await ask(deps, QUESTION);
     expect(sixth.status).toBe(429);
-    expect((await sixth.json() as { message: string }).message).toBe("You've used today's 5 live questions. They reset in 5 h (00:00 UTC). The examples still work.");
+    expect((await sixth.json() as { message: string }).message).toBe("You've used today's 5 live questions. They reset in 5 hours (00:00 UTC). The examples still work.");
     expect(chat.calls).toBe(5);
   });
   it("each live answer reports how many live questions are left today, and saved examples do not spend one", async () => {
@@ -137,7 +137,7 @@ describe("limits and fallbacks (SPEC 3.4)", () => {
     const r = await ask(deps, QUESTION, { env: { DEMO_DAILY_NEURON_CAP: "1" } });
     expectBuilt(r);
     expect(r.status).toBe(503);
-    expect((await r.json() as { message: string }).message).toBe("Live questions are paused for today. They restart in 5 h (00:00 UTC). The examples still work.");
+    expect((await r.json() as { message: string }).message).toBe("Live questions are paused for today. They restart in 5 hours (00:00 UTC). The examples still work.");
     expect((await call(deps, "GET", "/api/examples")).status).toBe(200);
   });
   it("treats QuotaExceeded from the account as paused, with no retry", async () => {

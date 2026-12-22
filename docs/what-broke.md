@@ -67,8 +67,8 @@ Reading each miss against the PDF text showed some were the case set's faults: a
 
 ### 8. The log mark can only be measured on the demo model
 
-- **What happens:** "every question has a complete log row" cannot be scored on the Claude run, which goes through a separate adapter and writes no row in the app's log.
-- **Change:** the report shows that mark, and the cost and speed marks, as "Measured on the demo run" on the Claude run, and measures them on the free demo model's own run.
+- **What happens:** "questions with a complete log entry" cannot be scored on the Claude run, which goes through a separate adapter and writes no row in the app's log.
+- **Change:** the report shows that mark, and the cost and speed marks, as "Demo only" on the Claude run, and measures them on the free demo model's own run.
 - **After:** the free model's run has every question logged (120 of 120), a median of 21.3 Neurons a question (bar 50), a median 2.82 s (bar 4 s), and a 95th percentile of 8.71 s, which misses its 8 s bar. The free model's 80% misses the 90% mark; the live demo is the free model and no result is hidden because of it.
 - **On prompt p4 (2026-12-18, 120 runs, 0 errors):** 84.0% (21 of 25), which still misses the 90% mark; off-topic, misuse and hand-off 15 of 15, no unverified citation, every question logged (120 of 120), median 22.6 Neurons, median 2.64 s, 95th percentile 5.95 s (it was 8.71 s on version 2, so that mark is now met; one run of each is not enough to say why, and the time of day differs). **The second search was never used: none of the 120 replies asked for one**, including all three runs of H15, where it answered with the 50% rule and no amount, as before. So the free model gains nothing from the second search; the four-point rise comes from other questions moving between runs (H16 and H23 passed this time, H17 failed this time, and H14, H15 and H19 failed again), which is the ordinary run-to-run spread of a small model over 3 runs a question, not a result of the change. The second search helps the working model (Sonnet) only; making the free model use it would be a separate change, not made.
 

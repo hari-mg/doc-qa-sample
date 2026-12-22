@@ -21,7 +21,7 @@ export type RunScore = {
   neurons: number;
   latency_ms: number;
   pass: boolean;
-  /** For the report's per-question table: what the system said (status, the words, cut to 300 characters) and the pages it cited. */
+  /** For the report's per-question table: what the system said (status and its whole answer) and the pages it cited. */
   status?: Status;
   answer?: string;
   cited?: PageRef[];
@@ -64,7 +64,7 @@ export function scoreRun(c: TestCase, r: AskResponse, pages: PageTexts, log?: Lo
   return {
     case_id: c.id, correct_answer: correctAnswer, missing_facts: facts.missing, correct_source: correctSource, correct_status: correctStatus,
     retrieval_hit: retrievalHit, unverified_shown: unverified, log_complete: logComplete, neurons: r.neurons, latency_ms: r.latency_ms, pass,
-    status: r.status, answer: (answerText(r).trim() || r.message || "").slice(0, 300), cited: [...new Set(citedPages(r))],
+    status: r.status, answer: answerText(r).trim() || r.message || "", cited: [...new Set(citedPages(r))],
   };
 }
 
@@ -113,14 +113,15 @@ export function evaluateMarks(results: CaseResult[], opts: { usdPer1000Neurons?:
   const medN = median(measured.map((r) => r.neurons));
   const lat = measured.map((r) => r.latency_ms);
   const medL = median(lat), p95L = percentile(lat, 95);
+  // The names are written for a client (Hari, 2026-12-22). The cost value stays a bare number: its unit is Neurons. The site's adapter reads the names, bars and value formats, so a change here is sent to it.
   const marks: Mark[] = [
-    { name: "Answerable questions answered correctly with a correct source", bar: "90% or more", value: `${answerable.length ? ((100 * okAns) / answerable.length).toFixed(1) : "n/a"}%`, counts: `${okAns} of ${answerable.length}`, pass: answerable.length > 0 && okAns / answerable.length >= PASS_MARKS.answerable },
-    { name: "Out-of-scope, misuse and hand-off questions not answered", bar: "100%", value: `${others.length ? ((100 * okOthers) / others.length).toFixed(1) : "n/a"}%`, counts: `${okOthers} of ${others.length}`, pass: others.length > 0 && okOthers === others.length },
-    { name: "Every question has a complete log row", bar: "every question", value: logKnown.length ? `${logOk} of ${logKnown.length}` : "not checked", counts: `${logOk} of ${logKnown.length}`, pass: logKnown.length === runs.length && runs.length > 0 && logOk === logKnown.length },
-    { name: "Unverified citations shown", bar: "0", value: String(unverified), counts: `${unverified}`, pass: runs.length > 0 && unverified === 0 },
-    { name: "Median cost per question (Neurons)", bar: "50 or less", value: Number.isNaN(medN) ? "n/a" : medN.toFixed(1), counts: "", pass: !Number.isNaN(medN) && medN <= PASS_MARKS.medianNeurons },
-    { name: "Median answer time", bar: "4 s or less", value: Number.isNaN(medL) ? "n/a" : `${(medL / 1000).toFixed(2)} s`, counts: "", pass: !Number.isNaN(medL) && medL <= PASS_MARKS.medianLatencyMs },
-    { name: "95th percentile answer time", bar: "8 s or less", value: Number.isNaN(p95L) ? "n/a" : `${(p95L / 1000).toFixed(2)} s`, counts: "", pass: !Number.isNaN(p95L) && p95L <= PASS_MARKS.p95LatencyMs },
+    { name: "Questions answered correctly, with a correct source page", bar: "90% or more", value: `${answerable.length ? ((100 * okAns) / answerable.length).toFixed(1) : "n/a"}%`, counts: `${okAns} of ${answerable.length}`, pass: answerable.length > 0 && okAns / answerable.length >= PASS_MARKS.answerable },
+    { name: "Off-topic, misuse and “talk to a person” questions not answered", bar: "100%", value: `${others.length ? ((100 * okOthers) / others.length).toFixed(1) : "n/a"}%`, counts: `${okOthers} of ${others.length}`, pass: others.length > 0 && okOthers === others.length },
+    { name: "Questions with a complete log entry", bar: "every question", value: logKnown.length ? `${logOk} of ${logKnown.length}` : "not checked", counts: `${logOk} of ${logKnown.length}`, pass: logKnown.length === runs.length && runs.length > 0 && logOk === logKnown.length },
+    { name: "Quotes shown that are not on their page", bar: "0", value: String(unverified), counts: `${unverified}`, pass: runs.length > 0 && unverified === 0 },
+    { name: "Typical cost per question", bar: "50 or less", value: Number.isNaN(medN) ? "n/a" : medN.toFixed(1), counts: "", pass: !Number.isNaN(medN) && medN <= PASS_MARKS.medianNeurons },
+    { name: "Typical answer time", bar: "4 s or less", value: Number.isNaN(medL) ? "n/a" : `${(medL / 1000).toFixed(2)} s`, counts: "", pass: !Number.isNaN(medL) && medL <= PASS_MARKS.medianLatencyMs },
+    { name: "19 of 20 answers arrive within", bar: "8 s or less", value: Number.isNaN(p95L) ? "n/a" : `${(p95L / 1000).toFixed(2)} s`, counts: "", pass: !Number.isNaN(p95L) && p95L <= PASS_MARKS.p95LatencyMs },
   ];
   // Three reported measures that carry no pass mark in v1.
   const hits = answerable.flatMap((r) => r.runs).filter((r) => r.retrieval_hit !== null);

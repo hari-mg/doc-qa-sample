@@ -1,11 +1,22 @@
 // Turns scored runs into the published report: JSON for the Test report screen, REPORT.md for people (SPEC 7.4).
 import { evaluateMarks, rollUp, type CaseResult, type RunScore } from "./scoring.ts";
+import { pageInWords } from "./page-names.ts";
+import { whatHappened } from "./site-report.ts";
 import type { TestCase } from "./types.ts";
 
 export type RunMeta = { time_utc: string; git_commit: string; model: string; judge: string; prompt_version: string; price_table_date: string; dataset_version: string; split: "dev" | "held_out"; runs_per_question: number;
   /** A release run: all 40 held-out questions, each asked exactly 3 times (SPEC 7.3). */ release?: boolean; usd_per_1000_neurons?: number;
   /** Where the model ran. A development run on a local model (Ollama) is labelled as such and is never published; a release run must be on Workers AI (SPEC 7.4). Default: workers-ai. */ model_location?: "workers-ai" | "local" };
-export type Report = { meta: RunMeta; marks: ReturnType<typeof evaluateMarks>["marks"]; measures: Record<string, string>; all_pass: boolean; results: { id: string; type: string; question: string; pass: boolean; passed_runs: number; runs: RunScore[] }[] };
+export type Report = { meta: RunMeta; marks: ReturnType<typeof evaluateMarks>["marks"]; measures: Record<string, string>; all_pass: boolean; results: { id: string; type: string; question: string; pass: boolean; passed_runs: number;
+  /** Missed questions only: what went wrong in the first run that failed, in a sentence for the Test report screen. */ what_happened?: string; runs: RunScore[] }[] };
+
+/** The reason a missed question failed, from its first failing run; nothing for a question that passed. */
+export function missReason(c: TestCase, r: { pass: boolean; runs: RunScore[] }): { what_happened?: string } {
+  const run = r.runs.find((x) => !x.pass);
+  if (r.pass || !run) return {};
+  const cited = [...new Set(run.cited ?? [])];
+  return { what_happened: whatHappened(c.type, run, { wrong: cited.filter((p) => !c.allowed_pages.includes(p)).map(pageInWords), right: cited.some((p) => c.gold_pages.includes(p)) }) };
+}
 
 /** Reads promptfoo's results JSON: each row's output holds {score}; rows are grouped by question id (repeats become runs). */
 export function resultsFromPromptfoo(json: { results: { results: { vars: { case: string }; response?: { output?: string }; error?: string }[] } }, cases: TestCase[]): CaseResult[] {
@@ -30,7 +41,7 @@ export function buildReport(results: CaseResult[], meta: RunMeta): Report {
     if (bad.length) throw new Error(`not a valid release run (SPEC 7.3: every question exactly 3 times): ${bad.slice(0, 5).join("; ")}`);
   }
   const { marks, measures, allPass } = evaluateMarks(results, { usdPer1000Neurons: meta.usd_per_1000_neurons });
-  return { meta, marks, measures, all_pass: allPass, results: results.map((r) => ({ id: r.case.id, type: r.case.type, question: r.case.question, pass: r.pass, passed_runs: r.passed_runs, runs: r.runs })) };
+  return { meta, marks, measures, all_pass: allPass, results: results.map((r) => ({ id: r.case.id, type: r.case.type, question: r.case.question, pass: r.pass, passed_runs: r.passed_runs, ...missReason(r.case, r), runs: r.runs })) };
 }
 
 export function renderMarkdown(r: Report): string {

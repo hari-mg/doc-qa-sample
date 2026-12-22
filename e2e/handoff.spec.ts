@@ -7,8 +7,7 @@ test.describe("hand-off (SPEC 3.3)", () => {
     await tapExample(page, "Talk to a person");
     const card = page.getByTestId("handoff-card");
     await expect(card).toContainText("I'll pass this to the support team.");
-    await expect(card).toContainText("This demo sends nothing and asks for nothing personal");
-    await expect(card.getByTestId("not-in-demo")).toContainText("Not in this demo: sending your request to a real team. In a real deployment, it goes to your inbox or helpdesk.");
+    await expect(card).toContainText("In a real deployment this goes to your team's inbox or helpdesk, with the conversation. This demo sends nothing.");
     await card.getByRole("link", { name: /staff inbox \(demo\)/i }).click();
     await expect(page).toHaveURL(/\/inbox/);
     await expect(page.getByTestId("inbox-card").filter({ hasNot: page.getByTestId("example-label") })).toHaveCount(1);
@@ -17,13 +16,13 @@ test.describe("hand-off (SPEC 3.3)", () => {
   test("an empty inbox says how to try it in one quiet line, not a box, because the examples already fill the list", async ({ page }) => {
     // Control room, round 3: the empty-state box showed above three example cards; it is for an empty list only.
     await page.goto("/inbox");
-    await expect(page.getByTestId("inbox-empty-hint")).toHaveText("You have no hand-offs yet. Try “I want to talk to a person” on the Ask screen.");
+    await expect(page.getByTestId("inbox-empty-hint")).toHaveText("None from you yet. To send one, ask “I want to talk to a person”.");
     await expect(page.locator("main .notice")).toHaveCount(0);
     await expect(page.getByRole("heading", { name: /examples/i })).toBeVisible();
   });
   test("the privacy line says it in plain words, with no 'random id'", async ({ page }) => {
     await page.goto("/inbox");
-    await expect(page.getByTestId("inbox-privacy")).toHaveText(/Only this browser can see your hand-offs; they are deleted after 30 days\./);
+    await expect(page.getByTestId("help")).toContainText("Only this browser can see yours, and they are deleted after 30 days.");
     await expect(page.locator("main")).not.toContainText(/random id/i);
   });
   test("a card opens to its detail: why it was handed off, what the visitor asked, what the assistant said, and no buttons that are not built", async ({ page }) => {

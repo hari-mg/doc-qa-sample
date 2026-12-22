@@ -38,7 +38,6 @@ test.describe("Test report (SPEC section 4, 7.3)", () => {
     expect(order, "the table comes after the extra measures").toBe(true);
   });
   test("hashes and version names sit behind 'Run details', and Neurons are explained in plain words", async ({ page }) => {
-    // Neurons describe the free demo model's cost, so they are explained on its run (the report opens on the working model's).
     await page.goto("/report");
     // The history lists every published run, newest first, so the first Gemma 4 line is its newest run.
     await page.locator("ul.doc-list").getByRole("link").filter({ hasText: "Gemma 4" }).first().click();
@@ -48,14 +47,19 @@ test.describe("Test report (SPEC section 4, 7.3)", () => {
     expect(await details.evaluate((el) => (el as HTMLDetailsElement).open), "Run details starts closed").toBe(false);
     const visible = await page.locator("main").evaluate((m) => { const c = m.cloneNode(true) as HTMLElement; c.querySelectorAll("details:not([open]) > *:not(summary)").forEach((e) => e.remove()); return c.innerText; });
     expect(visible, "a hash or prompt version shows at rest").not.toMatch(/\b[0-9a-f]{7,8}\b|\bp1\b/);
-    await expect(page.getByTestId("neurons-note")).toContainText(/Neurons are/);
+    await expect(page.getByTestId("table-note")).toContainText(/Neurons are/);
   });
-  test("the run time is shown in the viewer's own time zone", async ({ browser }) => {
-    const ctx = await browser.newContext({ timezoneId: "Asia/Kolkata", locale: "en-GB" });
+  test("a run has one date, its UTC day, for every viewer: in the table note, the summary, the history and the details", async ({ browser }) => {
+    const ctx = await browser.newContext({ timezoneId: "America/Los_Angeles", locale: "en-US" });
     const page = await ctx.newPage();
-    await page.goto("/report");
-    await expect(page.getByTestId("run-summary")).toContainText(/GMT\+5:30/);
-    await expect(page.getByTestId("run-summary")).not.toContainText(/UTC/);
+    for (const run of (await (await page.request.get("/results/index.json")).json()) as { id: string; time_utc: string }[]) {
+      const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(run.time_utc));
+      await page.goto(`/report/${run.id}`);
+      await expect(page.getByTestId("run-summary")).toContainText(`run on ${day}`);
+      await expect(page.locator(`ul.doc-list a[href="/report/${run.id}"]`)).toContainText(`${day}, ${run.time_utc.slice(11, 16)} UTC`);
+      await expect(page.getByTestId("run-meta")).toContainText(`${day}, ${run.time_utc.slice(11, 16)} UTC`);
+      await expect(page.locator("main")).not.toContainText(/P[SD]T|GMT/);
+    }
     await ctx.close();
   });
   test("a run address that does not exist says so, instead of showing another run under it", async ({ page }) => {
@@ -79,27 +83,19 @@ test.describe("Test report (SPEC section 4, 7.3)", () => {
       await page.goto("/report");
       await expect(page.getByTestId("run-summary")).toContainText("Claude Sonnet");
       await expect(page.getByTestId("run-summary")).not.toContainText("claude-code");
-      await expect(page.getByTestId("run-summary")).toContainText("held-out");
+      await expect(page.getByTestId("run-summary")).toContainText("40 questions kept back from development, 3 runs each");
       await expect(page.getByTestId("run-note")).toHaveCount(0);
-      await expect(page.getByTestId("run-role")).toContainText("working model");
+      await expect(page.getByTestId("marks-table").getByRole("columnheader").nth(2)).toContainText("Claude Sonnet 5.5");
+      await expect(page.getByTestId("marks-table").getByRole("columnheader").nth(2)).toContainText("Paid model");
     });
-    test("a working-model run leaves the cost, speed and log marks to the demo run instead of showing them as met or missed", async ({ page }) => {
+    test("speed, cost and the log are shown for the demo's model only: the working model's column says so instead of a met or a missed mark", async ({ page }) => {
       await page.goto("/report");
       const rows = page.getByTestId("mark-row");
       await expect(rows).toHaveCount(7);
-      await expect(rows.filter({ hasText: "Measured on the demo run" })).toHaveCount(4);
+      await expect(rows.filter({ hasText: "Demo only" })).toHaveCount(4);
       await expect(page.getByTestId("marks-table")).not.toContainText("not checked");
-      await expect(rows.filter({ hasText: "Median cost" })).not.toContainText("0.0");
-      expect(await page.locator(".marks:not(.results) .pill.fail").count(), "a red pill on a mark that run cannot measure").toBe(0);
-      await expect(page.getByRole("heading", { level: 2 }).filter({ hasText: "Every answer mark is met" })).toHaveCount(1);
-    });
-    test("the Neurons note belongs to the demo model's run only", async ({ page }) => {
-      await page.goto("/report");
-      await expect(page.getByTestId("neurons-note")).toHaveCount(0);
-      const demo = (await runs(page)).find((r) => r.release && !r.model.startsWith("claude-code"))!;
-      expect(demo, "a published demo-model release run").toBeTruthy();
-      await page.goto(`/report/${demo.id}`);
-      await expect(page.getByTestId("neurons-note")).toContainText(/Neurons are/);
+      await expect(rows.filter({ hasText: "Typical cost per question" }), "money first, with the unit it is counted in beside it").toContainText("US$0.00025 (22.6 Neurons)");
+      await expect(rows.filter({ hasText: "Typical cost per question" })).toContainText("US$0.00055 or less");
     });
     test("the run history lists both runs and the demo model's run opens with its own marks and its role", async ({ page }) => {
       await page.goto("/report");
@@ -109,13 +105,12 @@ test.describe("Test report (SPEC section 4, 7.3)", () => {
       await expect(history).toContainText("Claude Sonnet");
       await expect(history).toContainText("Gemma 4");
       // The history line must say what the run's own page says: the working model's run is judged on its answer marks.
-      await expect(history.getByRole("link").filter({ hasText: "Claude Sonnet" }).first()).toContainText("Every answer mark met");
-      await expect(history.getByRole("link").filter({ hasText: "Gemma 4" }).first()).toContainText("Not every pass mark met");
+      await expect(history.getByRole("link").filter({ hasText: "Claude Sonnet" }).first()).toContainText("Met every pass mark for its answers");
+      await expect(history.getByRole("link").filter({ hasText: "Gemma 4" }).first()).toContainText("Missed at least one pass mark");
       await history.getByRole("link").filter({ hasText: "Gemma 4" }).first().click();
       await expect(page.getByTestId("run-summary")).toContainText("Gemma 4");
-      await expect(page.getByTestId("run-role")).toContainText("free model");
-      await expect(page.getByTestId("mark-row").filter({ hasText: "Measured on the demo run" })).toHaveCount(0);
-      await expect(page.getByTestId("marks-table")).toContainText("complete log row");
+      await expect(page.getByTestId("marks-table")).toContainText("Free model, runs this demo");
+      await expect(page.locator(".toolbar h2")).toHaveText("Every question, answered by Gemma 4 26B");
     });
     test("the stand-in development run is not in the published list", async ({ page }) => {
       for (const r of await runs(page)) expect(r.model, "a stand-in run on the public report").not.toMatch(/^fake/);
