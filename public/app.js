@@ -337,13 +337,14 @@ function refreshComposer() {
 }
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const STEPS = ["Searching the documents…", "Writing the answer…"];
 async function askLive(question, { fromBox = false } = {}) {
   if (state.busy) return;
   state.busy = true; state.lastQuestion = question;
   let step = 0;
   state.view = { kind: "working", question, step };
   refreshConversation(); refreshComposer(); scrollToAnswer();
-  const timer = setTimeout(() => { if (state.view?.kind === "working") { state.view = { ...state.view, step: 1 }; refreshConversation(); } }, 1500);
+  const timer = setTimeout(() => { if (state.view?.kind === "working") { state.view = { ...state.view, step: 1 }; const words = $(".step-words"); if (words) words.textContent = STEPS[1]; } }, 1500);
   try {
     const { res, body } = await getJson("/api/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ question, session_id: sessionId(), live: true }) });
     if (typeof body?.live_left === "number") state.liveLeft = body.live_left;
@@ -457,7 +458,7 @@ function refreshConversation() {
 }
 function viewNode(v) {
   if (v.kind === "working") {
-    return h("div", { class: "steps", "data-testid": "step-text" }, h("span", { class: "dots", "aria-hidden": "true" }, h("i"), h("i"), h("i")), v.step === 0 ? "Searching the documents…" : "Writing the answer…");
+    return h("div", { class: "answer" }, h("div", { class: "asked-row", "aria-hidden": "true" }, h("p", { class: "asked" }, "You asked: ", h("q", { text: state.lastQuestion ?? "" }))), h("div", { class: "steps", "data-testid": "step-text" }, h("span", { class: "dots", "aria-hidden": "true" }, h("i"), h("i"), h("i")), h("span", { class: "step-words", text: STEPS[v.step] })));
   }
   if (v.kind === "message") {
     const testid = v.variant === "limit" ? "limit-message" : v.variant === "offline" ? "offline-message" : "error-message";
@@ -515,11 +516,8 @@ function answerNode(v) {
   } else if (v.status === "not_in_documents") {
     article.append(h("div", { class: "notice", "data-testid": "not-in-docs" },
       h("p", {}, h("strong", { text: MESSAGES.notInDocs })),
-      h("p", { text: state.offer ? "Try other words, or let me pass this to a person." : "Try other words, or talk to a person." }),
-      state.offer ? null : h("button", { type: "button", class: "btn", onclick: () => handOffTyped(v.question) }, "Talk to a person")));
-    if (state.offer) article.append(h("div", { class: "notice", "data-testid": "offer-person" },
-      h("p", { text: "That is two questions in a row that the documents do not answer. Would you like me to pass this to a person?" }),
-      h("button", { type: "button", class: "btn primary", "data-testid": "offer-accept", onclick: acceptOffer }, "Yes, pass it to a person")));
+      h("p", { "data-testid": state.offer ? "offer-person" : null, text: state.offer ? "That is two questions in a row without an answer. Would you like me to pass this one to a person?" : "Try other words, or talk to a person." }),
+      state.offer ? h("button", { type: "button", class: "btn primary", "data-testid": "offer-accept", onclick: acceptOffer }, "Yes, pass it to a person") : h("button", { type: "button", class: "btn", onclick: () => handOffTyped(v.question) }, "Talk to a person")));
   } else if (v.status === "handoff") {
     article.append(h("div", { class: "notice handoff", "data-testid": "handoff-card" },
       h("h2", { text: MESSAGES.handoffLine }),
@@ -529,7 +527,7 @@ function answerNode(v) {
   if (v.saved) {
     // Plain words. A release date and model are named only once a release run has written them: until then the answers are written by hand for the demo (model "saved-answer"), and saying they were saved from a release or produced by the pipeline would not be true.
     const fromRelease = v.saved.model !== "saved-answer";
-    article.append(h("div", { class: "saved-line" }, h("p", { class: "saved-note", "data-testid": "saved-note", text: fromRelease ? `Saved example, answered by ${SAVED_MODEL_NAMES[v.saved.model] ?? v.saved.model} on ${utcDay(v.saved.date)}.` : (v.status === "answered" ? "Example answer written for this demo. Its quotes are checked against the pages." : "Example answer written for this demo.") }),
+    ($(".answer-layout", article) ?? article).append(h("div", { class: "saved-line" }, h("p", { class: "saved-note", "data-testid": "saved-note", text: fromRelease ? `Saved example, answered by ${SAVED_MODEL_NAMES[v.saved.model] ?? v.saved.model} on ${utcDay(v.saved.date)}.` : (v.status === "answered" ? "Example answer written for this demo. Its quotes are checked against the pages." : "Example answer written for this demo.") }),
       h("button", { type: "button", class: "btn ask-live", "data-testid": "ask-live", disabled: state.busy, onclick: () => askLive(v.question) }, typeof state.liveLeft === "number" ? `Ask this live (uses 1 of your ${state.liveLeft})` : "Ask this live")));
   }
   fillQuotes(article);
@@ -575,7 +573,7 @@ async function documentsScreen() {
     const docs = await loadManifest();
     const row = (d) => h("li", {}, h("a", { class: "doc-row", href: `/documents/${d.id}/1`, "data-testid": "doc-row" },
       h("span", { class: "doc-title" }, d.title, d.superseded_by ? h("span", { class: "tag replaced", text: "Replaced" }) : null),
-      h("span", { class: "doc-meta", text: d.superseded_by ? `Replaced by ${docTitle(d.superseded_by)}` : `Version ${d.version}` }),
+      h("span", { class: "doc-meta", text: d.superseded_by ? `Newer: ${docTitle(d.superseded_by).replace(/^.*, /, "")}` : docs.some((o) => o.superseded_by === d.id) ? "Current version" : `Version ${d.version}` }),
       h("span", { class: "doc-pages" }, h("span", { class: "open-word", text: "Open" }), `${d.pages} ${d.pages === 1 ? "page" : "pages"}`, icon("right", { width: 16, height: 16, class: "chev" }))));
     box.replaceChildren(...[["customers", "For customers"], ["staff", "For staff"]].map(([a, t]) => { const g = docs.filter((d) => d.audience === a); return h("section", {}, h("h2", { text: `${t} (${g.length})` }), h("ul", { class: "doc-list" }, ...g.map(row))); }));
     queueMicrotask(markOpenDoc);
@@ -670,6 +668,8 @@ async function updatePageView(pv, hl) {
   const image = h("img", { class: "page-image", "data-testid": "page-image", src: `/docs/pages/${pv.doc}-${pv.page}.jpg`, width: String(PAGE_W), height: String(PAGE_H), alt: `A picture of page ${pv.page} of ${doc.title}, as printed` });
   const paper = h("div", { class: "sheet" }, image);
   const zoomButton = h("button", { type: "button", class: "btn page-zoom", "data-testid": "page-zoom", "aria-label": "Enlarge the page to read the small print" }, icon("enlarge", { width: 18, height: 18 }), "Enlarge the page");
+  let rects = [], showMarks = null; // the marked lines, once known: the button works before that, and an open picture gets them when they arrive
+  zoomButton.onclick = () => showMarks = openZoom({ title: doc.title, page: pv.page, doc: pv.doc, rects, opener: zoomButton });
   scroll.append(
     h("div", { class: "table-top" }, h("div", { class: "part-head" }, h("h3", { text: "The page as printed" }), zoomButton), h("div", { class: "paper" }, paper)),
     h("div", { class: "text-part" }, h("div", { class: "part-head" }, h("h3", { text: "The page as text" })), text));
@@ -683,9 +683,8 @@ async function updatePageView(pv, hl) {
     const blocks = (pages[String(pv.doc)] ?? [])[pv.page - 1] ?? [];
     const { nodes, marked: mark } = renderBlocks(blocks, hl);
     text.replaceChildren(...nodes);
-    const rects = hl && geo ? markRects(blocks, (geo[String(pv.doc)] ?? [])[pv.page - 1], hl) : [];
-    paintHits(paper, rects);
-    zoomButton.onclick = () => openZoom({ title: doc.title, page: pv.page, doc: pv.doc, rects, opener: zoomButton });
+    rects = hl && geo ? markRects(blocks, (geo[String(pv.doc)] ?? [])[pv.page - 1], hl) : [];
+    paintHits(paper, rects); showMarks?.(rects);
     // One scroll region: the panel. The buttons sit above it and never scroll away; the panel scrolls once, to bring the marked lines of the printed page into view when they are not already.
     const textFirst = getComputedStyle($(".text-part", scroll)).order === "1";
     const first = textFirst ? mark : $(".hit", paper);
@@ -713,16 +712,21 @@ function paintHits(paper, rects) {
 function openZoom({ title, page, doc, rects, opener: openerEl }) {
   const dialog = h("dialog", { class: "zoom", "aria-label": `Page ${page} of ${title}, enlarged` });
   const paper = h("div", { class: "paper" }, h("img", { class: "page-image", "data-testid": "page-zoom-image", src: `/docs/pages/${doc}-${page}.jpg`, width: String(PAGE_W), height: String(PAGE_H), alt: `Page ${page} of ${title}, at its own size` }));
-  paintHits(paper, rects);
   const scroller = h("div", { class: "zoom-scroll", tabindex: "0", role: "region", "aria-label": "The enlarged page" }, paper);
   const close = h("button", { type: "button", class: "btn", onclick: () => dialog.close() }, icon("close", { width: 18, height: 18 }), "Close");
   dialog.append(h("div", { class: "zoom-head" }, h("strong", { text: `${title}, page ${page}` }), close), scroller);
   dialog.addEventListener("close", () => { dialog.remove(); openerEl?.focus?.(); });
   document.body.append(dialog);
   dialog.showModal();
-  const first = $(".hit", paper);
-  if (first) requestAnimationFrame(() => { const area = scroller.getBoundingClientRect(), at = first.getBoundingClientRect(); scroller.scrollTop += at.top - area.top - scroller.clientHeight / 3; scroller.scrollLeft += at.left - area.left - 24; });
+  const showMarks = (found) => {
+    paintHits(paper, found);
+    const first = $(".hit", paper);
+    if (!first || scroller.scrollTop || scroller.scrollLeft) return; // nothing marked, or the reader has already moved
+    requestAnimationFrame(() => { const area = scroller.getBoundingClientRect(), at = first.getBoundingClientRect(); scroller.scrollTop += at.top - area.top - scroller.clientHeight / 3; scroller.scrollLeft += at.left - area.left - 24; });
+  };
+  showMarks(rects);
   close.focus();
+  return showMarks;
 }
 
 // ---------------------------------------------------------------- Test report
@@ -745,7 +749,7 @@ function marksTable(columns, rate) {
   const cell = (run, i) => {
     const k = run.marks[i], label = modelName(run.meta.model), cost = /cost per question/.test(k.name);
     if (isWorking(run.meta.model) && DEMO_MARK.test(k.name)) return h("td", { class: "muted", "data-label": label, text: "Demo only" });
-    const value = cost && k.value !== "n/a" ? `${usd(k.value, rate)} (${k.value} Neurons)` : k.counts && k.counts !== k.value ? `${k.value} (${k.counts})` : k.value;
+    const value = cost && k.value !== "n/a" ? `${usd(k.value, rate)} (${k.value}\u00a0Neurons)` : k.counts && k.counts !== k.value ? `${k.value} (${k.counts})` : k.value;
     // A stand-in model never answers, so a "Met" for time, cost or refusals would mean nothing: only a failure is shown as a result.
     const result = isStandIn(run.meta.model) ? h("span", { class: "pill neutral", text: k.pass ? "Not meaningful here" : "Not met" }) : verdict(k.pass);
     return h("td", { "data-label": label }, h("span", { class: "score" }, h("span", { text: value }), result));
@@ -838,7 +842,7 @@ function cardNode(card, isExample) {
       h("span", { class: "sum-preview small muted", text: first })),
     h("div", { class: "card-body" },
       h("p", { class: "card-why", "data-testid": "card-why" }, h("strong", { text: "Why it was handed off: " }), WHY[card.reason] ?? card.reason),
-      h("ul", { class: "convo" }, ...card.conversation.map((t) => h("li", { "data-testid": t.role === "user" ? "card-visitor" : "card-assistant" }, h("span", { class: "who", text: t.role === "user" ? "The visitor asked" : "The assistant replied" }), t.text))),
+      h("ul", { class: "convo" }, ...card.conversation.map((t) => h("li", { "data-testid": t.role === "user" ? "card-visitor" : "card-assistant", class: t.role === "user" ? "visitor" : "assistant" }, h("span", { class: "who", text: t.role === "user" ? "The visitor asked" : "The assistant replied" }), t.text))),
       h("p", { class: "small muted", "data-testid": "card-pages", text: card.pages_consulted.length ? `Pages consulted: ${card.pages_consulted.map(pageName).join("; ")}` : "Pages consulted: none" }))));
 }
 async function inboxScreen() {

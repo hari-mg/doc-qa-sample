@@ -3,7 +3,7 @@
 import { expect, type Page } from "@playwright/test";
 import { test, SCREENS, THEMES, openAsk, tapExample, useStandInRun } from "./helpers.ts";
 
-const LAPTOP = { width: 1440, height: 790 }; // Hari's own laptop window
+const LAPTOP = { width: 1440, height: 790 }; // the laptop window the design is judged at
 const size = (page: Page, selector: string) => page.locator(selector).first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
 /** The share of the window that is lamp yellow, counted in the screenshot's pixels. */
 async function yellowShare(page: Page): Promise<number> {

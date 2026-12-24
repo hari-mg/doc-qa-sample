@@ -199,6 +199,18 @@ test.describe("The Counter: page view (the real page, marked)", () => {
     await expect(dialog).toBeHidden();
     await expect(zoom, "focus returns to the button that opened it").toBeFocused();
   });
+  test("'Enlarge the page' works from the start, before the page's text has arrived", async ({ page }) => {
+    let go = () => {};
+    const held = new Promise<void>((r) => { go = r; });
+    await page.route("**/docs/pages.json", async (r) => { await held; await r.continue(); });
+    await page.goto("/documents/5/1?hl=Standard%20call-out");
+    await page.getByTestId("page-zoom").click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByTestId("page-hit"), "no mark is known yet").toHaveCount(0);
+    go();
+    await expect(dialog.getByTestId("page-hit").first(), "the mark joins the open picture once it is known, and is in view").toBeInViewport();
+  });
   test("phone: the enlarged page is a full-screen view the visitor can pan, and a Close button reaches it", async ({ page, isMobile }) => {
     test.skip(!isMobile, "phone only");
     await page.goto("/documents/5/1?hl=Standard%20call-out");
@@ -278,8 +290,8 @@ test.describe("The Counter: page view (the real page, marked)", () => {
 test.describe("The Counter: states that were wrong before", () => {
   test("every version reads the same way: a whole number (the FAQ no longer says 2026.1)", async ({ page }) => {
     await page.goto("/documents");
+    await expect(page.getByTestId("doc-row")).toHaveCount(14); // the list arrives after the page
     const rows = await page.getByTestId("doc-row").allInnerTexts();
-    expect(rows.length).toBe(14);
     for (const r of rows) expect(r, r).not.toMatch(/2026\.1|\d\.\d/);
     for (const r of rows) expect(r, r).toMatch(/[Vv]ersion \d+\b/);
   });

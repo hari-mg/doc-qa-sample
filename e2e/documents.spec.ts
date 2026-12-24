@@ -53,6 +53,7 @@ test.describe("Documents and the page view (layers C, L)", () => {
   test("on a phone the page view opens as a full-screen sheet with Back", async ({ page, isMobile }) => {
     test.skip(!isMobile, "phone only");
     await page.goto("/documents/2/1");
+    await expect(page.getByTestId("page-view")).toBeVisible();
     const box = await page.getByTestId("page-view").boundingBox();
     const vp = page.viewportSize()!;
     expect(box!.width).toBeGreaterThanOrEqual(vp.width - 1);
