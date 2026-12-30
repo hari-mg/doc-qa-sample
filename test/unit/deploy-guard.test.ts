@@ -45,15 +45,21 @@ describe("deploy guard", () => {
     // The vectors in the index are bge-m3's 1024 numbers, so the deployed embedder must be the real one (the fake makes 256).
     expect(prod.vars.EMBED_PROVIDER).toBe("workers-ai");
     expect(prod.vars.RERANK_PROVIDER).toBe("workers-ai");
-    // The demo model (Hari, 2026-12-17: "Yes, deploy now with gemma-4"; dev set 36 of 40, 21.5 Neurons a question, median 2.9 s, so it meets the cost and latency marks); the standby is the next cheapest, glm-4.7-flash. The published results come from the working model (D-63), not from these.
-    expect(prod.vars.CHAT_PROVIDER).toBe("workers-ai");
-    expect(prod.vars.CHAT_MODEL).toBe("@cf/google/gemma-4-26b-a4b-it");
-    expect(prod.vars.CHAT_STANDBY_MODEL).toBe("@cf/zai-org/glm-4.7-flash");
-    // Both models must have a price in config/prices.json, or the caps cannot count their calls.
-    const prices = JSON.parse(readFileSync("config/prices.json", "utf8"));
-    for (const m of [prod.vars.CHAT_MODEL, prod.vars.CHAT_STANDBY_MODEL]) expect(prices.chat[m], m).toBeDefined();
-    // Vars are not inherited by an environment: every cap the local config sets must be restated with the same value.
-    for (const k of ["DEMO_DAILY_NEURON_CAP", "HARNESS_DAILY_NEURON_CAP", "DAILY_CHECK_RESERVE_NEURONS", "ACCOUNT_POOL_NEURONS", "POOL_RESERVE_NEURONS", "OTHER_DEMOS_NEURON_CEILING", "POOL_METER", "VISITOR_DAILY_QUESTIONS", "CHAT_MAX_OUTPUT_TOKENS"]) expect(prod.vars[k], k).toBe(cfg.vars[k]);
+    // Claude Sonnet alone (Hari, 2026-12-30, to "Move sample 1's demo to Claude Sonnet only, with these limits?": "Yes, move it"): 5 a visitor, 40 for everyone, no backup model.
+    expect(prod.vars).toMatchObject({ CHAT_PROVIDER: "anthropic", CHAT_MODEL: "claude-sonnet-5-6", CHAT_REASONING_EFFORT: "low", VISITOR_DAILY_QUESTIONS: "5", LIVE_DAILY_QUESTIONS: "40" });
+    expect(Object.keys(prod.vars).filter((k) => /STANDBY|BASE_URL|KEY/.test(k))).toEqual([]); // no backup, no other address for the calls, and the key is a secret, never a setting
+    // The Worker runs in one place where Claude is offered: near a visitor it could run in Hong Kong, where it is not (tried from Singapore, 2026-12-31: every call was taken).
+    expect((prod as { placement?: unknown }).placement).toEqual({ region: "aws:ap-southeast-1" });
+    // The page names the model and both limits, so they cannot drift apart.
+    const page = readFileSync("public/app.js", "utf8");
+    expect(page).toContain(`const DEMO_MODEL = "${prod.vars.CHAT_PROVIDER}:${prod.vars.CHAT_MODEL}";`);
+    expect(page).toContain(`Each visitor gets ${prod.vars.VISITOR_DAILY_QUESTIONS} live questions a day, and all visitors together get ${prod.vars.LIVE_DAILY_QUESTIONS}.`);
+    // The Neuron cap counts the search alone now: room for everyone's 40 questions with two searches each (6 set aside, src/app.ts).
+    expect(Number(prod.vars.DEMO_DAILY_NEURON_CAP)).toBeGreaterThanOrEqual(6 * Number(prod.vars.LIVE_DAILY_QUESTIONS));
+    // The ceiling each demo has on the shared account. A tighter one (300) shut the box on its release day, over what the free model had used before it (2026-12-31).
+    expect(Number(prod.vars.DEMO_DAILY_NEURON_CAP)).toBe(1500);
+    // Vars are not inherited by an environment: every cap the local config sets must be restated with the same value (the demo's own is above: the local stand-in model is counted in Neurons).
+    for (const k of ["HARNESS_DAILY_NEURON_CAP", "DAILY_CHECK_RESERVE_NEURONS", "ACCOUNT_POOL_NEURONS", "POOL_RESERVE_NEURONS", "OTHER_DEMOS_NEURON_CEILING", "POOL_METER", "VISITOR_DAILY_QUESTIONS", "CHAT_MAX_OUTPUT_TOKENS"]) expect(prod.vars[k], k).toBe(cfg.vars[k]);
   });
   it("the deploy script runs the guard before wrangler and deploys the production environment", () => {
     expect(JSON.parse(readFileSync("package.json", "utf8")).scripts.deploy).toMatch(/^node scripts\/deploy-guard\.ts && wrangler deploy --env production/);

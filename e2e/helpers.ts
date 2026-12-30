@@ -16,6 +16,8 @@ export async function openAsk(page: Page): Promise<void> {
   await page.goto("/");
   await expect(page.getByTestId("question-input"), "the Ask screen is not built yet").toBeVisible();
 }
+/** Opens the page and waits until its opening requests are over. It asks for the status twice, the second time once the examples have come: a status that the test changes right after opening could reach that one (on a busy computer it did), and the box was off before anything was typed. */
+export async function openAskSettled(page: Page): Promise<void> { await openAsk(page); await page.waitForLoadState("networkidle"); }
 /** Examples fold away once an answer is showing (so the pinned question box never cuts through them); a visitor opens them again with one tap. */
 export async function openExamples(page: Page): Promise<void> {
   const box = page.locator("details.examples");
@@ -55,7 +57,11 @@ export async function openSidebar(page: Page, isMobile: boolean): Promise<void> 
 }
 export async function axeViolations(page: Page): Promise<string[]> {
   // A button that lands under the resting pointer changes colour for 150 ms: measured half-way it fails, and nobody reads it in that time (2026-12-30).
-  await page.evaluate(() => { for (const x of document.getAnimations()) if (x.effect?.getComputedTiming().iterations !== Infinity) x.finish(); });
+  // Twice, with more than one such change between: on a busy computer one began after the first look (2026-12-31).
+  for (const wait of [200, 0]) {
+    await page.evaluate(() => { for (const x of document.getAnimations()) if (x.effect?.getComputedTiming().iterations !== Infinity) x.finish(); });
+    await page.waitForTimeout(wait);
+  }
   const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
   return r.violations.map((v) => `${v.id}: ${v.help} (${v.nodes.length} nodes)`);
 }
@@ -89,6 +95,12 @@ export async function useStandInRun(page: Page): Promise<void> {
   const run = readFileSync(`${dir}/standin-run.json`, "utf8");
   await page.route("**/results/index.json", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(index) }));
   await page.route(`**/results/${index[0]!.id}.json`, (r) => r.fulfill({ contentType: "application/json", body: run }));
+}
+
+/** The last release run that had the free model's run beside it: the same version, the same questions (December 2026). */
+export async function openPair(page: Page): Promise<void> {
+  const index = (await (await page.request.get("/results/index.json")).json()) as { id: string; model: string }[];
+  await page.goto(`/report/${index.find((r) => r.model === "claude-code:sonnet")!.id}`);
 }
 
 /** The design tests look at how a version-replaced slip, a table-row quote and the stapled slips are drawn. The saved examples now come from the release run, whose content can change, so those tests serve the earlier hand-written answers (test/fixtures/design-example.json) that have those shapes. */

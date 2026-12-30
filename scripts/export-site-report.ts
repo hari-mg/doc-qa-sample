@@ -5,14 +5,16 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import type { Report } from "../harness/report.ts";
-import { buildSiteReport, SITE_REPORT_PATH } from "../harness/site-report.ts";
+import { buildSiteReport, measuredApart, SITE_REPORT_PATH } from "../harness/site-report.ts";
 
 const val = (n: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : undefined; };
 const read = (p: string) => JSON.parse(readFileSync(p, "utf8")) as Report;
 const working = val("--working"), demo = val("--demo"), out = val("--out") ?? SITE_REPORT_PATH;
 if (!working) { console.error("usage: export-site-report.ts --working <results.json> [--demo <results.json>] [--out file]"); process.exit(2); }
 try {
-  const s = buildSiteReport([{ role: "working", report: read(working) }, ...(demo ? [{ role: "demo" as const, report: read(demo) }] : [])]);
+  const run = read(working);
+  // Without a demo run beside it, the report carries the model's cost and speed as measured apart (config/running-cost.json).
+  const s = buildSiteReport([{ role: "working", report: run }, ...(demo ? [{ role: "demo" as const, report: read(demo) }] : [])], demo ? undefined : measuredApart(run.meta.model, JSON.parse(readFileSync("config/running-cost.json", "utf8"))));
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, JSON.stringify(s, null, 1) + "\n");
   console.log(`${out}: ${s.runs.length} run(s), ${s.misses.length} missed question(s)`);

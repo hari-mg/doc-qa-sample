@@ -1,10 +1,11 @@
+import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 import { loadCorpus, type Corpus } from "../../harness/corpus.ts";
 import { loadCases } from "../../harness/dataset.ts";
 import { buildReport, type Report, type RunMeta } from "../../harness/report.ts";
 import { runCase } from "../../harness/run-case.ts";
 import { rollUp, type CaseResult, type RunScore } from "../../harness/scoring.ts";
-import { buildSiteReport, missStep, SITE_REPORT_PATH, SITE_REPORT_SCHEMA, whatHappened } from "../../harness/site-report.ts";
+import { buildSiteReport, measuredApart, type SiteReport, missStep, SITE_REPORT_PATH, SITE_REPORT_SCHEMA, whatHappened } from "../../harness/site-report.ts";
 import type { TestCase } from "../../harness/types.ts";
 import { OracleTarget, type Fault } from "./helpers/fake-target.ts";
 
@@ -109,6 +110,22 @@ describe("the release report for the site", () => {
 
 // 2026-12-17: the site session's adapter reads the committed release report at docs/release/release-report.json (as sample 2 does); the exporter's own default, docs/site-report.json, was a name this sample chose before that request.
 describe("where the exporter writes", () => {
+  it("a run through Claude Code carries the cost and speed measured apart, from the same file as the Test report, and only beside no demo run", async () => {
+    const { running, ...own } = { running: JSON.parse(readFileSync("config/running-cost.json", "utf8")), model: "claude-code:claude-sonnet-5-6" };
+    const m = running.models[own.model], apart = measuredApart(own.model, running)!;
+    expect(apart).toEqual({ model: own.model, prompt_version: "p8", questions: m.questions, date: running.measured, how: m.how_short, usd_per_1000_questions: (1000 * m.usd) / m.questions, seconds_typical: m.seconds_typical, seconds_19_of_20: m.seconds_19_of_20 });
+    const w = await report(own.model, undefined, undefined, { prompt_version: "p8" });
+    expect(buildSiteReport([{ role: "working", report: w }], apart).measured_apart).toEqual(apart);
+    expect(buildSiteReport([{ role: "working", report: w }])).not.toHaveProperty("measured_apart");
+    expect(measuredApart("claude-code:sonnet", running)).toBeUndefined();
+    expect(() => buildSiteReport([{ role: "working", report: { ...w, meta: { ...w.meta, prompt_version: "p4" } } }], apart)).toThrow(/prompt p8.*p4/);
+    expect(() => buildSiteReport([{ role: "working", report: w }, { role: "demo", report: w }], apart)).toThrow(/demo run/);
+  });
+  it("the committed site report is the newest published run", () => {
+    const site = JSON.parse(readFileSync(SITE_REPORT_PATH, "utf8")) as SiteReport, index = JSON.parse(readFileSync("public/results/index.json", "utf8")) as { time_utc: string; model: string }[];
+    expect([site.runs[0]!.run_date, site.runs[0]!.model]).toEqual([index[0]!.time_utc, index[0]!.model]);
+    expect(site.measured_apart?.model).toBe(index[0]!.model);
+  });
   it("defaults to docs/release/release-report.json, the path the site's adapter reads", () => expect(SITE_REPORT_PATH).toBe("docs/release/release-report.json"));
 });
 

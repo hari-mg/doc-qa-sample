@@ -28,8 +28,8 @@ test.describe("screens judged against their reference product", () => {
     const built = page.getByTestId("built-with");
     await expect(built).toContainText(/Cloudflare/);
     await expect(built).toContainText(/Gemma 4/);
-    await expect(built).toContainText(/free model/i);
-    await expect(built).toContainText(/picked by test/i);
+    await expect(built).toContainText(/Claude Sonnet 5\.6, a paid model/);
+    await expect(built).toContainText(/84% correct/); // why the free model was replaced stays on the page
     await expect(built).not.toContainText(/not deployed yet/i); // deployed 2026-12-17 (Hari: "Yes, deploy now with gemma-4")
   });
 

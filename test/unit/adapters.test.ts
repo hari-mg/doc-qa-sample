@@ -3,8 +3,10 @@ import type { AddressInfo } from "node:net";
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createChatModel, createEmbedder, createInMemoryVectorStore, createPoolMeter, createReranker, type AdapterEnv } from "../../src/adapters/index.ts";
-import { ModelGone, QuotaExceeded, Timeout } from "../../src/errors.ts";
+import { BadOutput, Busy, ModelGone, NoSecondTry, QuotaExceeded, Timeout } from "../../src/errors.ts";
+import { ANSWER_SCHEMA } from "../../src/answer.ts";
 import type { ChatModel } from "../../src/ports/model.ts";
+import { CHECK_SCHEMA } from "../../src/second-check.ts";
 
 // SPEC section 8: one contract every adapter must pass. A failure here names the adapter.
 const request = { system: "Answer in JSON.", messages: [{ role: "user" as const, content: "How long is the labour warranty?" }], maxOutputTokens: 300 };
@@ -95,6 +97,22 @@ describe("per-model request settings on Workers AI (measured 2026-12-17: glm-4.7
     expect((await seen("@cf/ibm-granite/granite-4.0-h-micro")).chat_template_kwargs).toBeUndefined();
     expect((await seen("@cf/openai/gpt-oss-20b")).chat_template_kwargs).toBeUndefined();
   });
+});
+
+// Row 57 (2026-12-30): both live models end a reply at the length limit with finish_reason "length". Nobody read it, so half a reply passed for broken JSON and the same question was sent again.
+describe("Workers AI: a reply that ran into the length limit", () => {
+  const go = (out: object) => createChatModel(base({ CHAT_PROVIDER: "workers-ai", CHAT_MODEL: "@cf/google/gemma-4-26b-a4b-it", AI: { run: async () => out } })).chat(request);
+  const half = '{"status":"answered","parts":[{"text":"Refunds are paid', limit = request.maxOutputTokens;
+  it.each([
+    ["the model says so", { choices: [{ finish_reason: "length", message: { content: half } }], usage: { prompt_tokens: 3673, completion_tokens: limit } }],
+    ["a model that gives no reason: the whole limit was used", { response: half, usage: { prompt_tokens: 3673, completion_tokens: limit } }],
+  ])("is an unusable reply that says it was cut off, with its cost: %s", async (_n, out) => {
+    const e = await go(out).then(() => null, (x: unknown) => x);
+    expect(e).toBeInstanceOf(BadOutput);
+    expect((e as BadOutput).message).toMatch(/cut off/);
+    expect((e as BadOutput).usage).toEqual({ inputTokens: 3673, outputTokens: limit });
+  });
+  it("a reply that ended by itself is used", async () => { expect((await go({ choices: [{ finish_reason: "stop", message: { content: "{}" } }], usage: { prompt_tokens: 10, completion_tokens: 5 } })).text).toBe("{}"); });
 });
 
 describe("selection by configuration (a client swaps the model without a code change)", () => {
@@ -234,7 +252,7 @@ describe("the Claude and OpenAI connections send what those services accept toda
     expect((await sent({ CHAT_PROVIDER: "anthropic", CHAT_THINKING_TOKENS: "1000" }, claude("end_turn"))).body.max_tokens).toBe(1300);
   });
   it("Claude: a reply that was cut off or refused is an unusable reply, with its cost, never half an answer", async () => {
-    for (const stop of ["max_tokens", "refusal"]) expect((await sent({ CHAT_PROVIDER: "anthropic" }, claude(stop, "{\"a\":"))).out).toMatchObject({ name: "BadOutput", usage: { inputTokens: 5, outputTokens: 9 } });
+    for (const stop of ["max_tokens", "schema_enforcement_failed"]) expect((await sent({ CHAT_PROVIDER: "anthropic" }, claude(stop, "{\"a\":"))).out).toMatchObject({ name: "BadOutput", usage: { inputTokens: 5, outputTokens: 9 } });
   });
   it("OpenAI: the current length setting, no temperature, the strict schema", async () => {
     const r = await sent({ CHAT_PROVIDER: "openai-compatible", CHAT_BASE_URL: "https://api.openai.com/v1" }, openai({ content: "{}" }));
@@ -252,4 +270,99 @@ describe("the Claude and OpenAI connections send what those services accept toda
     expect(r.body).toMatchObject({ max_tokens: 300, temperature: 0 });
     expect(r.body).not.toHaveProperty("max_completion_tokens");
   });
+});
+
+// The demo answers with Claude Sonnet 5.6 (Hari, 2026-12-30). Error codes and messages as the Claude API's own pages give them (errors, rate limits, structured outputs), read 2026-12-30.
+describe("Claude: effort, and every way a call can fail", () => {
+  const KEY = "sk-ant-secret-0001";
+  const go = async (reply: () => Response | Promise<Response>, env: AdapterEnv = {}, req: object = {}) => {
+    const seen: { url: string; init: RequestInit }[] = [];
+    const fetcher = (async (url: string, init: RequestInit) => { seen.push({ url, init }); return reply(); }) as typeof fetch;
+    const out = await createChatModel({ CHAT_PROVIDER: "anthropic", CHAT_MODEL: "claude-sonnet-5-6", CHAT_API_KEY: KEY, ...env, fetcher }).chat({ ...request, ...req }).catch((e: unknown) => e as Error & { usage?: unknown; backAt?: string; paid?: boolean });
+    return { out: out as Error & { usage?: unknown; backAt?: string; paid?: boolean }, seen, body: JSON.parse(String(seen[0]?.init.body ?? "null")) };
+  };
+  const fine = () => new Response(JSON.stringify({ content: [{ type: "text", text: "{}" }], stop_reason: "end_turn", usage: { input_tokens: 5, output_tokens: 9 } }));
+  const fails = (status: number, type: string, message: string, more: { details?: object; headers?: Record<string, string> } = {}) => () => new Response(JSON.stringify({ type: "error", error: { type, message, ...(more.details ? { details: more.details } : {}) }, request_id: "req_1" }), { status, headers: more.headers });
+
+  it("sends CHAT_REASONING_EFFORT as output_config.effort, beside the answer's form, and nothing when it is not set", async () => {
+    const jsonSchema = { type: "object", properties: {}, additionalProperties: false };
+    expect((await go(fine, { CHAT_REASONING_EFFORT: "low" }, { jsonSchema })).body.output_config).toEqual({ effort: "low", format: { type: "json_schema", schema: jsonSchema } });
+    expect((await go(fine, { CHAT_REASONING_EFFORT: "low" })).body.output_config).toEqual({ effort: "low" });
+    expect((await go(fine)).body).not.toHaveProperty("output_config");
+  });
+  it.each([
+    ["the workspace's limit", 400, "invalid_request_error", "You have reached your specified workspace API usage limits. You will regain access on 2099-01-01 at 00:00 UTC.", undefined, "2099-01-01T00:00:00.000Z"],
+    ["the organisation's limit", 400, "invalid_request_error", "You have reached your specified API usage limits. You will regain access on 2099-01-01 at 00:00 UTC.", undefined, "2099-01-01T00:00:00.000Z"],
+    ["the monthly cap of the account's tier", 429, "rate_limit_error", "You have reached your API usage limits: the monthly cap. You will regain access on 2099-01-01 at 00:00 UTC.", { error_code: "enforced_spend_limit_reached" }, "2099-01-01T00:00:00.000Z"],
+    ["no credit left", 400, "invalid_request_error", "Your credit balance is too low to access the Anthropic API.", undefined, undefined],
+    ["a billing problem", 402, "billing_error", "There is a problem with your billing.", undefined, undefined],
+    ["a date that has passed says nothing", 400, "invalid_request_error", "You have reached your specified API usage limits. You will regain access on 2020-01-01 at 00:00 UTC.", undefined, undefined],
+  ])("money used up is QuotaExceeded, with the day it comes back when Claude says so: %s", async (_n, status, type, message, details, backAt) => {
+    const { out } = await go(fails(status, type, message, { details }));
+    expect(out).toBeInstanceOf(QuotaExceeded);
+    expect(out).toMatchObject({ paid: true });
+    expect(out.backAt).toBe(backAt);
+  });
+  it.each([
+    ["too many requests", 429, "rate_limit_error"], ["overloaded", 529, "overloaded_error"],
+  ])("%s is Busy: it may work in a moment", async (_n, status, type) => { expect((await go(fails(status, type, "slow down"))).out).toBeInstanceOf(Busy); });
+  it("a server fault is a plain failure, which may be tried once more", async () => {
+    for (const [status, type] of [[500, "api_error"], [504, "timeout_error"]] as const) {
+      const { out } = await go(fails(status, type, "oops"));
+      expect(out).toBeInstanceOf(Error);
+      for (const kind of [NoSecondTry, Busy, QuotaExceeded, BadOutput]) expect(out).not.toBeInstanceOf(kind);
+    }
+  });
+  it.each([[400, "invalid_request_error"], [401, "authentication_error"], [403, "permission_error"], [404, "not_found_error"], [413, "request_too_large"]])("HTTP %i would fail the same way again, so it is not tried twice", async (status, type) => {
+    expect((await go(fails(status, type, "no"))).out).toBeInstanceOf(NoSecondTry);
+  });
+  it("Claude's own word that trying again is no use is followed", async () => {
+    expect((await go(fails(529, "overloaded_error", "x", { headers: { "x-should-retry": "false" } }))).out).toBeInstanceOf(NoSecondTry);
+  });
+  it("a refusal is not asked a second time, and its cost is known", async () => {
+    const { out } = await go(() => new Response(JSON.stringify({ content: [], stop_reason: "refusal", usage: { input_tokens: 5, output_tokens: 9 } })));
+    expect(out).toBeInstanceOf(NoSecondTry);
+    expect(out).toMatchObject({ refused: true, usage: { inputTokens: 5, outputTokens: 9 } });
+  });
+  it("an error page that is not JSON is still a typed failure", async () => { expect((await go(() => new Response("<html>bad gateway</html>", { status: 502 }))).out).toBeInstanceOf(Error); });
+  it("the key goes to api.anthropic.com and nowhere else, and never into an error's words", async () => {
+    const ok = await go(fine);
+    expect(ok.seen.map((x) => new URL(x.url).origin)).toEqual(["https://api.anthropic.com"]);
+    expect(String(ok.seen[0]!.init.body)).not.toContain(KEY);
+    for (const reply of [fails(401, "authentication_error", `invalid x-api-key ${KEY}`), fails(500, "api_error", KEY), () => { throw new TypeError(`Headers.append: "${KEY}" is an invalid header value.`); }]) {
+      const { out } = await go(reply);
+      expect(out).toBeInstanceOf(Error);
+      expect(`${out.message} ${out.stack} ${JSON.stringify(out)}`).not.toContain(KEY);
+      expect(out.cause).toBeUndefined();
+    }
+  });
+  it("a redirect is not followed: it would carry the key to another address", async () => {
+    const { out, seen } = await go(() => new Response(null, { status: 307, headers: { location: "https://elsewhere.example/v1/messages" } }));
+    expect(seen).toHaveLength(1);
+    expect(seen[0]!.init.redirect).toBe("manual");
+    expect(out).toBeInstanceOf(Error);
+  });
+  it("a key pasted with a line break around it still works", async () => { expect(new Headers((await go(fine, { CHAT_API_KEY: ` ${KEY}\n` })).seen[0]!.init.headers).get("x-api-key")).toBe(KEY); });
+  it("a call that ran out of time is stopped, not left running at our cost", async () => {
+    let signal: AbortSignal | undefined;
+    const fetcher = ((_u: string, init: RequestInit) => { signal = init.signal ?? undefined; return new Promise(() => {}); }) as typeof fetch;
+    const make = (ms: string) => createChatModel({ CHAT_PROVIDER: "anthropic", CHAT_MODEL: "m", CHAT_API_KEY: KEY, CHAT_TIMEOUT_MS: ms, fetcher });
+    await expect(make("50").chat(request)).rejects.toBeInstanceOf(Timeout);
+    expect(signal?.aborted).toBe(true);
+    const stop = new AbortController(), waiting = make("5000").chat({ ...request, signal: stop.signal }).catch(() => null);
+    stop.abort();
+    expect(signal?.aborted).toBe(true);
+    void waiting;
+  });
+});
+
+// Structured outputs, "JSON Schema limitations", read 2026-12-30: other words in a schema are refused with HTTP 400, and every object must close itself.
+it("both answer forms use only what Claude's structured outputs accept", () => {
+  const KNOWN = ["type", "properties", "required", "additionalProperties", "items", "enum"];
+  const walk = (x: Record<string, any>, at: string) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+    for (const k of Object.keys(x)) expect(KNOWN, `${at}: ${k}`).toContain(k);
+    if (x.type === "object") { expect(x.additionalProperties, at).toBe(false); expect([...x.required].sort(), at).toEqual(Object.keys(x.properties).sort()); for (const [k, v] of Object.entries(x.properties)) walk(v as Record<string, unknown>, `${at}.${k}`); }
+    if (x.items) walk(x.items, `${at}[]`);
+  };
+  walk(ANSWER_SCHEMA, "answer"); walk(CHECK_SCHEMA, "check");
 });

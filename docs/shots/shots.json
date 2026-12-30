@@ -4,7 +4,7 @@
     {
       "file": "docs/shots/hero.png",
       "use": "hero",
-      "alt": "The demo answering “How long is the warranty on a repair?”: the answer with numbered sources on the left, and on the right the printed warranty policy with the quoted table row marked.",
+      "alt": "The demo answering “How long is the warranty on a repair?”: the answer with numbered sources on the left, and on the right page 2 of the printed customer FAQ with the quoted sentence marked.",
       "dark": "docs/shots/hero-dark.png"
     },
     {
@@ -16,13 +16,13 @@
     {
       "file": "docs/shots/citations.png",
       "feature": "page-citations",
-      "alt": "An answer about repair warranties with six numbered marks in the text, beside a list of the six quotes, each with its page number.",
+      "alt": "An answer about repair warranties with five numbered marks in the text, beside the five quotes from two documents, each with its page number.",
       "dark": "docs/shots/citations-dark.png"
     },
     {
       "file": "docs/shots/verified.png",
       "feature": "verified-quotes",
-      "alt": "The sources of one answer: six quotes from the warranty policy, version 3, each with a link to its page; the second quote is highlighted.",
+      "alt": "The sources of one answer: two quotes from the customer FAQ and three from the warranty policy, version 3, each with a link to its page; the second quote is highlighted.",
       "dark": "docs/shots/verified-dark.png"
     },
     {
@@ -50,13 +50,13 @@
     {
       "file": "docs/shots/page-view.png",
       "feature": "page-view",
-      "alt": "The source page panel: page 1 of the warranty policy as printed, with the quoted table row marked, and buttons to enlarge the page or open the PDF.",
+      "alt": "The source page panel: page 2 of the customer FAQ as printed, with the quoted sentence marked, and buttons to enlarge the page or open the PDF.",
       "dark": "docs/shots/page-view-dark.png"
     },
     {
       "file": "docs/shots/test-report.png",
       "feature": "test-report",
-      "alt": "The Test report: seven pass marks with the result of Claude Sonnet 5.5 beside that of Gemma 4 26B, the free model that runs the demo.",
+      "alt": "The Test report: seven pass marks, what each needs, and the result of Claude Sonnet 5.6, met or not met.",
       "dark": "docs/shots/test-report-dark.png"
     },
     {
@@ -95,7 +95,7 @@
     {
       "file": "docs/shots/phone.png",
       "feature": "accessible-phone",
-      "alt": "The demo on a phone: the question, the answer with six numbered marks, and the question box at the bottom.",
+      "alt": "The demo on a phone: the question, the answer with five numbered marks, and the question box at the bottom.",
       "dark": "docs/shots/phone-dark.png"
     }
   ]

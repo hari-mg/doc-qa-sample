@@ -1,6 +1,6 @@
 // Asks a real model the everyday questions and the planted pages of cases/everyday.json, through the same search, prompt, checks and one more try as the demo.
 //   node scripts/check-everyday.ts [out.json] [ids, comma separated] [--dev]   (--dev: the 40 development cases instead; never the held-out ones)
-// Runs on this Mac by default (Ollama: Gemma 4 26B, the demo's model, and an embedder), so it uses no Neurons, no key and no network. Any other model: the same
+// Runs on this Mac by default (Ollama: Gemma 4 26B and an embedder), so it uses no Neurons, no key and no network. Any other model: the same
 // environment values as the Worker (SPEC 8). It writes only the file named. It is a check to read, not a score: these questions were seen while fixing.
 import { readFileSync, writeFileSync } from "node:fs";
 import { createInMemoryVectorStore } from "../src/adapters/index.ts";

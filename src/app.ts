@@ -9,7 +9,7 @@ import { createPoolMeter } from "./adapters/index.ts";
 import { chatNeurons, dayUtc, estimateNeurons, failedCallNeurons, harnessGate, nextReset, poolConfigFromEnv, searchNeurons, visitorKey, type PoolMeter, type Prices } from "./caps.ts";
 import { loadedDocuments, tooLarge, putDocument, removeDocument } from "./documents.ts";
 import { inTheirLanguage, looksReported, maybeDanger, restsOnDanger, spotDanger, type Danger } from "./danger.ts";
-import { BadOutput, ModelGone, QuotaExceeded, withTimeout } from "./errors.ts";
+import { BadOutput, Busy, CHAT_TIMEOUT_MS, ModelGone, NoSecondTry, QuotaExceeded, Timeout, withTimeout } from "./errors.ts";
 import { createOutlets, HANDOFF_LINES, inboxFor, type CardReason, type HandOffCard, type HandOffOutlet } from "./handoff.ts";
 import { PAGE_CACHE, withSecurityHeaders } from "./headers.ts";
 import { EXAMPLE_GROUPS, type ExampleGroup } from "./examples.ts";
@@ -17,6 +17,7 @@ import { forTheCase, labelled, type DocumentInfo } from "./labels.ts";
 import { purgeExpired } from "./retention.ts";
 import { findChunks, findMore } from "./retrieval.ts";
 import { CHECK_SCHEMA } from "./second-check.ts";
+import { served } from "./served.ts";
 import type { ChatModel, Embedder, Reranker, VectorStore } from "./ports/model.ts";
 import type { Chunk, PageText } from "./types.ts";
 import { quoteAppearsOnPage } from "./verify.ts";
@@ -32,10 +33,11 @@ export type Deps = {
   pool?: PoolMeter;
 };
 export type AppEnv = { DB: D1Database; ASSETS?: Fetcher; HARNESS_KEY: string; VISITOR_SECRET: string; DEMO_DAILY_NEURON_CAP: string; HARNESS_DAILY_NEURON_CAP: string; VISITOR_DAILY_QUESTIONS: string;
+  /** The most typed questions a day from everyone together. For an answer model outside Cloudflare it takes the place of the Neuron cap, which then counts the search alone. */ LIVE_DAILY_QUESTIONS?: string;
   ACCOUNT_POOL_NEURONS: string; POOL_RESERVE_NEURONS: string; DAILY_CHECK_RESERVE_NEURONS: string; OTHER_DEMOS_NEURON_CEILING: string; POOL_METER: string;
   HANDOFF_OUTLETS?: string; HANDOFF_WEBHOOK_URL?: string;
   /** Hand-offs by email: the address of the team, the address they come from, and Cloudflare's email binding (README). */ HANDOFF_EMAIL_TO?: string; HANDOFF_EMAIL_FROM?: string; EMAIL?: { send(message: unknown): Promise<unknown> }; CHAT_MAX_OUTPUT_TOKENS?: string;
-  /** The most hand-offs the button may store in one day, from everyone together. */ HANDOFF_DAILY_CAP?: string; SEARCH_TIMEOUT_MS?: string;
+  /** The most hand-offs the button may store in one day, from everyone together. */ HANDOFF_DAILY_CAP?: string; CHAT_TIMEOUT_MS?: string; SEARCH_TIMEOUT_MS?: string;
   /** "on" lets `npm run ingest` change the documents of this copy, with the harness key. Off in the live demo. */ LOAD_DOCUMENTS?: string;
   /** The company's own phone numbers, web and email addresses, comma separated. An answer never passes on any other, even one printed in a document. */ COMPANY_CONTACTS?: string;
   /** "on": a second, short model call reads each point beside its quote before it is shown (src/second-check.ts). */ SECOND_CHECK?: string };
@@ -54,6 +56,10 @@ const MAX_CARDS_PER_VISITOR_DAY = 20;
 const MAX_CARDS_PER_DAY = 200;
 /** A question that cost something and still got no answer is given back this often to one visitor in a day; after that it counts, so nobody can spend the whole day on failures. */
 const MAX_FAILED_FREE = 3;
+/** The daily check asks three questions; four checks fit in one day. They are counted apart, so neither the visitors nor the check can use up the other's. */
+const CHECK_DAILY_QUESTIONS = 12;
+/** Set aside for the searches of one question when the answer model costs no Neurons. One search took 1.8 on average (config/running-cost.json), and there are two at most. */
+const SEARCHES_NEURONS = 6;
 /** The largest request body read. The longest real one is a question of 300 characters and a few ids. */
 const MAX_BODY_CHARS = 10_000;
 /** How long the backup model answers after the main one failed or was switched off, before the main one is tried again. */
@@ -68,6 +74,11 @@ const STAND_IN_MODEL = "@cf/google/gemma-4-26b-a4b-it";
 const MESSAGES = {
   // The page shows the same sentence with the time in the visitor's own zone, from `back_at` (review finding 10).
   paused: "Today's live questions are used up. They are back at 00:00 UTC. The examples still work.",
+  // The money at a paid model is used up. No day is promised here: the page adds it when the supplier has named one.
+  money: "Live questions are paused for now. The examples still work.",
+  // The words agreed for sample 6 (Hari, 2026-12-27), fitted to this demo.
+  elsewhere: "No live questions where you are. Claude, the AI model that answers, is offered only in certain countries. The examples still work.",
+  refused: "I can't answer that question. Ask another one, or try an example.",
   limit: "You have asked your live questions for today. They are back at 00:00 UTC. The examples still work.",
   busy: "Many people are asking right now. Try again in a moment.",
   error: "Something went wrong on our side. Try again, or try an example.",
@@ -116,6 +127,20 @@ function priceModel(chatId: string): string {
   if (provider === "workers-ai") throw new Error(`no price for ${model} in config/prices.json`); // a misconfiguration, never a guess
   return STAND_IN_MODEL;
 }
+
+/** How many questions a day everyone together may ask, or null when only Neurons are counted. */
+const liveCap = (env: AppEnv): number | null => (env.LIVE_DAILY_QUESTIONS === undefined || env.LIVE_DAILY_QUESTIONS === "" ? null : needNumber(env, "LIVE_DAILY_QUESTIONS"));
+/** This model's answers cost no Neurons: it runs outside Cloudflare, and the daily number of questions is its limit. Without that number it is priced like the stand-in, so a cap always holds. */
+const outside = (env: AppEnv, chatId: string): boolean => liveCap(env) !== null && !chatId.startsWith("workers-ai:");
+/** What is set aside for one question before anything is spent. */
+const firstNeurons = (env: AppEnv, chatId: string): number => (outside(env, chatId) ? SEARCHES_NEURONS : estimateNeurons(priceModel(chatId), FULL_PROMPT_CHARS, optionalNumber(env, "CHAT_MAX_OUTPUT_TOKENS", 700), PRICES));
+/** Claude may be used only where it is offered. The owner's own runs and other models have no such rule. */
+const elsewhere = (req: Request, chat: ChatModel): boolean => chat.id.startsWith("anthropic:") && !served((req as { cf?: { country?: unknown; regionCode?: unknown } }).cf);
+/** Everyone's questions of one kind today, in the same table as a visitor's own. */
+const everyone = (kind: string) => `all:${kind}`;
+/** Money used up at the supplier: until when nobody is asked, and the day the supplier named, if it did. */
+type MoneyOut = { until: string; back_at: string | null };
+const moneyOut = (st: Map<string, string>, now: Date): MoneyOut | null => { const m = JSON.parse(st.get("money_out") ?? "null") as MoneyOut | null; return m && m.until > now.toISOString() ? m : null; };
 
 async function state(db: D1Database, keys: string[]): Promise<Map<string, string>> {
   const rows = await db.prepare(`SELECT key, value FROM service_state WHERE key IN (${keys.map(() => "?").join(",")})`).bind(...keys).all<{ key: string; value: string }>();
@@ -207,12 +232,13 @@ export function createApp(deps: Deps): { fetch(req: Request, env: AppEnv, ctx?: 
     const maybe = kind === "demo" ? maybeDanger(question) : null;
     if (!maybe) return answer();
     const res = await answer().catch((e) => { console.error(e); return null; });
-    if (res && ![429, 502, 503].includes(res.status)) return res;
+    if (res && ![403, 429, 502, 503].includes(res.status)) return res;
     // Told as something that is happening, in any language: treated as danger. Only a danger word in a question ("what does a burnt cable cost"): the line, and why there is no answer; nobody is called out for it.
     if (looksReported(question)) return dangerReply(req, env, ctx, { question, kind, session, danger: maybe, now, started });
     return json({ ...(res ? ((await res.json()) as object) : { message: MESSAGES.error }), safety: safetyLine(maybe, question) }, res?.status ?? 502);
 
     async function answer(): Promise<Response> {
+    if (!harness && elsewhere(req, deps.chat)) return json({ message: MESSAGES.elsewhere, elsewhere: true }, 403);
     const perVisitor = needNumber(env, "VISITOR_DAILY_QUESTIONS");
     const cfg = poolConfigFromEnv(env);
     const maxOut = optionalNumber(env, "CHAT_MAX_OUTPUT_TOKENS", 700);
@@ -225,7 +251,10 @@ export function createApp(deps: Deps): { fetch(req: Request, env: AppEnv, ctx?: 
     }
     try {
       // 1. Reads only: the visitor's allowance, today's counters, the service state. Over a limit: turned away, nothing written, no model Neurons spent.
-      const visitorQuestions = harness ? 0 : (await db.prepare("SELECT questions FROM visitor_days WHERE day_utc = ? AND visitor_hash = ?").bind(day, vkey).first<{ questions: number }>())?.questions ?? 0;
+      const allCap = liveCap(env) === null ? null : kind === "check" ? CHECK_DAILY_QUESTIONS : liveCap(env)!, allKey = everyone(kind);
+      const counts = (await db.prepare("SELECT visitor_hash, questions FROM visitor_days WHERE day_utc = ? AND visitor_hash IN (?, ?)").bind(day, vkey, allKey).all<{ visitor_hash: string; questions: number }>()).results;
+      const countOf = (key: string) => counts.find((r) => r.visitor_hash === key)?.questions ?? 0;
+      const visitorQuestions = harness ? 0 : countOf(vkey);
       const limitBody = () => json({ message: MESSAGES.limit, live_left: 0, back_at: nextReset(now) }, 429);
       if (!harness && visitorQuestions >= perVisitor) return limitBody();
       const counters = async () => (await db.prepare("SELECT bucket, neurons FROM daily_counters WHERE day_utc = ?").bind(day).all<{ bucket: string; neurons: number }>()).results;
@@ -237,8 +266,13 @@ export function createApp(deps: Deps): { fetch(req: Request, env: AppEnv, ctx?: 
         rows = await counters();
       }
       const used = (b: string) => rows.find((r) => r.bucket === b)?.neurons ?? 0;
-      const st = await state(db, ["standby_since", "main_down_until", "paused_day", ...(session ? [`miss:${session}`] : [])]);
+      const st = await state(db, ["standby_since", "main_down_until", "paused_day", "money_out", ...(session ? [`miss:${session}`] : [])]);
       const pausedBody = (reason: string) => json({ message: MESSAGES.paused, paused: true, reason, back_at: nextReset(now) }, 503);
+      const moneyBody = (backAt: string | null) => json({ message: MESSAGES.money, paused: true, reason: "money", back_at: backAt }, 503);
+      // The daily check goes on asking, so the demo wakes by itself when there is money again before that day.
+      const broke = kind === "check" ? null : moneyOut(st, now);
+      if (broke) return moneyBody(broke.back_at);
+      if (allCap !== null && countOf(allKey) >= allCap) return pausedBody("all_used");
       if (st.get("paused_day") === day) return pausedBody("account_quota"); // the account's allowance is out: no call, no write
       const own = rows.reduce((s, r) => s + (r.bucket.startsWith(HELD) ? 0 : r.neurons), 0);
       const busyBody = () => json({ message: MESSAGES.busy, busy: true }, 503);
@@ -260,31 +294,39 @@ export function createApp(deps: Deps): { fetch(req: Request, env: AppEnv, ctx?: 
         const g = harnessGate(kind === "check" ? "daily_check" : "run", estimate, cfg, { ownUsedToday: own + charged, harnessUsedToday: used("harness") + (kind === "harness" ? charged : 0), checkUsedToday: used("check") + (kind === "check" ? charged : 0), othersUsedToday: others });
         return g.ok ? null : g.reason;
       };
-      const full = estimateNeurons(priceModel(chat.id), FULL_PROMPT_CHARS, maxOut, PRICES);
+      const full = firstNeurons(env, chat.id);
       const early = refuse(full, 0);
       if (early) return early === "demo_cap" ? fullBody(full) : pausedBody(early);
 
       // 2. Set aside the most a first answer can cost and take one of the visitor's questions, before anything is spent. The reads above can be out of date when many
       // questions come at once; these two statements cannot. If the write fails, nothing is asked (finding 4). What was not spent is given back in step 4.
       const bucketCap = kind === "demo" ? cfg.demoCeiling : kind === "check" ? cfg.checkReserve : cfg.harnessCeiling - cfg.checkReserve;
-      let held = 0, charged = 0, modelCost = 0;
+      let held = 0, charged = 0, paidFor = false;
       const giveBack = (neurons: number) => db.prepare("UPDATE daily_counters SET neurons = MAX(0, neurons - ?) WHERE day_utc = ? AND bucket = ?").bind(neurons, day, kind);
-      const returnQuestion = () => db.prepare("UPDATE visitor_days SET questions = questions - 1 WHERE day_utc = ? AND visitor_hash = ? AND questions > 0").bind(day, vkey);
-      const [aside, slot] = await db.batch([setAside(db, day, kind, full, bucketCap), ...(harness ? [] : [take(db, day, vkey, perVisitor), holding(db, day, hold, full)])]);
-      if (!took(aside) || (!harness && !took(slot))) {
-        const undo = [...(took(aside) ? [giveBack(full)] : []), ...(!harness && took(slot) ? [returnQuestion()] : []), ...(harness ? [] : [holding(db, day, hold, -full)])];
+      const returnQuestion = (key = vkey) => db.prepare("UPDATE visitor_days SET questions = questions - 1 WHERE day_utc = ? AND visitor_hash = ? AND questions > 0").bind(day, key);
+      const keys: [string, number][] = [...(harness ? [] : [[vkey, perVisitor] as [string, number]]), ...(allCap === null ? [] : [[allKey, allCap] as [string, number]])];
+      const [aside, ...slots] = await db.batch([setAside(db, day, kind, full, bucketCap), ...keys.map(([key, cap]) => take(db, day, key, cap)), ...(harness ? [] : [holding(db, day, hold, full)])]);
+      const short = keys.find((_, i) => !took(slots[i]));
+      if (!took(aside) || short) {
+        const undo = [...(took(aside) ? [giveBack(full)] : []), ...keys.filter((_, i) => took(slots[i])).map(([key]) => returnQuestion(key)), ...(harness ? [] : [holding(db, day, hold, -full)])];
         if (undo.length > 0) await db.batch(undo);
-        return took(aside) ? limitBody() : fullBody(full);
+        return !took(aside) ? fullBody(full) : short![0] === allKey ? pausedBody("all_used") : limitBody();
       }
       held = full;
 
       // 3. Find (embedding, keyword list, fusion, re-ranking), then the answer flow. Every model call is gated first and charged after (SPEC 9).
       const usage = { inputTokens: 0, outputTokens: 0 };
-      let model = chat.id, quota = false, standbyAnswered = false, mainFailed: "gone" | "failed" | null = null;
+      let model = chat.id, quota: QuotaExceeded | null = null, busy = false, refusedByModel = false, standbyAnswered = false, mainFailed: "gone" | "failed" | null = null;
       const find = finder(env, (use) => { charged += searchNeurons({ embedder: deps.embedder.id, reranker: deps.reranker.id, ...use }, PRICES); });
+      // All model calls of one question together get twice the time of one, from the first call on (row 57: 52 seconds and no answer). A call that starts late gets what is left.
+      const perCall = optionalNumber(env, "CHAT_TIMEOUT_MS", CHAT_TIMEOUT_MS);
+      let until = 0;
       const call = async ({ system, user }: Prompt, maxTokens = maxOut, schema = ANSWER_SCHEMA, writes = true): Promise<{ text: string }> => {
         for (;;) {
-          const estimate = estimateNeurons(priceModel(chat.id), system.length + user.length, maxTokens, PRICES);
+          until ||= Date.now() + 2 * perCall;
+          const left = Math.min(perCall, until - Date.now());
+          if (left < perCall / 5) throw new CallFailed("no time is left for one more call", true); // too short to be worth its cost
+          const away = outside(env, chat.id), estimate = away ? 0 : estimateNeurons(priceModel(chat.id), system.length + user.length, maxTokens, PRICES);
           const blocked = refuse(estimate, charged);
           if (blocked) throw new Refused(blocked);
           const more = charged + estimate - held;
@@ -293,23 +335,26 @@ export function createApp(deps: Deps): { fetch(req: Request, env: AppEnv, ctx?: 
             held += more;
             if (!harness) await holding(db, day, hold, more).run();
           }
+          const stop = new AbortController();
           try {
-            const reply = await chat.chat({ system, messages: [{ role: "user", content: user }], maxOutputTokens: maxTokens, temperature: 0, jsonSchema: schema });
-            const cost = chatNeurons(priceModel(chat.id), reply.usage, PRICES);
-            charged += cost; modelCost += cost;
+            const reply = await withTimeout(chat.chat({ system, messages: [{ role: "user", content: user }], maxOutputTokens: maxTokens, temperature: 0, jsonSchema: schema, signal: stop.signal }), left, chat.id).finally(() => stop.abort());
+            paidFor = true;
+            charged += away ? 0 : chatNeurons(priceModel(chat.id), reply.usage, PRICES);
             usage.inputTokens += reply.usage.inputTokens; usage.outputTokens += reply.usage.outputTokens;
             if (writes) model = chat.id; // the one that wrote the answer, not the one that checked it
             standbyAnswered = chat === deps.standbyChat;
             return reply;
           } catch (e) {
-            const cost = failedCallNeurons(e, priceModel(chat.id), system.length + user.length, maxTokens, PRICES);
-            charged += cost; modelCost += cost;
-            if (e instanceof QuotaExceeded) { quota = true; throw e; }
+            charged += away ? 0 : failedCallNeurons(e, priceModel(chat.id), system.length + user.length, maxTokens, PRICES);
+            paidFor ||= e instanceof Timeout || e instanceof BadOutput || !!(e as { usage?: unknown } | null)?.usage;
+            const spare = deps.standbyChat && chat !== deps.standbyChat && kind !== "harness";
+            if (e instanceof QuotaExceeded && !(e.paid && spare)) { quota = e; throw e; }
             if (e instanceof BadOutput) throw e; // an empty reply: the flow tries once more
-            const gone = e instanceof ModelGone;
+            busy = e instanceof Busy; refusedByModel = e instanceof NoSecondTry && !!e.refused;
+            const gone = e instanceof ModelGone, final = gone || e instanceof NoSecondTry || e instanceof QuotaExceeded;
             // The main model is switched off, or it failed or was too slow: the next try goes to the backup. A scoring run changes model only when its own is gone.
-            if (deps.standbyChat && chat !== deps.standbyChat && (gone || kind !== "harness")) { mainFailed = gone ? "gone" : "failed"; chat = deps.standbyChat; if (gone) continue; }
-            throw gone ? e : new CallFailed(e instanceof Error ? e.message : String(e));
+            if (deps.standbyChat && chat !== deps.standbyChat && (gone || kind !== "harness")) { mainFailed = gone ? "gone" : "failed"; chat = deps.standbyChat; if (final) continue; }
+            throw final ? e : new CallFailed(e instanceof Error ? e.message : String(e), e instanceof Timeout);
           }
         }
       };
@@ -318,7 +363,7 @@ export function createApp(deps: Deps): { fetch(req: Request, env: AppEnv, ctx?: 
         const all = await passages(env, question);
         result = await answerFlow(question, await findChunks(question, all, find), { call: (p) => call(p), ...(env.SECOND_CHECK === "on" ? { check: (p: Prompt) => call(p, CHECK_MAX_TOKENS, CHECK_SCHEMA, false) } : {}), today: now, more: (phrase, have) => findMore(phrase, have, all, find), pages: (c) => pagesFor(db, c), contacts: [...company.contacts, ...(env.COMPANY_CONTACTS ?? "").split(",").map((x) => x.trim()).filter(Boolean)] });
       } catch (e) {
-        if (e instanceof QuotaExceeded) { quota = true; refusedFor = "account_quota"; }
+        if (e instanceof QuotaExceeded) { quota = e; refusedFor = "account_quota"; }
         else if (e instanceof Refused) refusedFor = e.reason;
         else console.error("the question got no answer", e);
       }
@@ -326,13 +371,21 @@ export function createApp(deps: Deps): { fetch(req: Request, env: AppEnv, ctx?: 
       // 4. Write once: settle the counter to what was spent, the log, the state. A question that cost nothing and got no answer goes back to the visitor.
       const writes: D1PreparedStatement[] = [db.prepare("UPDATE daily_counters SET neurons = MAX(0, neurons + ?), questions = questions + ? WHERE day_utc = ? AND bucket = ?").bind(charged - held, result ? 1 : 0, day, kind), ...(harness ? [] : [holding(db, day, hold, -held)])];
       // No answer, no question used: a model that never replied is our fault, not the visitor's (retest row 44). The day's total still counts what it may have cost.
-      if (!harness && !result && (refusedFor !== null || modelCost === 0 || took(await take(db, day, `failed:${vkey}`, MAX_FAILED_FREE).run()))) writes.push(returnQuestion());
-      if (quota) writes.push(setState(db, "paused_day", day, now));
+      // Everyone's number is a limit on money, so a question the model was paid for stays counted there.
+      if (allCap !== null && !result && !paidFor) writes.push(returnQuestion(allKey));
+      if (!harness && !result && (refusedFor !== null || !paidFor || took(await take(db, day, `failed:${vkey}`, MAX_FAILED_FREE).run()))) writes.push(returnQuestion());
+      const broken: MoneyOut | null = quota?.paid ? { until: quota.backAt ?? nextReset(now), back_at: quota.backAt ?? null } : null;
+      if (broken) writes.push(setState(db, "money_out", JSON.stringify(broken), now));
+      else if (quota) writes.push(setState(db, "paused_day", day, now));
+      else if (result && !standbyAnswered && st.has("money_out")) writes.push(db.prepare("DELETE FROM service_state WHERE key = 'money_out'"));
       if (standbyAnswered && !st.has("standby_since")) writes.push(setState(db, "standby_since", day, now));
       if (standbyAnswered && mainFailed) writes.push(setState(db, "main_down_until", new Date(now.getTime() + (mainFailed === "gone" ? MAIN_GONE_MS : MAIN_FAILED_MS)).toISOString(), now));
       if (result && !standbyAnswered && st.has("standby_since")) writes.push(db.prepare("DELETE FROM service_state WHERE key IN ('standby_since', 'main_down_until')"));
       if (!result) {
         await db.batch(writes);
+        if (broken) return moneyBody(broken.back_at);
+        if (busy && !refusedFor) return busyBody();
+        if (refusedByModel && !refusedFor) return json({ message: MESSAGES.refused, refused: true }, 502);
         return refusedFor ? (refusedFor === "demo_cap" ? fullBody(full) : pausedBody(refusedFor)) : json({ message: MESSAGES.error }, 502);
       }
 
@@ -371,7 +424,7 @@ export function createApp(deps: Deps): { fetch(req: Request, env: AppEnv, ctx?: 
       return json({
         request_id: requestId, status: verified.status, parts: verified.parts, message: (safety || (card && !session && !harness)) && !passed ? undefined : message, model,
         usage, neurons: charged, latency_ms: latency, dropped: verified.dropped,
-        ...(verified.partial ? { partial: true } : {}),
+        ...(verified.partial ? { partial: true } : {}), ...(verified.short ? { short: true } : {}),
         ...(verified.status === "not_in_documents" || verified.status === "unchecked" ? { nearest: nearestPages(chunks) } : {}),
         ...(card ? { reason: card.reason } : {}),
         ...(safety ? { safety } : maybe ? { safety: safetyLine(maybe, question) } : restsOnDanger(verified.parts) ? { safety: safetyLine("danger", question) } : {}), ...(safety || (card && !harness) ? { handed_off: passed } : {}),
@@ -506,15 +559,16 @@ export function createApp(deps: Deps): { fetch(req: Request, env: AppEnv, ctx?: 
 
     if (req.method === "GET" && path === "/api/status") {
       const day = dayUtc(now);
-      const st = await state(db, ["standby_since", "paused_day", "checked_at", "check_ok"]);
+      const st = await state(db, ["standby_since", "paused_day", "money_out", "checked_at", "check_ok"]);
       // What is set aside for questions being answered now is not used up.
       const demoUsed = (await db.prepare("SELECT COALESCE(SUM(CASE bucket WHEN 'demo' THEN neurons ELSE -neurons END), 0) AS neurons FROM daily_counters WHERE day_utc = ? AND (bucket = 'demo' OR bucket LIKE 'held:%')").bind(day).first<{ neurons: number }>())?.neurons ?? 0;
       // The same rule as the ask path: paused when the next question would not fit under the demo's ceiling.
-      const paused = st.get("paused_day") === day || demoUsed + estimateNeurons(priceModel(deps.chat.id), FULL_PROMPT_CHARS, optionalNumber(env, "CHAT_MAX_OUTPUT_TOKENS", 700), PRICES) > needNumber(env, "DEMO_DAILY_NEURON_CAP");
       // This visitor's live questions left today (read only: nothing is written, and the visitor's key is the same keyed hash as on the ask path).
       const vkey = await visitorOf(req, day, env);
-      const asked = (await db.prepare("SELECT questions FROM visitor_days WHERE day_utc = ? AND visitor_hash = ?").bind(day, vkey).first<{ questions: number }>())?.questions ?? 0;
-      return json({ state: paused ? "paused" : st.has("standby_since") ? "standby" : "ok", back_at: nextReset(now), standby_since: st.get("standby_since") ?? null, checked_at: st.get("checked_at") ?? null, check_ok: st.has("check_ok") ? st.get("check_ok") === "true" : null, live_left: Math.max(0, needNumber(env, "VISITOR_DAILY_QUESTIONS") - asked) });
+      const counts = (await db.prepare("SELECT visitor_hash, questions FROM visitor_days WHERE day_utc = ? AND visitor_hash IN (?, ?)").bind(day, vkey, everyone("demo")).all<{ visitor_hash: string; questions: number }>()).results;
+      const countOf = (key: string) => counts.find((r) => r.visitor_hash === key)?.questions ?? 0, asked = countOf(vkey), broke = moneyOut(st, now);
+      const paused = broke !== null || st.get("paused_day") === day || countOf(everyone("demo")) >= (liveCap(env) ?? Infinity) || demoUsed + firstNeurons(env, deps.chat.id) > needNumber(env, "DEMO_DAILY_NEURON_CAP");
+      return json({ state: !harness && elsewhere(req, deps.chat) ? "elsewhere" : paused ? "paused" : st.has("standby_since") ? "standby" : "ok", back_at: broke ? broke.back_at : nextReset(now), standby_since: st.get("standby_since") ?? null, checked_at: st.get("checked_at") ?? null, check_ok: st.has("check_ok") ? st.get("check_ok") === "true" : null, live_left: Math.max(0, needNumber(env, "VISITOR_DAILY_QUESTIONS") - asked) });
     }
 
     if (req.method === "POST" && path === "/api/check-result") {

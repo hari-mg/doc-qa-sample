@@ -151,14 +151,16 @@ async function screens(scheme: "light" | "dark") {
     await page.goto(BASE); await example(page, "Answered with a source").click(); await page.getByTestId("source-link").first().click();
     await page.getByTestId("page-hit").first().waitFor(); await still(page);
     const panel = (await page.getByTestId("page-view").boundingBox())!;
-    await fitHeight(page, 868, 780);
     const scroller = page.locator(".pv-scroll");
-    await scroller.evaluate((el) => { el.scrollTop = 0; });
+    // A window height, and at most a small scroll, at which the printed page ends between two lines; a longer scroll would push "Enlarge the page" against the line above it.
     let fits = false;
-    for (let i = 0; i < 16 && !fits; i++) {
-      const foot = (await page.locator(".pv-nav").boundingBox())!;
-      fits = (await calm(reader, await page.screenshot(), [{ box: { x: 2 * (panel.x + 4), y: 2 * foot.y - 12, width: 2 * (panel.width - 6), height: 10 }, along: "rows" }]))[0]!;
-      if (!fits) await scroller.evaluate((el) => { el.scrollTop += 2; }).then(() => page.waitForTimeout(40));
+    for (let top = 868; top >= 780 && !fits; top = page.viewportSize()!.height - 4) {
+      await fitHeight(page, top, 780);
+      for (let y = 0; y <= 10 && !fits; y += 2) {
+        await scroller.evaluate((el, to) => { el.scrollTop = to; }, y); await page.waitForTimeout(40);
+        const foot = (await page.locator(".pv-nav").boundingBox())!;
+        fits = (await calm(reader, await page.screenshot(), [{ box: { x: 2 * (panel.x + 4), y: 2 * foot.y - 10, width: 2 * (panel.width - 6), height: 10 }, along: "rows" }]))[0]!;
+      }
     }
     if (!fits) throw new Error("hero: the printed page is cut through a line above the page buttons");
     await save(reader, "hero" + sfx, await page.screenshot());
@@ -191,23 +193,23 @@ async function texts() {
 
 /** What each picture shows, for the site and for anyone who cannot see it. A picture changed in the app needs its words read again. */
 const ALTS: { name: string; feature?: string; use?: "hero" | "home"; dark: boolean; alt: string }[] = [
-  { name: "hero", use: "hero", dark: true, alt: "The demo answering “How long is the warranty on a repair?”: the answer with numbered sources on the left, and on the right the printed warranty policy with the quoted table row marked." },
+  { name: "hero", use: "hero", dark: true, alt: "The demo answering “How long is the warranty on a repair?”: the answer with numbered sources on the left, and on the right page 2 of the printed customer FAQ with the quoted sentence marked." },
   { name: "home", use: "home", dark: true, alt: "A question about dishwasher error E24, a two-paragraph answer with numbered sources, and the two quotes from page 7 of the manual behind it, the first one highlighted." },
-  { name: "citations", feature: "page-citations", dark: true, alt: "An answer about repair warranties with six numbered marks in the text, beside a list of the six quotes, each with its page number." },
-  { name: "verified", feature: "verified-quotes", dark: true, alt: "The sources of one answer: six quotes from the warranty policy, version 3, each with a link to its page; the second quote is highlighted." },
+  { name: "citations", feature: "page-citations", dark: true, alt: "An answer about repair warranties with five numbered marks in the text, beside the five quotes from two documents, each with its page number." },
+  { name: "verified", feature: "verified-quotes", dark: true, alt: "The sources of one answer: two quotes from the customer FAQ and three from the warranty policy, version 3, each with a link to its page; the second quote is highlighted." },
   { name: "not-in-documents", feature: "honest-refusal", dark: true, alt: "Asked about a seniors’ discount, the demo says that it could not find this in the documents, suggests adding a detail, links the three nearest pages and offers a person. A safety line stands below." },
   { name: "handoff", feature: "hand-off", dark: true, alt: "Asked for a person, the demo says it will pass this to the support team and links to the Staff inbox, where the request lands. A safety line stands below." },
   { name: "webhook-receiver", feature: "hand-off-delivery", dark: false, alt: "Text output: a hand-off arriving at a webhook as JSON, with the reason, the conversation and the pages consulted." },
   { name: "ingest", feature: "own-documents", dark: false, alt: "Text output: one command loads a folder of PDFs; run again later, it adds a new price list, replaces a changed file and removes one that was taken out." },
-  { name: "page-view", feature: "page-view", dark: true, alt: "The source page panel: page 1 of the warranty policy as printed, with the quoted table row marked, and buttons to enlarge the page or open the PDF." },
-  { name: "test-report", feature: "test-report", dark: true, alt: "The Test report: seven pass marks with the result of Claude Sonnet 5.5 beside that of Gemma 4 26B, the free model that runs the demo." },
+  { name: "page-view", feature: "page-view", dark: true, alt: "The source page panel: page 2 of the customer FAQ as printed, with the quoted sentence marked, and buttons to enlarge the page or open the PDF." },
+  { name: "test-report", feature: "test-report", dark: true, alt: "The Test report: seven pass marks, what each needs, and the result of Claude Sonnet 5.6, met or not met." },
   { name: "harness-config", feature: "harness-your-system", dark: false, alt: "Text output: the few lines that point the same test questions at another assistant." },
   { name: "model-interface", feature: "swap-model", dark: false, alt: "Text output: the small code interface that every model goes through, so another model can take its place." },
   { name: "limits", feature: "cost-caps", dark: true, alt: "The question box at rest once a visitor’s live questions for the day are used up: one line says when they are back, and the free examples stay open below it." },
   { name: "standby", feature: "standby-model", dark: true, alt: "The demo with a line across the top saying that it runs on the standby model, and the question box working as usual." },
   { name: "daily-check", feature: "daily-check", dark: false, alt: "Text output: the daily check passing on a good day, and on a bad day failing with the reason, which sends the owner an email." },
   { name: "privacy", feature: "privacy", dark: true, alt: "The Staff inbox: the visitor’s own hand-off, which only this browser can see and which is deleted after 30 days, above three made-up examples." },
-  { name: "phone", feature: "accessible-phone", dark: true, alt: "The demo on a phone: the question, the answer with six numbered marks, and the question box at the bottom." },
+  { name: "phone", feature: "accessible-phone", dark: true, alt: "The demo on a phone: the question, the answer with five numbered marks, and the question box at the bottom." },
 ];
 
 await Promise.all([screens("light"), screens("dark"), texts()]);

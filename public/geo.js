@@ -27,7 +27,7 @@ export function findRange(text, quote) {
   return null;
 }
 
-/** Rectangles (page-picture pixels) over the words of the quote: one per marked line; the cells of one table row become one band. */
+/** Rectangles (page-picture pixels) over the words of the quote: one per marked line; the cells of one table row become one band. `mid`: other words stand before it on its line. */
 export function markRects(blocks, geoPage, quote) {
   const units = unitsOf(blocks);
   const range = findRange(units.join(" "), quote);
@@ -41,14 +41,15 @@ export function markRects(blocks, geoPage, quote) {
     const from = Math.max(range[0], start) - start, to = Math.min(range[1], end) - start;
     for (const line of geoPage[k] ?? []) {
       const [, x, y, , h, ...words] = line;
-      let left = Infinity, right = -Infinity;
+      let left = Infinity, right = -Infinity, mid = false;
       for (let i = 0; i < words.length; i += 3) {
         const c = words[i];
         const len = (/^\S+/.exec(text.slice(c)) ?? [""])[0].length;
-        if (c + len > from && c < to) { left = Math.min(left, words[i + 1]); right = Math.max(right, words[i + 2]); }
+        if (c + len <= from) mid = true;
+        else if (c < to) { left = Math.min(left, words[i + 1]); right = Math.max(right, words[i + 2]); }
       }
       if (left === Infinity) continue;
-      rects.push({ x: x + left, y, w: right - left, h });
+      rects.push({ x: x + left, y, w: right - left, h, ...(mid ? { mid } : {}) });
     }
   });
   // cells of one row sit on one line: join the rectangles whose lines overlap
@@ -58,13 +59,14 @@ export function markRects(blocks, geoPage, quote) {
     const last = merged[merged.length - 1];
     if (last && Math.abs(last.y + last.h / 2 - (r.y + r.h / 2)) < Math.min(last.h, r.h) / 2) {
       const x0 = Math.min(last.x, r.x), x1 = Math.max(last.x + last.w, r.x + r.w), y0 = Math.min(last.y, r.y), y1 = Math.max(last.y + last.h, r.y + r.h);
+      if (r.x < last.x) { delete last.mid; if (r.mid) last.mid = true; } // the leftmost part says what stands before the band
       Object.assign(last, { x: x0, w: x1 - x0, y: y0, h: y1 - y0 });
     } else merged.push({ ...r });
   }
   // a little air around the words, kept inside the picture
   return merged.map((r) => {
     const x = Math.max(0, r.x - 3), y = Math.max(0, r.y - 2);
-    return { x, y, w: Math.min(PAGE_W, r.x + r.w + 3) - x, h: Math.min(PAGE_H, r.y + r.h + 2) - y };
+    return { x, y, w: Math.min(PAGE_W, r.x + r.w + 3) - x, h: Math.min(PAGE_H, r.y + r.h + 2) - y, ...(r.mid ? { mid: true } : {}) };
   });
 }
 

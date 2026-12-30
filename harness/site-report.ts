@@ -12,7 +12,9 @@ export type MissStep = "model call" | "retrieval" | "answer" | "citation";
 type Role = "working" | "demo";
 export type SiteRun = { role: Role; model: string; model_location: "workers-ai" | "local"; run_date: string; commit: string; prompt_version: string; dataset_version: string; runs_per_question: number; all_pass: boolean; marks: Report["marks"]; measures: Report["measures"] };
 export type SiteMiss = { id: string; type: string; question: string; models: { role: Role; model: string; passed_runs: number; runs: number; step: MissStep; what_happened: string; answer: string; cited: string[] }[] };
-export type SiteReport = { schema: string; sample: "doc-qa"; made_up_data: true; runs: SiteRun[]; misses: SiteMiss[] };
+/** Cost and speed measured on other questions, through the model's own API: a run through Claude Code shows neither (agreed with the site session, 2026-12-31). */
+export type MeasuredApart = { model: string; prompt_version: string; questions: number; date: string; how: string; usd_per_1000_questions: number; seconds_typical: number; seconds_19_of_20: number };
+export type SiteReport = { schema: string; sample: "doc-qa"; made_up_data: true; measured_apart?: MeasuredApart; runs: SiteRun[]; misses: SiteMiss[] };
 
 /** The first step that went wrong: the call itself, then retrieval, then the answer, then the citation. */
 export function missStep(r: RunScore): MissStep {
@@ -46,7 +48,15 @@ export function whatHappened(type: string, r: RunScore, source?: { wrong: string
   return "The run did not pass.";
 }
 
-export function buildSiteReport(inputs: { role: Role; report: Report }[]): SiteReport {
+type RunningCost = { measured: string; models: Record<string, { questions?: number; usd?: number; seconds_typical?: number; seconds_19_of_20?: number; prompt_version?: string; how_short?: string }> };
+/** The figures of config/running-cost.json for this model, when it was measured that way. */
+export function measuredApart(model: string, cost: RunningCost): MeasuredApart | undefined {
+  const m = cost.models[model];
+  if (!m?.questions || !m.usd || !m.seconds_typical || !m.seconds_19_of_20 || !m.prompt_version || !m.how_short) return undefined;
+  return { model, prompt_version: m.prompt_version, questions: m.questions, date: cost.measured, how: m.how_short, usd_per_1000_questions: (1000 * m.usd) / m.questions, seconds_typical: m.seconds_typical, seconds_19_of_20: m.seconds_19_of_20 };
+}
+
+export function buildSiteReport(inputs: { role: Role; report: Report }[], apart?: MeasuredApart): SiteReport {
   const working = inputs.filter((i) => i.role === "working");
   if (working.length === 0) throw new Error("the site report needs the working model's release run (role working)");
   if (working.length > 1) throw new Error("the site report takes one working-model run");
@@ -54,6 +64,8 @@ export function buildSiteReport(inputs: { role: Role; report: Report }[]): SiteR
     if (!report.meta.release || report.meta.split !== "held_out") throw new Error(`the ${role} run is not a release run (held-out questions, each asked 3 times); the site shows release runs only`);
     if (report.meta.model_location === "local") throw new Error(`the ${role} run was made on a local model; a local run is never published`);
   }
+  if (apart && inputs.length > 1) throw new Error("cost and speed measured apart belong to a report without a demo run");
+  if (apart && apart.prompt_version !== working[0]!.report.meta.prompt_version) throw new Error(`cost and speed were measured on prompt ${apart.prompt_version}, but the run is of ${working[0]!.report.meta.prompt_version}`);
   const runs: SiteRun[] = inputs.map(({ role, report: r }) => ({
     role, model: r.meta.model, model_location: r.meta.model_location ?? "workers-ai", run_date: r.meta.time_utc, commit: r.meta.git_commit, prompt_version: r.meta.prompt_version,
     dataset_version: r.meta.dataset_version, runs_per_question: r.meta.runs_per_question, all_pass: r.all_pass, marks: r.marks, measures: r.measures,
@@ -65,5 +77,5 @@ export function buildSiteReport(inputs: { role: Role; report: Report }[]): SiteR
     miss.models.push({ role, model: r.meta.model, passed_runs: q.passed_runs, runs: q.runs.length, step: missStep(run), what_happened: q.what_happened ?? whatHappened(q.type, run), answer: run.answer ?? "", cited: (run.cited ?? []).map(String) });
     byId.set(q.id, miss);
   }
-  return { schema: SITE_REPORT_SCHEMA, sample: "doc-qa", made_up_data: true, runs, misses: [...byId.values()].sort((a, b) => (a.id < b.id ? -1 : 1)) };
+  return { schema: SITE_REPORT_SCHEMA, sample: "doc-qa", made_up_data: true, ...(apart ? { measured_apart: apart } : {}), runs, misses: [...byId.values()].sort((a, b) => (a.id < b.id ? -1 : 1)) };
 }

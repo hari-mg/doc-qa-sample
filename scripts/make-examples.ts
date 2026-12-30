@@ -10,7 +10,7 @@ import { EXAMPLE_GROUPS } from "../src/examples.ts";
 const out = process.argv.includes("--out") ? process.argv[process.argv.indexOf("--out") + 1]! : "docs/release/saved-examples.json";
 const baseUrl = process.env.TARGET_URL, harnessKey = process.env.HARNESS_KEY;
 if (!baseUrl || !harnessKey) { console.error("set TARGET_URL and HARNESS_KEY"); process.exit(2); }
-const target = new ClaudeCodeTarget({ baseUrl, harnessKey, model: process.env.CLAUDE_MODEL ?? "sonnet" });
+const target = new ClaudeCodeTarget({ baseUrl, harnessKey, model: process.env.CLAUDE_MODEL ?? "sonnet", ...(process.env.CLAUDE_EFFORT ? { effort: process.env.CLAUDE_EFFORT } : {}) });
 // The two hand-off examples never reach a model (the demo offers a person by rule), so only the other four are asked.
 const items = EXAMPLE_GROUPS.flatMap((g) => g.items).filter((i) => i.saved.status !== "handoff");
 const results = [];

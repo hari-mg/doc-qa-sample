@@ -1,7 +1,7 @@
 // Adapters for the model interface and the selection by environment values (SPEC section 8).
 // Chat: fake, workers-ai, openai-compatible (Ollama, vLLM, OpenAI), anthropic. Embeddings: fake, workers-ai, openai-compatible.
 // Re-ranking: passthrough, workers-ai. Vector store: in-memory and Vectorize. Every provider failure becomes one of the typed errors.
-import { BadOutput, ModelGone, QuotaExceeded, withTimeout } from "../errors.ts";
+import { BadOutput, Busy, CHAT_TIMEOUT_MS, ModelGone, NoSecondTry, QuotaExceeded, withTimeout } from "../errors.ts";
 import type { Usage } from "../errors.ts";
 import type { ChatModel, Embedder, Reranker, VectorStore } from "../ports/model.ts";
 import type { PoolMeter } from "../caps.ts";
@@ -30,6 +30,24 @@ function classify(status: number | undefined, message: string): Error {
   return new Error(message);
 }
 
+/** The day after "You will regain access on 2027-01-01 at 00:00 UTC", when it is still to come. */
+function accessAgain(message: string): string | undefined {
+  const m = /regain access on (\d{4}-\d{2}-\d{2})(?:(?: at |T| )(\d{2}:\d{2}))?/i.exec(message), at = m ? Date.parse(`${m[1]}T${m[2] ?? "00:00"}:00Z`) : NaN;
+  return at > Date.now() ? new Date(at).toISOString() : undefined;
+}
+/**
+ * What a failed Claude call means (the API's own pages on errors, rate limits and spend limits, read 2026-12-30). A limit you set yourself answers 400, the account's own monthly cap 429
+ * without a time to wait, no credit 400, a billing problem 402: in all four the money is gone and asking again is no use.
+ */
+function claudeFailure(res: Response, body: string): Error {
+  let type = "", message = body, code = "";
+  try { const e = JSON.parse(body).error; type = String(e.type); message = String(e.message); code = String(e.details?.error_code ?? ""); } catch { /* not JSON: a gateway's own page */ }
+  const said = `Claude answered HTTP ${res.status} ${type}: ${message.slice(0, 200)}`;
+  if (res.status === 402 || code === "enforced_spend_limit_reached" || /reached your (?:specified )?(?:workspace )?API usage limits|credit balance is too low/i.test(message)) return new QuotaExceeded(said, { paid: true, backAt: accessAgain(message) });
+  if (res.headers.get("x-should-retry") === "false" || (res.status >= 400 && res.status < 500 && ![408, 409, 429].includes(res.status))) return new NoSecondTry(said);
+  return res.status === 429 || res.status === 529 ? new Busy(said) : new Error(said);
+}
+
 /** Current Claude and OpenAI models may think before they answer, and that counts against the reply's length limit: this much is added so the answer itself is not cut off. */
 const THINKING_TOKENS = 4_000;
 /** The answer's form, in the shape OpenAI and the servers that copy it take. */
@@ -42,12 +60,14 @@ const whole = (n: unknown): number => (typeof n === "number" && Number.isFinite(
 export function createChatModel(env: AdapterEnv): ChatModel {
   const provider = str(env, "CHAT_PROVIDER") ?? "fake";
   const model = str(env, "CHAT_MODEL") ?? "main";
-  const timeoutMs = num(env, "CHAT_TIMEOUT_MS", 25_000);
+  const timeoutMs = num(env, "CHAT_TIMEOUT_MS", CHAT_TIMEOUT_MS);
   const fetcher = (env.fetcher as typeof fetch | undefined) ?? fetch;
   type Req = Parameters<ChatModel["chat"]>[0];
-  const timed = async (run: () => Promise<{ text: string; usage: Usage }>): Promise<{ text: string; usage: Usage; latencyMs: number }> => {
-    const t0 = Date.now();
-    const r = await withTimeout(run(), timeoutMs, provider);
+  const timed = async (run: (signal: AbortSignal) => Promise<{ text: string; usage: Usage }>, caller?: AbortSignal): Promise<{ text: string; usage: Usage; latencyMs: number }> => {
+    const t0 = Date.now(), stop = new AbortController();
+    caller?.addEventListener("abort", () => stop.abort());
+    // A call nobody waits for any more is stopped where the service can be told.
+    const r = await withTimeout(run(stop.signal), timeoutMs, provider).finally(() => stop.abort());
     // An empty reply is billed but unusable: BadOutput carries the usage so the cap still counts it (SPEC 9).
     if (r.text.trim() === "") throw new BadOutput("the model returned an empty reply", r.usage);
     return { text: r.text, usage: r.usage, latencyMs: Date.now() - t0 };
@@ -72,8 +92,11 @@ export function createChatModel(env: AdapterEnv): ChatModel {
           // Text is `response` on most models and `choices[0].message.content` on OpenAI-shaped ones [UNVERIFIED which gemma-4 returns].
           const raw = out?.response ?? out?.choices?.[0]?.message?.content ?? "";
           const text = typeof raw === "string" ? raw : JSON.stringify(raw);
-          const u = out?.usage ?? {};
-          return { text, usage: { inputTokens: whole(u.prompt_tokens), outputTokens: whole(u.completion_tokens) } };
+          const u = out?.usage ?? {}, usage = { inputTokens: whole(u.prompt_tokens), outputTokens: whole(u.completion_tokens) };
+          // gemma-4 and glm-4.7 say "length" (measured 2026-12-30); a model that gives no reason was cut off when it used the whole limit. An empty reply is reported as empty, below.
+          const ended = out?.choices?.[0]?.finish_reason;
+          if (text.trim() !== "" && (ended ? ended === "length" : usage.outputTokens >= req.maxOutputTokens)) throw new BadOutput("the reply was cut off at its length limit", usage);
+          return { text, usage };
         }),
       };
     }
@@ -102,23 +125,31 @@ export function createChatModel(env: AdapterEnv): ChatModel {
     }
 
     case "anthropic": {
-      const key = need(env, "CHAT_API_KEY", "the anthropic provider needs an API key"), thinking = num(env, "CHAT_THINKING_TOKENS", THINKING_TOKENS);
+      const key = need(env, "CHAT_API_KEY", "the anthropic provider needs an API key").trim(), thinking = num(env, "CHAT_THINKING_TOKENS", THINKING_TOKENS), effort = str(env, "CHAT_REASONING_EFFORT");
+      /** An error's words can end in a log: the key never does, whoever wrote them. */
+      const keyless = (t: string) => (key ? t.replaceAll(key, "[key]") : t);
       return {
         id: `anthropic:${model}`,
-        chat: (req: Req) => timed(async () => {
-          const res = await fetcher("https://api.anthropic.com/v1/messages", {
-            method: "POST",
-            headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2026-10-21" },
-            body: JSON.stringify({ model, max_tokens: req.maxOutputTokens + thinking, system: req.system, messages: req.messages, ...(req.jsonSchema ? { output_config: { format: { type: "json_schema", schema: req.jsonSchema } } } : {}) }),
-          });
-          const text = await res.text();
-          if (!res.ok) throw classify(res.status, text.slice(0, 300));
+        chat: (req: Req) => timed(async (signal) => {
+          const output = { ...(effort ? { effort } : {}), ...(req.jsonSchema ? { format: { type: "json_schema", schema: req.jsonSchema } } : {}) };
+          let res: Response, text: string;
+          try {
+            res = await fetcher("https://api.anthropic.com/v1/messages", {
+              method: "POST",
+              headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2026-10-21" },
+              body: JSON.stringify({ model, max_tokens: req.maxOutputTokens + thinking, system: req.system, messages: req.messages, ...(Object.keys(output).length > 0 ? { output_config: output } : {}) }),
+              signal, redirect: "manual", // a redirect would carry the key to another address
+            });
+            text = await res.text();
+          } catch (e) { throw new Error(`Claude could not be reached: ${keyless(e instanceof Error ? e.message : String(e))}`); }
+          if (!res.ok) throw claudeFailure(res, keyless(text));
           const j = JSON.parse(text);
           const out = (j.content ?? []).filter((b: { type: string }) => b.type === "text").map((b: { text: string }) => b.text).join("");
           const usage = { inputTokens: whole(j.usage?.input_tokens), outputTokens: whole(j.usage?.output_tokens) };
-          if (j.stop_reason !== "end_turn") throw new BadOutput(`the reply stopped early (${j.stop_reason})`, usage); // cut off or refused: the form is not guaranteed
+          if (j.stop_reason === "refusal") throw new NoSecondTry("the model refused", { refused: true, usage }); // it is billed, and the same question is refused again
+          if (j.stop_reason !== "end_turn") throw new BadOutput(`the reply stopped early (${j.stop_reason})`, usage); // cut off, or not in the form asked for: worth one more try
           return { text: out, usage };
-        }),
+        }, req.signal),
       };
     }
 

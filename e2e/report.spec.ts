@@ -85,14 +85,16 @@ test.describe("Test report (SPEC section 4, 7.3)", () => {
       await expect(page.getByTestId("run-summary")).not.toContainText("claude-code");
       await expect(page.getByTestId("run-summary")).toContainText("40 questions kept back from development, 3 runs each");
       await expect(page.getByTestId("run-note")).toHaveCount(0);
-      await expect(page.getByTestId("marks-table").getByRole("columnheader").nth(2)).toContainText("Claude Sonnet 5.5");
+      await expect(page.getByTestId("marks-table").getByRole("columnheader").nth(2)).toContainText("Claude Sonnet 5.6");
       await expect(page.getByTestId("marks-table").getByRole("columnheader").nth(2)).toContainText("Paid model");
     });
-    test("speed, cost and the log are shown for the demo's model only: the working model's column says so instead of a met or a missed mark", async ({ page }) => {
+    test("an older run through Claude Code, without its own cost and speed, says so instead of a met or a missed mark", async ({ page }) => {
       await page.goto("/report");
+      await page.locator("ul.doc-list").getByRole("link").filter({ hasText: "Claude Sonnet 5.5" }).first().click();
+      await expect(page.getByTestId("run-summary")).toContainText("Claude Sonnet 5.5");
       const rows = page.getByTestId("mark-row");
       await expect(rows).toHaveCount(7);
-      await expect(rows.filter({ hasText: "Demo only" })).toHaveCount(4);
+      await expect(rows.filter({ hasText: "Not measured" })).toHaveCount(4);
       await expect(page.getByTestId("marks-table")).not.toContainText("not checked");
       await expect(rows.filter({ hasText: "Typical cost of 1,000 questions" }), "one way of counting, for 1,000 questions").toContainText("US$0.25");
       await expect(rows.filter({ hasText: "Typical cost of 1,000 questions" })).toContainText("US$0.55 or less");
@@ -105,11 +107,13 @@ test.describe("Test report (SPEC section 4, 7.3)", () => {
       await expect(history).toContainText("Claude Sonnet");
       await expect(history).toContainText("Gemma 4");
       // The history line must say what the run's own page says: the working model's run is judged on its answer marks.
-      await expect(history.getByRole("link").filter({ hasText: "Claude Sonnet" }).first()).toContainText("Met every pass mark for its answers");
+      await expect(history.getByRole("link").filter({ hasText: "Claude Sonnet 5.6" }).first()).toContainText("Met every pass mark for its answers");
+      await expect(history.getByRole("link").filter({ hasText: "Claude Sonnet 5.6" }).nth(1), "the run before the fix stays").toContainText("Missed at least one pass mark for its answers");
+      await expect(history.getByRole("link").filter({ hasText: "Claude Sonnet 5.5" }).first()).toContainText("Met every pass mark for its answers");
       await expect(history.getByRole("link").filter({ hasText: "Gemma 4" }).first()).toContainText("Missed at least one pass mark");
       await history.getByRole("link").filter({ hasText: "Gemma 4" }).first().click();
       await expect(page.getByTestId("run-summary")).toContainText("Gemma 4");
-      await expect(page.getByTestId("marks-table")).toContainText("Free model, runs this demo");
+      await expect(page.getByTestId("marks-table")).toContainText("Free model");
       await expect(page.locator(".toolbar h2")).toHaveText("Every question, answered by Gemma 4 26B");
     });
     test("the stand-in development run is not in the published list", async ({ page }) => {

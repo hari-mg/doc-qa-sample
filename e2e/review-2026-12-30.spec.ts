@@ -1,9 +1,9 @@
 import { chromium, devices, expect, type Page } from "@playwright/test";
-import { test, openAsk, tapExample, openExamples, SCREENS } from "./helpers.ts";
+import { test, openAsk, tapExample, openExamples, SCREENS, openPair } from "./helpers.ts";
 
 // The page side of the review of 2026-12-30. Each number is a finding's.
 const QUOTE = "Labour (our work) 12 months";
-const answered = { request_id: "r-1", status: "answered", parts: [{ text: "Labour is covered for 12 months.", citations: [{ chunk_id: "C1", doc_id: 2, page: 1, quote: QUOTE, verified: true }] }], model: "workers-ai:@cf/google/gemma-4-26b-a4b-it", live_left: 4, dropped: 0 };
+const answered = { request_id: "r-1", status: "answered", parts: [{ text: "Labour is covered for 12 months.", citations: [{ chunk_id: "C1", doc_id: 2, page: 1, quote: QUOTE, verified: true }] }], model: "anthropic:claude-sonnet-5-6", live_left: 4, dropped: 0 };
 const reply = (page: Page, body: object, wait = 0) => page.route("**/api/ask", async (r) => { if (wait) await new Promise((x) => setTimeout(x, wait)); await r.fulfill({ json: body }).catch(() => {}); });
 const typeAndEnter = async (page: Page, q: string) => { await page.getByTestId("question-input").fill(q); await page.getByTestId("ask-button").click(); };
 
@@ -143,7 +143,7 @@ test("26: a typed answer names the model that wrote it", async ({ page }) => {
   await reply(page, answered);
   await openAsk(page);
   await typeAndEnter(page, "How long is the labour warranty?");
-  await expect(page.getByTestId("live-note")).toHaveText("Answered live by Gemma 4 26B, the free model this demo runs on.");
+  await expect(page.getByTestId("live-note")).toHaveText("Answered live by Claude Sonnet 5.6.");
 });
 
 test("23: an answer that failed its check never says the documents lack it", async ({ page }) => {
@@ -176,13 +176,13 @@ test("15: the staff papers say how a client would keep them apart", async ({ pag
 });
 
 test("16, 17, 18 and 27: the report says what was measured, shows both models, the cost and the corrections", async ({ page }) => {
-  await page.goto("/report");
+  await openPair(page);
   await expect(page.locator("main")).not.toContainText("rises with a better model");
   const about = page.getByTestId("about-runs");
   await expect(about).toContainText("Claude Opus 5.5 scored 84%: all but one of its misses were right answers that cited one page too many");
   await expect(about).toContainText(/1,000 questions cost about US\$\d+ on Claude/);
   await expect(about).toContainText("Six of the 40 questions were corrected after the first run");
-  await expect(about.getByRole("link")).toHaveAttribute("href", /doc-qa-sample\/blob\/main\/docs\/what-broke\.md$/);
+  await expect(about.getByRole("link", { name: "Every change is in the public log" })).toHaveAttribute("href", /doc-qa-sample\/blob\/main\/docs\/what-broke\.md$/);
   await expect(page.getByTestId("other-result")).toHaveCount(40);
   await expect(page.getByTestId("other-result").filter({ hasText: "failed" })).toHaveCount(4);
   await page.getByTestId("whose-answers").getByRole("link").click();

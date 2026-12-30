@@ -8,7 +8,7 @@ import type { Chunk, ModelAnswer, PageText, VerifiedAnswer } from "./types.ts";
 import { verifyAnswer, withoutRepeats, withSafetyWords } from "./verify.ts";
 
 /** This one call failed and may be tried once more. Any other error ends the first round; in a later round the answer already in hand stands. */
-export class CallFailed extends Error { override name = "CallFailed"; }
+export class CallFailed extends Error { override name = "CallFailed"; /** It ran out of time. */ slow: boolean; constructor(message: string, slow = false) { super(message); this.slow = slow; } }
 
 export type FlowIo = {
   /** One model call. The Worker's own checks its cap first and charges after. */
@@ -57,6 +57,10 @@ function samePoint(now: string, failed: string): boolean {
   return before.length > 0 ? figures(now).some((f) => before.includes(f)) && has > 0 : has >= had.size / 2;
 }
 const ASKS_COST = /\bcost\b|\bhow much (?:is|are|for|to)\b|\bhow much (?:do|does|did|will|would)\b(?:.{0,40}\b(?:charge|pay)\b| (?:it|that|this|you)\W*$)|\bprice (?:of|for)\b|\bwhat(?: is|['’]?s| are|) (?:the |your )?(?:\w+ ){0,2}(?:prices?|fees?|charges?|costs)\b/i, A_PRICE = /[$€£]\s?\d/, NO_PRICE = /\b(?:not?|never|don['’]t|free|nothing|included|covered)\b|%/i;
+/** Something else is asked beside the price ("Who installs it, and what does it cost?"). */
+const asksMore = (question: string): boolean => question.split(/[?!.;,]|\band\b/i).some((part) => /\b(?:who|when|where|which|why|how|what|can|could|do|does|is|are|will)\b/i.test(part) && !/\b(?:how much|pric|cost|charg|fee)/i.test(part));
+/** Asked only what it costs, and no point gives a price or says that there is none: what it does say is no answer, so a second look that finds nothing is right. */
+const noPriceGiven = (question: string, parts: { text: string }[]): boolean => { const said = parts.map((p) => p.text).join(" "); return ASKS_COST.test(question) && !asksMore(question) && !A_PRICE.test(said) && !NO_PRICE.test(said); };
 /** Asked what it costs, with a price among the pages, and the answer gives none and does not say why: half of the question was left out without a word (development case D17). */
 const priceLeftOut = (question: string, chunks: Chunk[], a: VerifiedAnswer): boolean => {
   const said = a.parts.map((p) => p.text).join(" ");
@@ -78,9 +82,10 @@ export async function answerFlow(question: string, first: Chunk[], io: FlowIo): 
   try { raw = await askOnce(prompt); } catch (e) {
     if (!(e instanceof BadOutput) && !(e instanceof CallFailed)) throw e;
     // A failed call or an unusable reply is tried once more. A reply that ran past its length limit would do so again, so the second try asks for less and the visitor is told that something was left out.
-    const tooLong = /cut off|max_tokens/.test(e.message);
-    raw = await askOnce(tooLong ? { ...prompt, user: `${prompt.user}\n\nYour last reply was too long and was cut off. Give at most three parts, the ones that matter most, each one short sentence with one quote.` } : prompt);
-    if (tooLong && raw.status === "answered") raw.partial = true;
+    // A call that ran out of time asks for less as well: a short reply is written sooner. Whether something was left out is then only known when all three parts were used.
+    const tooLong = /cut off|max_tokens/.test(e.message), slow = e instanceof CallFailed && e.slow;
+    raw = await askOnce(tooLong || slow ? { ...prompt, user: `${prompt.user}\n\n${tooLong ? "Your last reply was too long and was cut off. " : ""}Give at most three parts, the ones that matter most, each one short sentence with one quote.` } : prompt);
+    if (raw.status === "answered" && (tooLong || (slow && raw.parts.length >= 3))) raw.short = true;
   }
 
   if (wantsRefund(question) && !(raw.status === "handoff" && ["danger", "flood", "complaint"].includes(raw.reason ?? ""))) raw = { status: "handoff", parts: [], reason: "refund" };
@@ -105,7 +110,7 @@ export async function answerFlow(question: string, first: Chunk[], io: FlowIo): 
       if (lines.length === 0 && (kept || !missing)) throw new Error(kept ?? "the search found nothing on businesses");
       const more = found.length > chunks.length, next = await askOnce(buildPrompt(question, found, { final: more, today: io.today, business: lines }));
       if (passedOn && next.status !== "answered") throw new Error("the second look gave no answer");
-      if (raw.status === "answered" && next.status === "not_in_documents" && lines.length === 0) throw new Error("the second look gave no answer");
+      if (raw.status === "answered" && next.status === "not_in_documents" && lines.length === 0 && !noPriceGiven(question, raw.parts)) throw new Error("the second look gave no answer");
       if (searched) second = { query, added: found.slice(chunks.length).map((c) => c.id) };
       raw = next; chunks = found; final = more; business = lines;
     } catch (e) {

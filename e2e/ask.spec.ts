@@ -8,8 +8,8 @@ test.describe("asking (SPEC 3.1)", () => {
     await openAsk(page);
     await tapExample(page, "Answered with a source");
     // Visitor wording (control room, 2026-12-13): plain words, and no claim of a release until a release run has written one.
-    // The saved answers come from the working model's release run (2026-12-17), so the note says so, in plain words: the date and "Claude Sonnet 5.5", not the adapter's label.
-    await expect(page.getByTestId("saved-note")).toHaveText("Saved example, answered by Claude Sonnet 5.5 on 17 December 2026.");
+    // The saved answers come from the working model (made again on 2026-12-30 with the model that answers live), so the note says so, in plain words: the date and "Claude Sonnet 5.6", not the adapter's label.
+    await expect(page.getByTestId("saved-note")).toHaveText("Saved example, answered by Claude Sonnet 5.6 on 30 December 2026.");
     await expect(page.getByTestId("answer")).not.toContainText(/claude-code|hand-written|saved in advance/i);
     expect(live).toBe(0);
   });

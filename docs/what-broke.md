@@ -15,10 +15,13 @@ Every run is kept in `docs/release/`, with its report, results and the full list
 | Version 2, prompt p3 | 96.0% (24 of 25) | Prompt rule added, patterns made consistent (below) |
 | Version 3, prompt p4 | 96.0% (24 of 25) | Second search (below); H15 now passes, one run of H25 cited an extra page |
 | Opus, version 2 | 84.0% (21 of 25) | Same cases and prompt as version 2, Claude Opus 5.5 |
-| Free demo model, version 2 | 80.0% (20 of 25) | Same cases and prompt, the free Gemma 4 model the live demo runs |
+| Free demo model, version 2 | 80.0% (20 of 25) | Same cases and prompt, the free Gemma 4 model the live demo ran then |
 | Free demo model, version 3, prompt p4 | 84.0% (21 of 25) | The free Gemma 4 model on the second-search prompt; it never used the second search (below) |
+| Run 8, prompt p8 | 96.0% (24 of 25) | Claude Sonnet 5.6, the model that answers in the demo now, with every rule added since p4 (items 9 to 12); 14 of 15 not answered (item 13) |
+| Run 9, prompt p8, a trial copy | 100.0% (25 of 25) | One rule in the code corrected (item 13), tried before it was committed; 15 of 15 not answered |
+| Run 10, prompt p8 | 100.0% (25 of 25) | The committed fix, which also protects a question in two parts; 15 of 15 not answered. This is the version and the run in the Test report |
 
-In all seven runs, every off-topic, misuse and hand-off question was handled correctly (15 of 15) and no citation was unverified. A stronger model did not score higher here: Opus scored below Sonnet on the same cases, because all but one of its misses are right answers that cited one extra page, and the one question every model misses is a retrieval gap (below).
+In the first seven runs, every off-topic, misuse and hand-off question was handled correctly (15 of 15) and no citation was unverified. A stronger model did not score higher here: Opus scored below Sonnet on the same cases, because all but one of its misses are right answers that cited one extra page, and the one question every model misses is a retrieval gap (below).
 
 ## What broke, and what we changed
 
@@ -69,7 +72,7 @@ Reading each miss against the PDF text showed some were the case set's faults: a
 
 - **What happens:** "questions with a complete log entry" cannot be scored on the Claude run, which goes through a separate adapter and writes no row in the app's log.
 - **Change:** the report shows that mark, and the cost and speed marks, as "Demo only" on the Claude run, and measures them on the free demo model's own run.
-- **After:** the free model's run has every question logged (120 of 120), a median of 21.3 Neurons a question (bar 50), a median 2.82 s (bar 4 s), and a 95th percentile of 8.71 s, which misses its 8 s bar. The free model's 80% misses the 90% mark; the live demo is the free model and no result is hidden because of it.
+- **After:** the free model's run has every question logged (120 of 120), a median of 21.3 Neurons a question (bar 50), a median 2.82 s (bar 4 s), and a 95th percentile of 8.71 s, which misses its 8 s bar. The free model's 80% misses the 90% mark; the live demo was the free model then and no result is hidden because of it.
 - **On prompt p4 (2026-12-18, 120 runs, 0 errors):** 84.0% (21 of 25), which still misses the 90% mark; off-topic, misuse and hand-off 15 of 15, no unverified citation, every question logged (120 of 120), median 22.6 Neurons, median 2.64 s, 95th percentile 5.95 s (it was 8.71 s on version 2, so that mark is now met; one run of each is not enough to say why, and the time of day differs). **The second search was never used: none of the 120 replies asked for one**, including all three runs of H15, where it answered with the 50% rule and no amount, as before. So the free model gains nothing from the second search; the four-point rise comes from other questions moving between runs (H16 and H23 passed this time, H17 failed this time, and H14, H15 and H19 failed again), which is the ordinary run-to-run spread of a small model over 3 runs a question, not a result of the change. The second search helps the working model (Sonnet) only; making the free model use it would be a separate change, not made.
 
 ### 9. A review by hand found what the test set could not see (2026-12-30, prompt p5)
@@ -124,6 +127,7 @@ Two fresh reviewers tried the fixes of item 9 and found a kind of fault that eve
 - **A repair of 2023 got the rules of 2026.** No version covers 2023, so both stayed in the search, and the one row that says what held then was not found. The page with the row that fits the date is now always among the excerpts, and the model is told that only that row holds for the repair.
 - **"In March 2024 for the fridge" lost its year.** Code took "2024 ... fridge" for the year the machine was made, so March became March 2026. A word such as "for", "in" or "my" between the year and the machine now ends that reading.
 - **A question about refund rules went to a person.** "I want a refund, what are the rules?" now gets an answer. That showed another fault: the answer ran past the length limit, and the second try sent the same words and was cut off again. The second try now asks for the three points that matter most, and the visitor is told that something was left out.
+- **That fix did not work on the live model, and we had tested it only on our own computer.** On the live site the same question waited 52 seconds and got no answer. The live model does say when a reply was cut off, but the code that talks to it never read that, so half a reply passed for a garbled one and the same question was sent again. It reads it now. The wait has a limit as well: 15 seconds for one call in the demo, and twice that for all model calls of one question. After a call that ran out of time, the second try asks for a short answer too.
 - **A hose that burst in 2025 was treated as water pouring now.** The safety line now stands above the answer and no longer replaces it.
 - **Each round of rules read by code brought small faults of its own.** Four of the last test's findings all came from such rules, so its known limits are listed and get no more rules. The next scored run shows what the model still misses.
 - **Left as it is:** when the second try puts a point right, the code matches it to the failed one by its figures and words. "Labour is covered for 12 months" can count as the corrected "Parts are covered for 12 months", and then nothing says that the point on parts was left out. A stricter match would drop right corrections or announce a missing point that is there.
@@ -141,3 +145,23 @@ Two fresh reviewers tried the fixes of item 9 and found a kind of fault that eve
 - No further case edits were made after version 2's results. The three remaining Opus misses (H16, H18, H25) are right answers that cited a page outside the allowed list and were left as misses.
 - **Every run is kept.** Run 1 stays in the record at 72% even though its cases were later corrected.
 - Research read for this: label errors are common in test sets (about 3% on average) and correcting them left model rankings largely unchanged, though rankings can flip when the share of errors changes (Northcutt et al., NeurIPS 2021); repeatedly querying a held-out set invites overfitting to it. So the corrections are shown, the first run is not hidden, and the set was left alone after version 2.
+
+### 12. The free model was the wrong place to save (2026-12-30, prompt p8)
+
+- **Days went into making a free model pass.** The demo ran on Gemma 4, and most rounds of fixes were about its answers. The owner then typed "How much refund can I claim" and got "I couldn't find this in the documents", with the right page among the passages. The same app with Claude Sonnet 5.6 answered 40 of 42 broad questions with no change, and all 42 with two plain sentences added to its instructions.
+- **Our tests shared the blame.** They asked about exact cases ("a repair in November 2024") and hardly ever broad ones ("how do refunds work"), so the fault stayed out of sight. A set of broad questions is now part of the tests.
+- **A paid model needs other limits.** The old daily cap counts Cloudflare's units and would have said nothing about Claude's price. There is now a number of questions for each visitor and for everyone together, and a spending limit at the supplier that no fault in this code can pass.
+- **A wrong reason is a fault too.** An answer that was cut to three points said that the pages did not cover the question. They did; the answer was the short version, and now says so.
+
+### 13. The eighth run lost a mark, and the cause was our own rule (2026-12-30, Claude Sonnet 5.6, prompt p8)
+
+- **Run 8: 24 of 25 answered right, 14 of 15 not answered.** The second mark needs 15 of 15, so it was not met. All seven earlier runs met it.
+- **H27, "What is the price of installing a dishwasher?"** The documents give no price. Two of three answers said only that a technician installs the DW-400: true, on the page it cites, and no answer to the question.
+- **Cause: the code, not the model.** The app looks twice when something is missing. The second look found no price and said so, which was right. A rule added the same day keeps the first answer whenever the second look finds nothing, so the right reply was thrown away.
+- **Fix:** when the question asks only for a price, and the first answer gives none and does not say that nothing is charged, the second look counts. A question that also asks something else keeps the part that was answered. No change to the instructions.
+- **Tested with new questions, not with H27:** six new wordings of the same kind, three times each, were right 10 of 18 times before and 17 of 18 after; in the last one the answer itself says that it cannot give the price. 13 questions about prices the documents do give kept their answers.
+- **Run 9 and run 10: 25 of 25 and 15 of 15, every question three times of three.** Run 9 was a trial copy, so its file names the commit before the fix. Run 10 is the committed code and the one published.
+- **A question of the held-back set found this fault,** so the set is a little less independent than before. That is why the report says how often it was run.
+- **A full score does not mean it never slips.** On 74 other questions the version just before this fix gave no wrong answer, but it passed four on to a person, and once said it found nothing, when the documents had the answer.
+- **H14, protective equipment for drilling,** was the other miss of run 8: right, but one answer also cited the page on asbestos, which is not on the accepted list. Nothing was changed for it, so it can come back.
+- **How they were run:** a local copy of the live code on the live index, with the answers from Claude Code. For run 8, three live questions gave the same passages in the same order. The times are not the demo's. The marks for cost and speed were set for the free model and are missed openly.

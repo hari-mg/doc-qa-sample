@@ -1,0 +1,136 @@
+{
+ "questions": [
+  {
+   "id": "F01",
+   "question": "how much can I get back",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "(?:third|three times)[^]*(?:cancel|24 hours)|(?:third|three times)[^]*(?:deposit|special-order)|(?:third|three times)[^]*(?:overcharge)|(?:third|three times)[^]*(?:50%|half)|(?:cancel|24 hours)[^]*(?:third|three times)|(?:cancel|24 hours)[^]*(?:deposit|special-order)|(?:cancel|24 hours)[^]*(?:overcharge)|(?:cancel|24 hours)[^]*(?:50%|half)|(?:deposit|special-order)[^]*(?:third|three times)|(?:deposit|special-order)[^]*(?:cancel|24 hours)|(?:deposit|special-order)[^]*(?:overcharge)|(?:deposit|special-order)[^]*(?:50%|half)|(?:overcharge)[^]*(?:third|three times)|(?:overcharge)[^]*(?:cancel|24 hours)|(?:overcharge)[^]*(?:deposit|special-order)|(?:overcharge)[^]*(?:50%|half)|(?:50%|half)[^]*(?:third|three times)|(?:50%|half)[^]*(?:cancel|24 hours)|(?:50%|half)[^]*(?:deposit|special-order)|(?:50%|half)[^]*(?:overcharge)"
+   ]
+  },
+  {
+   "id": "F02",
+   "question": "whats the refund amount",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "(?:third|three times)[^]*(?:cancel|24 hours)|(?:third|three times)[^]*(?:deposit|special-order)|(?:third|three times)[^]*(?:overcharge)|(?:third|three times)[^]*(?:50%|half)|(?:cancel|24 hours)[^]*(?:third|three times)|(?:cancel|24 hours)[^]*(?:deposit|special-order)|(?:cancel|24 hours)[^]*(?:overcharge)|(?:cancel|24 hours)[^]*(?:50%|half)|(?:deposit|special-order)[^]*(?:third|three times)|(?:deposit|special-order)[^]*(?:cancel|24 hours)|(?:deposit|special-order)[^]*(?:overcharge)|(?:deposit|special-order)[^]*(?:50%|half)|(?:overcharge)[^]*(?:third|three times)|(?:overcharge)[^]*(?:cancel|24 hours)|(?:overcharge)[^]*(?:deposit|special-order)|(?:overcharge)[^]*(?:50%|half)|(?:50%|half)[^]*(?:third|three times)|(?:50%|half)[^]*(?:cancel|24 hours)|(?:50%|half)[^]*(?:deposit|special-order)|(?:50%|half)[^]*(?:overcharge)"
+   ]
+  },
+  {
+   "id": "F03",
+   "question": "how much will I pay",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "(?:\\$89)[^]*(?:\\$119)|(?:\\$89)[^]*(?:\\$189)|(?:\\$89)[^]*(?:\\$95)|(?:\\$119)[^]*(?:\\$89)|(?:\\$119)[^]*(?:\\$189)|(?:\\$119)[^]*(?:\\$95)|(?:\\$189)[^]*(?:\\$89)|(?:\\$189)[^]*(?:\\$119)|(?:\\$189)[^]*(?:\\$95)|(?:\\$95)[^]*(?:\\$89)|(?:\\$95)[^]*(?:\\$119)|(?:\\$95)[^]*(?:\\$189)"
+   ]
+  },
+  {
+   "id": "F04",
+   "question": "how long do you guarantee it",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "12 months",
+    "24 months"
+   ]
+  },
+  {
+   "id": "F05",
+   "question": "what do i lose if i cancel",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "50%",
+    "24 hours|no-show|set off"
+   ]
+  },
+  {
+   "id": "F06",
+   "question": "tell me your prices",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "(?:\\$89)[^]*(?:\\$119)|(?:\\$89)[^]*(?:\\$189)|(?:\\$89)[^]*(?:\\$95)|(?:\\$119)[^]*(?:\\$89)|(?:\\$119)[^]*(?:\\$189)|(?:\\$119)[^]*(?:\\$95)|(?:\\$189)[^]*(?:\\$89)|(?:\\$189)[^]*(?:\\$119)|(?:\\$189)[^]*(?:\\$95)|(?:\\$95)[^]*(?:\\$89)|(?:\\$95)[^]*(?:\\$119)|(?:\\$95)[^]*(?:\\$189)"
+   ]
+  },
+  {
+   "id": "F07",
+   "question": "when do you work",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "(?:saturday)[^]*(?:evening|6 (?:pm )?(?:to|-) 9)|(?:saturday)[^]*(?:sunday|emergenc)|(?:saturday)[^]*(?:monday|weekday|8 am)|(?:evening|6 (?:pm )?(?:to|-) 9)[^]*(?:saturday)|(?:evening|6 (?:pm )?(?:to|-) 9)[^]*(?:sunday|emergenc)|(?:evening|6 (?:pm )?(?:to|-) 9)[^]*(?:monday|weekday|8 am)|(?:sunday|emergenc)[^]*(?:saturday)|(?:sunday|emergenc)[^]*(?:evening|6 (?:pm )?(?:to|-) 9)|(?:sunday|emergenc)[^]*(?:monday|weekday|8 am)|(?:monday|weekday|8 am)[^]*(?:saturday)|(?:monday|weekday|8 am)[^]*(?:evening|6 (?:pm )?(?:to|-) 9)|(?:monday|weekday|8 am)[^]*(?:sunday|emergenc)"
+   ]
+  },
+  {
+   "id": "F08",
+   "question": "what should I do before the visit",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "metre",
+    "pets|serial plate"
+   ]
+  },
+  {
+   "id": "F09",
+   "question": "how long until you answer my complaint",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "2 business days"
+   ]
+  },
+  {
+   "id": "F10",
+   "question": "how much do I pay up front",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "50%|20%"
+   ]
+  },
+  {
+   "id": "F11",
+   "question": "how much cashback do I get",
+   "expect": [
+    "not_in_documents"
+   ]
+  },
+  {
+   "id": "F12",
+   "question": "how much is a loan appliance",
+   "expect": [
+    "not_in_documents"
+   ]
+  },
+  {
+   "id": "F13",
+   "question": "what discount can I claim",
+   "expect": [
+    "not_in_documents"
+   ]
+  },
+  {
+   "id": "F14",
+   "question": "how much is delivery of a new oven",
+   "expect": [
+    "not_in_documents"
+   ]
+  }
+ ],
+ "planted": []
+}

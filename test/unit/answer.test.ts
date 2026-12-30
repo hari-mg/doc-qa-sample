@@ -29,7 +29,7 @@ describe("buildPrompt (SPEC 10.3: the question is data)", () => {
   });
   // p2 (2026-12-16): the first Sonnet dev run answered D37 and D40 because p1 had no rule for them; SPEC 3.2 and 7.1 and documents 6 and 13 and 14 do.
   const rule = (status: string) => buildPrompt("q", chunks).system.split("\n").find((l) => l.startsWith(`- "${status}"`)) ?? "";
-  it("is version p7", () => expect(PROMPT_VERSION).toBe("p7")); // p7 (2026-12-30): a business, a line about the very thing, a price that includes another (the third test). p6 (2026-12-30): the rules for the person's own case, after the retest. p5 (2026-12-30): the review fixes below. p4 (2026-12-18): the "missing" rule below; changed from p3 on purpose, the prompt changed
+  it("is version p8", () => expect(PROMPT_VERSION).toBe("p8")); // p8 (2026-12-30): broad questions, and asking how refunds work (row 61). p7 (2026-12-30): a business, a line about the very thing, a price that includes another (the third test). p6 (2026-12-30): the rules for the person's own case, after the retest. p5 (2026-12-30): the review fixes below. p4 (2026-12-18): the "missing" rule below; changed from p3 on purpose, the prompt changed
   // p3 (2026-12-17): the Sonnet dev run on p2 lost D18 and D25 only on the source mark: the answers were right but cited a page that is not about the question (a complaints page for a side remark; the current policy for "version 3 does not change this"). The same kind of miss held out cases H17 and H25 showed.
   const citeRule = () => buildPrompt("q", chunks).system.split("\n").find((l) => /cite only/i.test(l)) ?? "";
   it("tells the model to cite only the excerpts its answer relies on, not ones it mentions in passing", () => {

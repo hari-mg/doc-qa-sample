@@ -158,6 +158,11 @@ test.describe("The Counter: page view (the real page, marked)", () => {
       expect(await first.evaluate((el) => getComputedStyle(el).mixBlendMode)).toBe("multiply");
     }
   });
+  test("the dark bar beside a marked line never lies over the word before it", async ({ page }) => {
+    await page.goto("/documents/7/2?hl=" + encodeURIComponent("For repairs completed in 2026 or later, 12 months on labour and 24 months on parts."));
+    await expect(page.getByTestId("page-hit")).toHaveCount(3);
+    expect(await page.getByTestId("page-hit").evaluateAll((els) => els.map((el) => getComputedStyle(el).borderLeftWidth))).toEqual(["0px", "5px", "5px"]);
+  });
   test("the mark sits on the right words: the picture, cropped to the mark, holds the quoted words' dark pixels and no other heading", async ({ page }) => {
     // The standard call-out row of the price list: the mark's top must be within one line of where that row is in the page's own geometry.
     await page.goto("/documents/5/1?hl=" + encodeURIComponent("Standard call-out"));

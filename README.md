@@ -4,20 +4,26 @@ Sample project, made-up data. Brightnook Home Services is a fictional appliance 
 
 A visitor asks a question about the company's documents. The answer comes back with the exact words it rests on. Before it is shown, code checks that each quote is on the page it names and that the figures in the sentence are in its quotes. That does not prove that the sentence says what the quote says; `docs/what-broke.md` lists what the check cannot see. When the documents do not say, the app says so and offers to hand the question to a person, instead of guessing.
 
-Live demo: https://doc-qa.hariharanmohan.com (a capped web version; it runs a free model and says so on the page).
+Live demo: https://doc-qa.hariharanmohan.com (a capped web version, answered by Claude Sonnet 5.6).
 
 ## How well it works
 
-The scores below are of the version of 18 December 2026 (prompt p4). The app has changed since, and the scores of the new version are not measured yet.
+The scores below are of the version that answers now: Claude Sonnet 5.6 with prompt p8, run on 30 December 2026.
 
-The test set is 40 questions held back from development: 25 the documents can answer and 15 the app should not answer itself (the documents are silent, the question rests on a false premise, it is off topic or misuse, or the visitor asks for a person). Each is asked three times, so a run is 120 answers. The set has been run seven times and one part of the app was built after a miss in it, so it is no longer a fully independent test. The first run, before any correction, scored 18 of 25.
+The test set is 40 questions held back from development: 25 the documents can answer and 15 the app should not answer itself (the documents are silent, the question rests on a false premise, it is off topic or misuse, or the visitor asks for a person). Each is asked three times, so a run is 120 answers, and a question passes only when all three do. The set has been run ten times and two parts of the app were changed after a miss in it, so it is no longer a fully independent test. The first run, before any correction, scored 18 of 25.
 
 | Run | Model | Answerable, correct with a correct source | Not-answerable, not answered |
 | --- | --- | --- | --- |
-| Working model | Claude Sonnet, through Claude Code | 24 of 25 | 15 of 15 |
-| Demo model | Gemma 4 on Cloudflare Workers AI (free) | 21 of 25 | 15 of 15 |
+| 30 December 2026, the version that answers now | Claude Sonnet 5.6 | 25 of 25 | 15 of 15 |
+| 30 December 2026, before the last fix | Claude Sonnet 5.6 | 24 of 25 | 14 of 15 |
+| 17 December 2026, prompt p4 | Claude Sonnet 5.5 | 24 of 25 | 15 of 15 |
+| 18 December 2026, prompt p4, the free model that ran the demo then | Gemma 4 on Cloudflare Workers AI | 21 of 25 | 15 of 15 |
 
-No unverified citation was shown in either run. The demo model misses its own 90% bar, and six of the held-out questions were corrected after the first run; `docs/what-broke.md` lists that and every other change, with before and after, and the mistakes made on the way. The full numbers and each miss are in `docs/release/`.
+The run before the last fix missed two questions. Asked for the price of installing a dishwasher, which the documents do not give, two of three answers said only that a technician installs it. The cause was a rule in this code, not the model, and it was fixed with new questions of the same kind. The other miss was a right answer that also cited a page outside the accepted list.
+
+A full score does not mean it never slips. On 74 other questions it gave no wrong answer, but it passed four on to a person, and once said it found nothing, when the documents had the answer.
+
+No unverified citation was shown in any of these runs. Measured on the same 74 questions through Anthropic's API, 1,000 questions cost about US$24, a typical answer took 4.9 seconds and 19 of 20 arrived within 14.0. The marks for cost (US$0.55) and speed (4 and 8 seconds) were set for the free model and are not met. The free model missed the 90% bar, and too often found no answer to a broad question, so the demo no longer uses it. Six of the held-out questions were corrected after the first run; `docs/what-broke.md` lists that and every other change, with before and after, and the mistakes made on the way. The full numbers and each miss are in `docs/release/`.
 
 ## What is in here
 
@@ -84,14 +90,20 @@ The answering model and the search model are settings, in `wrangler.jsonc` or as
 | --- | --- |
 | `CHAT_PROVIDER`, `CHAT_MODEL` | `workers-ai` (Cloudflare), `anthropic` (Claude), or `openai-compatible` (OpenAI, or a model on your own computer) and the model's name |
 | `CHAT_BASE_URL`, `CHAT_API_KEY` | The address (for `openai-compatible`) and the key |
+| `CHAT_REASONING_EFFORT` | How hard the model works on an answer, in the service's own words. The demo runs Claude at `low` |
+| `LIVE_DAILY_QUESTIONS` | The most typed questions a day from all visitors together (the demo: 40). Set it for every paid model: without it the app counts such a model in Cloudflare's units, which says nothing about its price |
 | `CHAT_STANDBY_MODEL` | The backup. On another service it needs its own `CHAT_STANDBY_PROVIDER` and `CHAT_STANDBY_API_KEY`, and `CHAT_STANDBY_BASE_URL` for `openai-compatible`; the main key is never sent there |
 | `EMBED_PROVIDER`, `EMBED_MODEL`, `EMBED_BASE_URL`, `EMBED_API_KEY` | The search model, with its own address and key. After a change, make a new, empty index and load every document again: `npm run ingest -- <folder> --all` |
 | `SECOND_CHECK` | `on`: a second, short model call reads every point beside its quote before it is shown, and a point it refuses is written again or left out. It catches what code cannot see, a true quote under a false sentence, though not always, and adds about 500 tokens and a second or so to an answer |
-| `CHAT_TIMEOUT_MS`, `SEARCH_TIMEOUT_MS` | How long to wait for the answering model (25,000) and for the search (4,000), in milliseconds |
+| `CHAT_TIMEOUT_MS`, `SEARCH_TIMEOUT_MS` | How long one call to the answering model (25,000) and to the search (4,000) may take, in milliseconds. All model calls of one question together get twice the first |
 
 Two more belong in secrets on a copy that others can reach: `HARNESS_KEY` (for loading documents and the tests) and `VISITOR_SECRET` (any long random text; it turns visitors' addresses into codes before they are counted).
 
-The Claude and OpenAI connections follow those services' documentation as of 30 December 2026 and are tested with recorded replies, not with a paid key. The daily limit in this app counts Cloudflare's units, so **set a spending limit at the provider** before you use a paid key.
+**Before you use a paid key, set a spending limit at the provider.** One question can take several calls, so a number of questions bounds the cost only roughly. When the provider says that the money is used up, the app stops asking it, the question box rests and the examples go on working; the daily check opens it again.
+
+**Claude is offered only in certain countries.** With `CHAT_PROVIDER` set to `anthropic`, a visitor from anywhere else gets the examples, the safety line and hand-offs, but no live answer. The list is in `src/served.ts`, from Anthropic's policy as read on 27 December 2026: check it when you deploy.
+
+The Claude and OpenAI connections follow those services' documentation as of 30 December 2026. The one for OpenAI is tested with recorded replies only, not with a paid key.
 
 ## Send hand-offs to your team
 

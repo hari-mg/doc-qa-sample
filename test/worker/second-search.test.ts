@@ -145,7 +145,7 @@ describe("POST /api/retrieve with a second search (the working-model run)", () =
     expect(two.retrieved.map((c) => c.chunk_id).slice(0, 6)).toEqual(have);
     expect(two.retrieved.length).toBeGreaterThan(6);
     expect(two.chunks.map((c) => c.id)).toEqual(two.retrieved.map((c) => c.chunk_id));
-    expect(two.prompt.version).toBe("p7");
+    expect(two.prompt.version).toBe("p8");
     expect(two.prompt.user).toMatch(/more excerpts/i);
     expect(one.prompt.user).not.toMatch(/more excerpts/i);
     expect(two.pages.length).toBeGreaterThanOrEqual(1);

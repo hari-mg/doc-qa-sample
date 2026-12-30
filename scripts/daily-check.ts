@@ -34,7 +34,7 @@ export async function runDailyCheck(base: string, key: string, fetcher: typeof f
   try { state = ((await (await call("/api/status")).json()) as { state?: string }).state ?? "unknown"; } catch (e) { problems.push(`status endpoint failed: ${e instanceof Error ? e.message : String(e)}`); }
   // GitHub emails only a failed run, so a demo running on its standby model or paused for the day fails the check (SPEC 3.4: "the next daily check reports it").
   if (state === "standby") problems.push("the demo is running on its standby model: the main model is gone or failing");
-  if (state === "paused") problems.push("the demo is paused (its daily allowance or the account's is used up)");
+  if (state === "paused") problems.push("the demo is paused (the day's questions, the search allowance or the money at the model's supplier is used up)");
   try { const r = await call("/api/admin/purge", { method: "POST" }); if (!r.ok) problems.push(`clean-up answered HTTP ${r.status}`); } catch (e) { problems.push(`clean-up failed: ${e instanceof Error ? e.message : String(e)}`); }
   const outcome = { ok: problems.length === 0, problems, state };
   try { await call("/api/check-result", { method: "POST", body: JSON.stringify({ ok: outcome.ok, at: at.toISOString() }) }); } catch (e) { outcome.ok = false; problems.push(`could not post the result: ${e instanceof Error ? e.message : String(e)}`); }

@@ -19,6 +19,9 @@ const FIGURES: Record<string, string[]> = {
   "claude-sonnet-run1": ["72.0%|18 of 25|missed", "100.0%|15 of 15|met", "not checked|0 of 0|missed", "0|0|met", "0.0||met", "3.95 s||met", "6.37 s||met"],
   "claude-sonnet-v2": ["96.0%|24 of 25|met", "100.0%|15 of 15|met", "not checked|0 of 0|missed", "0|0|met", "0.0||met", "3.53 s||met", "4.98 s||met"],
   "claude-sonnet-v3": ["96.0%|24 of 25|met", "100.0%|15 of 15|met", "not checked|0 of 0|missed", "0|0|met", "0.0||met", "3.67 s||met", "6.04 s||met"],
+  "claude-sonnet-5-6": ["100.0%|25 of 25|met", "100.0%|15 of 15|met", "not checked|0 of 0|missed", "0|0|met", "0.0||met", "5.22 s||missed", "12.83 s||missed"],
+  "claude-sonnet-5-6-trial": ["100.0%|25 of 25|met", "100.0%|15 of 15|met", "not checked|0 of 0|missed", "0|0|met", "0.0||met", "5.28 s||missed", "12.90 s||missed"],
+  "claude-sonnet-5-6-before-fix": ["96.0%|24 of 25|met", "93.3%|14 of 15|missed", "not checked|0 of 0|missed", "0|0|met", "0.0||met", "5.59 s||missed", "13.97 s||missed"],
   "gemma-4-v2": ["80.0%|20 of 25|missed", "100.0%|15 of 15|met", "120 of 120|120 of 120|met", "0|0|met", "21.3||met", "2.82 s||met", "8.71 s||missed"],
   "gemma-4-v3": ["84.0%|21 of 25|missed", "100.0%|15 of 15|met", "120 of 120|120 of 120|met", "0|0|met", "22.6||met", "2.64 s||met", "5.95 s||met"],
 };
@@ -39,6 +42,12 @@ describe.each(saved)("saved run $dir", ({ dir, report, ledger }) => {
     const passed = report.results.filter((q) => q.type.startsWith("answerable") && q.pass).length;
     expect(`${passed} of 25`).toBe(report.marks[0]!.counts);
   });
+});
+it("the newest run names the code it ran on and when it ended, not when its report was made", () => {
+  const { report, ledger } = saved.find((x) => x.dir === "claude-sonnet-5-6")!;
+  expect(report.meta.git_commit).toBe(ledger.meta.git_commit);
+  expect(report.meta.time_utc).toBe(ledger.rows.map((r) => r.at).sort().at(-1));
+  expect(ledger.rows).toHaveLength(120);
 });
 describe("a citation miss names the page", () => {
   it.each(saved.map((x) => [x.dir, x.report] as const))("%s", (_d, r) => {

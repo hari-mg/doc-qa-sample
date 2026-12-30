@@ -156,5 +156,5 @@ export function verifyAnswer(raw: ModelAnswer, chunks: Chunk[], pages: PageText[
   }
   // No citation, no answer (Copilot Studio's rule). It is not "not in the documents" either: the pages may well hold it (finding 23).
   if (parts.length === 0) return { status: "unchecked", parts, dropped: problems.length, problems };
-  return { status: "answered", parts, dropped: problems.length, problems, ...(raw.partial ? { partial: true } : {}) };
+  return { status: "answered", parts, dropped: problems.length, problems, ...(raw.partial ? { partial: true } : {}), ...(raw.short ? { short: true } : {}) };
 }

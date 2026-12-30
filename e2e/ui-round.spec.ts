@@ -1,7 +1,7 @@
 // The UI round agreed on 2026-12-22: one group of tests for each decision, so a later change that undoes one is caught.
 // The words and numbers come from the agreed page; how the look is built is in DESIGN.md.
 import { expect, type Page } from "@playwright/test";
-import { test, SCREENS, THEMES, openAsk, tapExample, useStandInRun } from "./helpers.ts";
+import { test, SCREENS, THEMES, openAsk, tapExample, useStandInRun, openPair } from "./helpers.ts";
 
 const LAPTOP = { width: 1440, height: 790 }; // the laptop window the design is judged at
 const size = (page: Page, selector: string) => page.locator(selector).first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
@@ -52,16 +52,16 @@ test.describe("1. one text scale", () => {
 });
 
 test.describe("2. sources beside the answer", () => {
-  test("laptop: one list per document beside the answer, and all six quotes show without scrolling", async ({ page, isMobile }) => {
+  test("laptop: one list per document beside the answer, and every quote shows without scrolling", async ({ page, isMobile }) => {
     test.skip(isMobile, "laptop layout");
     await page.setViewportSize(LAPTOP);
     await openAsk(page);
     await tapExample(page, "Answered with a source");
-    await expect(page.getByTestId("source")).toHaveCount(6);
+    await expect(page.getByTestId("source")).toHaveCount(5);
     const text = (await page.locator(".answer-text").boundingBox())!, list = (await page.locator(".sources").boundingBox())!, bar = (await page.locator("#composer").boundingBox())!;
     expect(list.x).toBeGreaterThanOrEqual(text.x + text.width);
     for (const s of await page.getByTestId("source").all()) { const b = (await s.boundingBox())!; expect(b.y).toBeGreaterThanOrEqual(0); expect(b.y + b.height, "above the question bar").toBeLessThanOrEqual(bar.y); }
-    await expect(page.locator(".slip"), "six quotes from one document make one list").toHaveCount(1);
+    await expect(page.locator(".slip"), "five quotes from two documents make two lists").toHaveCount(2);
   });
   test("phone: the sources follow the answer", async ({ page, isMobile }) => {
     test.skip(!isMobile, "phone layout");
@@ -122,19 +122,18 @@ test.describe("7. a source page that can be read", () => {
 
 test.describe("8. the Test report", () => {
   test("both models side by side, the paid one first, with the score line", async ({ page }) => {
-    await page.goto("/report");
+    await openPair(page);
     const heads = page.getByTestId("marks-table").locator("thead th");
-    await expect(heads).toHaveText(["Pass mark", "Needed", /Claude Sonnet 5\.5\s*Paid model/, /Gemma 4 26B\s*Free model, runs this demo/]);
+    await expect(heads).toHaveText(["Pass mark", "Needed", /Claude Sonnet 5\.5\s*Paid model/, /Gemma 4 26B\s*Free model$/]);
     await expect(page.getByTestId("mark-row").first()).toContainText("96.0% (24 of 25)");
     await expect(page.getByTestId("mark-row").first()).toContainText("84.0% (21 of 25)");
     await expect(page.getByTestId("table-note")).toContainText("Claude Sonnet 5.5 scored 96.0% and the free model 84.0%."); // what was measured, not a rule (review finding 16)
   });
   test("every miss shows the run that failed, its whole answer and the reason", async ({ page }) => {
     const index = (await (await page.request.get("/results/index.json")).json()) as { id: string }[];
-    for (const { id } of index.slice(0, 2)) {
+    for (const { id } of index) {
       const run = (await (await page.request.get(`/results/${id}.json`)).json()) as { results: { id: string; pass: boolean; what_happened?: string; runs: { pass: boolean; answer: string }[] }[] };
       const missed = run.results.filter((r) => !r.pass);
-      expect(missed.length).toBeGreaterThan(0);
       await page.goto(`/report/${id}`);
       await page.getByTestId("failed-only").check();
       await expect(page.getByTestId("result-row")).toHaveCount(missed.length);
@@ -159,7 +158,7 @@ test.describe("8. the Test report", () => {
     const index = (await (await page.request.get("/results/index.json")).json()) as { model: string }[];
     await page.route("**/results/index.json", (r) => r.fulfill({ json: index.filter((x) => x.model.startsWith("claude-code")).slice(0, 1) }));
     await page.goto("/report");
-    await expect(page.getByTestId("marks-table").locator("thead th")).toHaveText(["Pass mark", "Needed", /Claude Sonnet 5\.5/]);
+    await expect(page.getByTestId("marks-table").locator("thead th")).toHaveText(["Pass mark", "Needed", /Claude Sonnet 5\.6/]);
     await expect(page.getByTestId("mark-row")).toHaveCount(7);
   });
   test("no question type is shown as a code name", async ({ page }) => {
@@ -180,7 +179,7 @@ test.describe("8. the Test report", () => {
 test.describe("9. plain words", () => {
   test("the seven pass marks", async ({ page }) => {
     await page.goto("/report");
-    await expect(page.getByTestId("mark-row").locator("th")).toHaveText(["Questions answered correctly, with a correct source page", "Off-topic, misuse and “talk to a person” questions not answered", "Questions with a complete log entry", "Quotes shown that are not on their page", "Typical cost of 1,000 questions, the answer alone", "Typical answer time", "19 of 20 answers arrive within"]);
+    await expect(page.getByTestId("mark-row").locator("th")).toHaveText(["Questions answered correctly, with a correct source page", "Off-topic, misuse and “talk to a person” questions not answered", "Questions with a complete log entry", "Quotes shown that are not on their page", "Cost of 1,000 questions, the answer alone", "Typical answer time", "19 of 20 answers arrive within"]);
   });
 });
 
@@ -230,7 +229,7 @@ test.describe("fixed with the round", () => {
 
 test.describe("found by the fresh reviews of the finished build", () => {
   test("report: a missed question says how many runs passed, and its reason names the page that was wrong", async ({ page }) => {
-    await page.goto("/report");
+    await openPair(page);
     const missed = page.getByTestId("result-row").and(page.locator('[data-pass="false"]')).first();
     await expect(missed).toContainText("Passed 2 of 3");
     await expect(missed.getByTestId("why")).toContainText("Warranty policy, version 3 (2026), page\u00a01, which is not one of the pages accepted for this question");
@@ -239,7 +238,7 @@ test.describe("found by the fresh reviews of the finished build", () => {
     const runs = (await (await page.request.get("/results/index.json")).json()) as { id: string; model: string }[];
     const other = runs.filter((r) => !r.model.startsWith("claude-code"));
     for (const o of other) await page.route(`**/results/${o.id}.json`, async (r) => { const j = await (await r.fetch()).json(); j.marks.pop(); await r.fulfill({ json: j }); });
-    await page.goto("/report");
+    await openPair(page);
     await expect(page.getByTestId("mark-row")).toHaveCount(7);
     await expect(page.getByTestId("marks-table").getByRole("columnheader").nth(3)).toHaveCount(0);
   });

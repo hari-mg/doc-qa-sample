@@ -47,12 +47,12 @@ export const appEnv = (over: Partial<AppEnv> = {}): AppEnv => ({
   ASSETS: (env as unknown as { ASSETS: Fetcher }).ASSETS, ...over,
 });
 
-export type CallOpts = { body?: unknown; ip?: string; ua?: string; harness?: boolean; env?: Partial<AppEnv>; /** The page the request comes from; the demo's own when not given, none when null. */ origin?: string | null };
+export type CallOpts = { body?: unknown; ip?: string; ua?: string; harness?: boolean; env?: Partial<AppEnv>; /** The page the request comes from; the demo's own when not given, none when null. */ origin?: string | null; /** What Cloudflare says of where the request comes from. */ cf?: { country?: string; regionCode?: string } };
 export async function call(deps: Deps, method: string, path: string, opts: CallOpts = {}): Promise<Response> {
   const headers: Record<string, string> = { "content-type": "application/json", "cf-connecting-ip": opts.ip ?? "203.0.113.7", "user-agent": opts.ua ?? "TestBrowser/1" };
   if (method === "POST" && opts.origin !== null) headers.origin = opts.origin ?? "https://demo.test"; // a browser always sends it
   if (opts.harness) headers.authorization = `Bearer ${HARNESS_KEY}`;
-  const req = new Request(`https://demo.test${path}`, { method, headers, body: opts.body === undefined ? undefined : JSON.stringify(opts.body) });
+  const req = new Request(`https://demo.test${path}`, { method, headers, body: opts.body === undefined ? undefined : JSON.stringify(opts.body), ...(opts.cf ? { cf: opts.cf as CfProperties } : {}) });
   return createApp(deps).fetch(req, appEnv(opts.env));
 }
 export const ask = (deps: Deps, question: string, opts: CallOpts & { session?: string } = {}) =>

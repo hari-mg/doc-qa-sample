@@ -1,10 +1,10 @@
 import { expect, type Page } from "@playwright/test";
 import company from "../config/company.json" with { type: "json" };
-import { test, openAsk, tapExample } from "./helpers.ts";
+import { test, openAsk, openAskSettled, tapExample } from "./helpers.ts";
 
 // The seven choices agreed on 2026-12-30, on the screens.
 const BACK = "2026-12-31T00:00:00.000Z", NOW = "If this is happening now, get safe first, then call your local emergency number.";
-const base = { request_id: "r", parts: [], model: "workers-ai:@cf/google/gemma-4-26b-a4b-it", usage: { inputTokens: 1, outputTokens: 1 }, neurons: 1, latency_ms: 5, live_left: 4 };
+const base = { request_id: "r", parts: [], model: "anthropic:claude-sonnet-5-6", usage: { inputTokens: 1, outputTokens: 1 }, neurons: 1, latency_ms: 5, live_left: 4 };
 const cites = (doc_id: number, quote: string) => ({ text: "Labour is covered for 12 months.", citations: [{ chunk_id: "C1", doc_id, page: 1, quote, verified: true }] });
 const reply = (page: Page, json: object, status = 200) => page.route("**/api/ask", (r) => r.fulfill({ status, json }));
 const ask = async (page: Page, q: string) => { await page.getByTestId("question-input").fill(q); await page.getByTestId("ask-button").click(); };
@@ -71,7 +71,7 @@ test.describe("3. the safety line beside the resting box", () => {
     await expect(page.getByTestId("foot-safety")).toBeHidden();
   });
   test("not beside the full safety box: the danger question that used up the last one", async ({ page }) => {
-    await reply(page, { ...danger, live_left: 0 }); await openAsk(page); await status(page, { live_left: 0 }); await ask(page, "I smell gas");
+    await reply(page, { ...danger, live_left: 0 }); await openAskSettled(page); await status(page, { live_left: 0 }); await ask(page, "I smell gas");
     await expect(page.getByTestId("safety")).toBeVisible(); await expect(page.getByTestId("question-input")).toBeDisabled();
     await expect(page.getByTestId("rest-safety")).toBeHidden(); await expect(page.getByTestId("foot-safety")).toHaveCount(0);
     await tapExample(page, "Answered with a source"); await expect(page.getByTestId("rest-safety")).toBeVisible(); // the box has gone with its question
@@ -140,20 +140,45 @@ test.describe("5. the test report", () => {
   test("which version, how many runs, the first score", async ({ page }) => {
     await page.goto("/report");
     const about = page.getByTestId("about-runs").getByRole("listitem");
-    await expect(about.nth(0)).toHaveText("These scores are for the app as it was on 17 December 2026. It has changed since, and the new version is not scored yet.");
-    await expect(about.nth(1)).toHaveText("The same 40 questions have been run seven times while the app was improved, so they are no longer a fully independent test. The first run scored 72%.");
+    await expect(about.nth(0)).toHaveText("The same 40 questions have been run ten times while the app was improved, and two faults they found were fixed, so they are no longer a fully independent test. The first run scored 72%.");
+    await expect(about.nth(1), "a full score is not a promise").toHaveText("A full score does not mean it never slips. On 74 other questions it gave no wrong answer, but it passed four on to a person, and once said it found nothing, when the documents had the answer.");
   });
   test("cost is counted one way: for 1,000 questions", async ({ page }) => {
     await page.goto("/report");
     const row = page.getByTestId("mark-row").filter({ hasText: "cost of 1,000 questions, the answer alone" });
-    await expect(row).toContainText("US$0.25"); await expect(row).toContainText("US$0.55 or less");
+    await expect(row).toContainText("US$24"); await expect(row).toContainText("US$0.55 or less");
     await expect(page.locator("main")).not.toContainText(/US\$0\.000|\d Neurons\)/);
   });
-  test("once the version the app runs is scored, the line about an older one is gone", async ({ page }) => {
-    await page.route("**/app.js", async (r) => { const res = await r.fetch(); await r.fulfill({ response: res, body: (await res.text()).replace(/const APP_PROMPT = "p\d+"/, 'const APP_PROMPT = "p4"') }); });
+  test("the version the app runs is scored, so no line about an older one; an older run points to it", async ({ page }) => {
     await page.goto("/report");
-    await expect(page.getByTestId("about-runs")).toContainText("no longer a fully independent test");
-    await expect(page.getByTestId("about-runs")).not.toContainText("not scored yet");
+    const about = page.getByTestId("about-runs");
+    await expect(about).toContainText("no longer a fully independent test");
+    await expect(about).not.toContainText(/not scored yet|It has changed since/);
+    const now = new URL((await page.getByTestId("download-json").getAttribute("href"))!, page.url()).pathname.replace("/results/", "").replace(".json", "");
+    await page.locator("ul.doc-list").getByRole("link").filter({ hasText: "Claude Sonnet 5.5" }).first().click();
+    await expect(about.getByRole("listitem").first()).toHaveText("These scores are for the app as it was on 17 December 2026. It has changed since. See the scores of the version that answers now.");
+    await about.getByRole("link", { name: "See the scores of the version that answers now" }).click();
+    await expect(page).toHaveURL(new RegExp(`/report/${now}$`));
+  });
+  test("the run before the last fix, on the same instructions, points to the newest run too, and does not carry its note", async ({ page }) => {
+    await page.goto("/report");
+    await page.locator("ul.doc-list").getByRole("link").filter({ hasText: "Claude Sonnet 5.6" }).nth(1).click();
+    const about = page.getByTestId("about-runs");
+    await expect(about.getByRole("listitem").first()).toHaveText("These scores are for the app as it was on 30 December 2026. It has changed since. See the scores of the version that answers now.");
+    await expect(about).not.toContainText("never slips");
+  });
+  test("a run without a miss says so when only the failed ones are asked for", async ({ page }) => {
+    await page.goto("/report");
+    await page.getByTestId("failed-only").check();
+    await expect(page.getByTestId("result-row")).toHaveCount(0);
+    await expect(page.getByTestId("none-failed")).toHaveText("No question failed in this run.");
+    await page.getByTestId("failed-only").uncheck();
+    await expect(page.getByTestId("result-row")).toHaveCount(40);
+  });
+  test("a version that is not scored yet says so", async ({ page }) => {
+    await page.route("**/results/index.json", async (r) => { const res = await r.fetch(); await r.fulfill({ response: res, json: ((await res.json()) as { model: string }[]).filter((x) => x.model !== "claude-code:claude-sonnet-5-6") }); });
+    await page.goto("/report");
+    await expect(page.getByTestId("about-runs")).toContainText("It has changed since. The demo now answers with Claude Sonnet 5.6, and that version is not scored yet.");
   });
 });
 
@@ -161,7 +186,7 @@ test("6. How it works claims only what is proved", async ({ page }) => {
   await page.goto("/how-it-works");
   const main = page.locator("main");
   for (const s of ["When your question mentions danger, the company's own safety line stands above the answer.",
-    "Of the three free models tried it answered the most questions correctly, and it kept inside the cost and speed marks, but it misses the quality mark: 84% correct with the right page, where 90% was needed.",
+    "That one missed the quality mark, 84% correct with the right page where 90% was needed",
     "A claim that fails is written again once, or left out. This proves that the words are on the page and the figures match. Whether that rule is the right one for you is still the model's judgment, so open the page."]) await expect(main).toContainText(s);
   await expect(main).not.toContainText(/before anything else|is dropped/);
 });

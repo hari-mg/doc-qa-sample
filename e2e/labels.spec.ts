@@ -58,6 +58,6 @@ test.describe("dates of saved answers", () => {
   test("a saved answer names the day it was made, the same day for every viewer", async ({ page }) => {
     await openAsk(page);
     await tapExample(page, "Answered with a source");
-    await expect(page.getByTestId("saved-note")).toContainText("17 December 2026");
+    await expect(page.getByTestId("saved-note")).toContainText("30 December 2026");
   });
 });

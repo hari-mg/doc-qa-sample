@@ -4,7 +4,7 @@ import { test, openAsk, tapExample } from "./helpers.ts";
 
 // The page side of the retest of 2026-12-30. Each number is a row's.
 const part = { text: "Labour is covered for 12 months.", citations: [{ chunk_id: "C1", doc_id: 2, page: 1, quote: "Labour (our work) 12 months", verified: true }] };
-const answered = { request_id: "r-1", status: "answered", parts: [part], model: "workers-ai:@cf/google/gemma-4-26b-a4b-it", live_left: 4, dropped: 0 };
+const answered = { request_id: "r-1", status: "answered", parts: [part], model: "anthropic:claude-sonnet-5-6", live_left: 4, dropped: 0 };
 const ask = async (page: Page, q: string) => { await page.getByTestId("question-input").fill(q); await page.getByTestId("ask-button").click(); };
 
 test.describe("36: Back from an answer returns to the first screen", () => {

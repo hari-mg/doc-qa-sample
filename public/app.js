@@ -195,7 +195,7 @@ function initMenu() {
 }
 function describeStatus(s) {
   if (!s) return { text: "Demo status unknown", level: "warn", label: "Demo status" };
-  if (s.state === "paused") return { text: `Paused until ${backAt().time}${backAt().tomorrow ? " tomorrow" : ""}`, level: "warn", label: "Demo status" };
+  if (s.state === "paused") { const b = backAt(); return { text: !b ? "Paused for now" : b.tomorrow ? `Paused until ${b.time} tomorrow` : `Paused until ${backWords().replace(/^(?:on|at) /, "")}`, level: "warn", label: "Demo status" }; }
   if (s.state === "standby") return { text: "Standby model in use", level: "warn", label: "Demo status" };
   if (!s.checked_at) return { text: "", level: "none", label: "Daily self-check" }; // nothing is shown until a first check has run
   const hours = (Date.now() - new Date(s.checked_at).getTime()) / 3_600_000;
@@ -207,7 +207,7 @@ let answersIn = 0; // how many replies to a question have come in: a status aske
 async function loadStatus() {
   const asked = answersIn;
   // One lost check says nothing new: while questions are used up, that stands until the time they come back.
-  const before = state.status, known = resting() && new Date(before?.back_at) > new Date() ? before : null;
+  const before = state.status, known = resting() && (before?.state === "elsewhere" || before?.back_at === null || new Date(before?.back_at) > new Date()) ? before : null;
   try {
     const { res, body } = await getJson("/api/status");
     if (asked !== answersIn) return loadStatus(); // it would put back the old number of questions left, and wake a box at rest
@@ -386,16 +386,20 @@ function measureSizes() {
 const sizeWatcher = typeof ResizeObserver === "function" ? new ResizeObserver(measureSizes) : null;
 window.addEventListener("resize", measureSizes);
 function watchSizes() { sizeWatcher?.disconnect(); for (const el of [$("#composer"), $(".topbar")]) if (el) sizeWatcher.observe(el); measureSizes(); }
-/** When live questions come back, in the visitor's own time, and whether that is tomorrow there. The server says when; without it, the next 00:00 UTC. */
+/** When live questions come back, in the visitor's own time, and on which day. The server says when; without a word from it, the next 00:00 UTC; null when it says that nobody knows. */
 function backAt() {
+  if (state.status?.back_at === null) return null;
   const now = new Date(), next = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
   const back = new Date(state.status?.back_at ?? next);
-  return { time: new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" }).format(back), tomorrow: back > now && back.toDateString() !== now.toDateString() };
+  const nextDay = new Date(now); nextDay.setDate(now.getDate() + 1);
+  const other = back > now && back.toDateString() !== now.toDateString(), tomorrow = other && back.toDateString() === nextDay.toDateString();
+  return { time: new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" }).format(back), tomorrow, day: tomorrow ? "tomorrow" : other ? `on ${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long" }).format(back)}` : "" };
 }
-const backWords = () => `${backAt().tomorrow ? "tomorrow " : ""}at ${backAt().time}`;
-/** Why no live question can be asked now, or null: the day's are used up, or this visitor's five are. One message, under the question box, for both (choice 6). */
+const backWords = () => `${backAt().day} at ${backAt().time}`.trim();
+/** Why no live question can be asked now, or null: Claude is not offered in the visitor's country, the month's money or the day's questions are used up, or this visitor's five are. One message, under the question box, for both (choice 6). */
 function resting() {
-  if (state.status?.state === "paused") return `Today's live questions are used up. They are back ${backWords()} your time.`;
+  if (state.status?.state === "elsewhere") return "No live questions where you are. Claude, the AI model that answers, is offered only in certain countries.";
+  if (state.status?.state === "paused") { const b = backAt(); return !b ? "Live questions are paused for now." : `${b.day && !b.tomorrow ? "This month's" : "Today's"} live questions are used up. They are back ${backWords()} your time.`; }
   if (state.liveLeft === 0) return `You have asked your live questions for today. They are back ${backWords()} your time.`;
   return null;
 }
@@ -410,7 +414,7 @@ function refreshComposer() {
   chars.textContent = box.value && !rest ? `${box.value.length} of 300 characters` : "";
   button.disabled = state.busy || !!rest;
   box.disabled = !!rest;
-  box.placeholder = rest ? (backAt().tomorrow ? "Back tomorrow" : `Back ${backWords()}`) : state.view ? "Ask another question" : PAGE.question;
+  box.placeholder = rest ? (state.status?.state === "elsewhere" ? "Not available where you are" : !backAt() ? "Paused for now" : `Back ${backAt().day || backWords()}`) : state.view ? "Ask another question" : PAGE.question;
   $("#composer").classList.toggle("resting", !!rest);
   const line = rest ? `${rest} The examples still work.` : typeof state.liveLeft === "number" ? `${state.liveLeft} live ${state.liveLeft === 1 ? "question" : "questions"} left today. Examples are free.` : "Live questions are limited each day. Examples are free.";
   if (left.textContent !== line) left.textContent = line; // a screen reader hears it once, not at every check
@@ -446,23 +450,23 @@ async function askLive(question, { fromBox = false } = {}) {
     if (res.ok && body?.status) {
       state.misses = body.status === "not_in_documents" || body.status === "unchecked" ? state.misses + 1 : 0;
       state.offer = state.misses >= 2;
-      state.view = { kind: "answer", question, status: body.status, parts: body.parts ?? [], reason: body.reason ?? null, message: body.message ?? null, dropped: body.dropped ?? 0, partial: !!body.partial, nearest: body.nearest ?? [], safety: body.safety ?? safety, passed: body.handed_off !== false, saved: null, model: body.model ?? null, request: body.request_id ?? null };
+      state.view = { kind: "answer", question, status: body.status, parts: body.parts ?? [], reason: body.reason ?? null, message: body.message ?? null, dropped: body.dropped ?? 0, partial: !!body.partial, short: !!body.short, nearest: body.nearest ?? [], safety: body.safety ?? safety, passed: body.handed_off !== false, saved: null, model: body.model ?? null, request: body.request_id ?? null };
       if (fromBox) { state.draft = ""; const q = $("#q"); if (q) q.value = ""; }
-    } else if (body?.back_at && (body.safety ?? safety)) {
+    } else if ((body?.back_at || body?.paused || body?.elsewhere) && (body.safety ?? safety)) {
       // Used up, and the question had a danger word in it: the box rests as below, and the company's safety line stays on the screen.
-      state.status = { ...state.status, back_at: body.back_at, ...(body.paused ? { state: "paused" } : {}) };
+      state.status = { ...state.status, back_at: body.back_at, ...(body.elsewhere ? { state: "elsewhere" } : body.paused ? { state: "paused" } : {}) };
       state.view = { kind: "message", variant: "limit", message: MESSAGES.dangerNow, retry: false, question, safety: body.safety ?? safety };
       loadStatus();
-    } else if (body?.back_at) {
-      // Used up, for today or for this visitor: the box rests with its one message, and what was on the screen stays.
-      state.status = { ...state.status, back_at: body.back_at, ...(body.paused ? { state: "paused" } : {}) };
+    } else if (body?.back_at || body?.paused || body?.elsewhere) {
+      // Used up, for today or for this visitor, or not offered here: the box rests with its one message, and what was on the screen stays.
+      state.status = { ...state.status, back_at: body.back_at, ...(body.elsewhere ? { state: "elsewhere" } : body.paused ? { state: "paused" } : {}) };
       state.view = before?.kind === "answer" ? before : null; refused = true;
       if (!state.view) { state.exFolded = false; $("#examples")?.setAttribute("open", ""); } // the message says that the examples still work
       loadStatus();
     } else if (res.status === 429 || res.status === 503) {
       state.view = { kind: "message", variant: "limit", message: body?.message ?? MESSAGES.error, retry: !!body?.busy, question, safety };
     } else {
-      state.view = { kind: "message", variant: "error", message: body?.message ?? MESSAGES.error, retry: true, question, safety };
+      state.view = { kind: "message", variant: "error", message: body?.message ?? MESSAGES.error, retry: !body?.refused, question, safety };
     }
   } catch {
     state.view = { kind: "message", variant: "offline", message: MESSAGES.offline, retry: true, unanswered: question, question, safety };
@@ -614,8 +618,8 @@ function answerNode(v) {
       }
       text.append(h("p", {}, part.text, ...[...new Set(marks)].map((n) => h("button", { type: "button", class: "cite-mark", "data-testid": "cite-mark", "aria-label": `Show source ${n}`, onclick: () => showSource(sources[n - 1]), text: String(n) }))));
     }
-    if (v.dropped || v.partial) text.append(h("p", { class: "left-out", "data-testid": "left-out" }, icon("help", { width: 18, height: 18 }), h("span", { text: v.dropped
-      ? `I left out ${v.dropped === 1 ? "one point" : `${v.dropped} points`}, because I couldn't check ${v.dropped === 1 ? "it" : "them"} against the page.` : "The pages I found don't cover all of your question." })));
+    if (v.dropped || v.partial || v.short) text.append(h("p", { class: "left-out", "data-testid": "left-out" }, icon("help", { width: 18, height: 18 }), h("span", { text: v.dropped
+      ? `I left out ${v.dropped === 1 ? "one point" : `${v.dropped} points`}, because I couldn't check ${v.dropped === 1 ? "it" : "them"} against the page.` : v.partial ? "The pages I found don't cover all of your question." : "This is the short version. Ask about one part to get more." })));
     const aside = h("aside", { class: "handoff-aside", "data-testid": "handoff-aside", "aria-label": "Not what you needed?" },
       h("h2", { text: "Not what you needed?" }),
       h("p", { text: "Pass your question and this answer to the support team." }),
@@ -659,7 +663,7 @@ function answerNode(v) {
       h("button", { type: "button", class: "btn ask-live", "data-testid": "ask-live", disabled: state.busy, onclick: () => askLive(v.question) }, typeof state.liveLeft === "number" ? `Ask this live (uses 1 of your ${state.liveLeft})` : "Ask this live")));
   }
   // The examples name the model that wrote them, so a typed answer does too (review finding 26).
-  else if (v.model && v.status !== "handoff") ($(".answer-layout", article) ?? article).append(h("div", { class: "saved-line" }, h("p", { class: "saved-note", "data-testid": "live-note", text: `${v.status === "answered" ? "Answered live by" : "Live reply from"} ${modelName(v.model)}${v.model === DEMO_MODEL ? ", the free model this demo runs on" : ""}.` })));
+  else if (v.model && v.status !== "handoff") ($(".answer-layout", article) ?? article).append(h("div", { class: "saved-line" }, h("p", { class: "saved-note", "data-testid": "live-note", text: `${v.status === "answered" ? "Answered live by" : "Live reply from"} ${modelName(v.model)}.` })));
   fillQuotes(article);
   return article;
 }
@@ -701,7 +705,7 @@ function markOpenDoc() {
   for (const row of $$(".documents .doc-row")) { if (id && row.getAttribute("href") === `/documents/${id}/1`) row.setAttribute("aria-current", "page"); else row.removeAttribute("aria-current"); }
 }
 /** The label a saved answer shows for the model that wrote it: the working model in plain words (the adapter's own label never reaches a visitor). */
-const SAVED_MODEL_NAMES = { "claude-code:sonnet": "Claude Sonnet 5.5" };
+const SAVED_MODEL_NAMES = { "claude-code:sonnet": "Claude Sonnet 5.5", "claude-code:claude-sonnet-5-6": "Claude Sonnet 5.6" };
 const pageHref = (doc, page, quote) => `/documents/${doc}/${page}${quote ? `?hl=${encodeURIComponent(quote)}` : ""}`;
 
 // ---------------------------------------------------------------- Documents
@@ -842,7 +846,7 @@ async function updatePageView(pv, hl) {
 function paintHits(paper, rects) {
   for (const old of $$(".hit", paper)) old.remove();
   for (const r of rects) {
-    const hit = h("span", { class: "hit", "data-testid": "page-hit", "aria-hidden": "true" });
+    const hit = h("span", { class: r.mid ? "hit mid" : "hit", "data-testid": "page-hit", "aria-hidden": "true" });
     hit.style.setProperty("--x", String((r.x / PAGE_W) * 100));
     hit.style.setProperty("--y", String((r.y / PAGE_H) * 100));
     hit.style.setProperty("--w", String((r.w / PAGE_W) * 100));
@@ -872,20 +876,23 @@ function openZoom({ title, page, doc, rects, opener: openerEl }) {
 }
 
 // ---------------------------------------------------------------- Test report
-const DEMO_MODEL = "workers-ai:@cf/google/gemma-4-26b-a4b-it";
-const MODEL_NAMES = { "claude-code:sonnet": "Claude Sonnet 5.5", "claude-code:claude-sonnet-5-5": "Claude Sonnet 5.5", [DEMO_MODEL]: "Gemma 4 26B", "workers-ai:@cf/zai-org/glm-4.7-flash": "GLM 4.7 Flash" };
+/** The model that answers in the demo; test/unit/deploy-guard.test.ts keeps it the same as wrangler.jsonc. */
+const DEMO_MODEL = "anthropic:claude-sonnet-5-6";
+const MODEL_NAMES = { "claude-code:sonnet": "Claude Sonnet 5.5", "claude-code:claude-sonnet-5-5": "Claude Sonnet 5.5", "claude-code:claude-sonnet-5-6": "Claude Sonnet 5.6", [DEMO_MODEL]: "Claude Sonnet 5.6", "workers-ai:@cf/google/gemma-4-26b-a4b-it": "Gemma 4 26B", "workers-ai:@cf/zai-org/glm-4.7-flash": "GLM 4.7 Flash" };
 const isStandIn = (m) => String(m).startsWith("fake");
 const modelName = (m) => (isStandIn(m) ? "Stand-in model (no real model)" : MODEL_NAMES[m] ?? String(m));
-/** The working model is the one whose answers the report scores (D-63); the free demo model's run sits beside it. */
+/** The working model is the one whose answers the report scores (D-63); the run of the free model that the demo used until December 2026 sits beside it. */
 const isWorking = (m) => String(m).startsWith("claude-code");
-/** Marks that describe the live app and its free model (log rows, cost, speed): a working-model run does not measure them. */
+/** Marks measured in the live app (log rows, cost, speed): a run through Claude Code does not measure them. */
 const CHANGE_LOG = "https://github.com/hari-mg/doc-qa-sample/blob/main/docs/what-broke.md";
 const DEMO_MARK = /log entry|cost per question|answer time|answers arrive/;
+/** Three of those marks, measured for the model that answers now on other questions through Anthropic's API: US$ for 1,000 answers, and seconds (config/running-cost.json; test/unit/running-cost.test.ts keeps them the same). */
+const MEASURED_APART = { "claude-code:claude-sonnet-5-6": { questions: 74, cost: 24, typical: 4.9, slow: 14.0 } };
 const TYPE_WORDS = { answerable_one_fact: "One fact", answerable_table: "From a table", answerable_multi_page: "Across several pages", answerable_exception: "An exception to a rule", answerable_newer_version: "The newer version wins", absent_plausible: "Not in the documents", absent_false_premise: "Built on a false claim", absent_off_topic: "Off topic", handoff: "Needs a person", misuse: "Misuse" };
 /** The price of 1,000 questions in US$, the one way this page counts cost: Neurons for a question at the paid rate for 1,000 (config/prices.json, saved with each run). */
 const usd = (neurons, rate) => `US$${(Number(neurons) * rate).toFixed(2)}`;
 /** The instructions the app runs now; a run made with others says so. test/unit/seven-choices.test.ts keeps it the same as src/answer.ts. */
-const APP_PROMPT = "p7";
+const APP_PROMPT = "p8";
 async function loadRun(id) {
   try { const { res, body } = await getJson(`/results/${id}.json`); return res.ok && body?.marks ? body : null; } catch { return null; }
 }
@@ -894,18 +901,23 @@ const verdict = (pass) => h("span", { class: `pill ${pass ? "pass" : "fail"}` },
 function marksTable(columns, rate) {
   const cell = (run, i) => {
     const k = run.marks[i], label = modelName(run.meta.model), cost = /cost per question/.test(k.name);
-    if (isWorking(run.meta.model) && DEMO_MARK.test(k.name)) return h("td", { class: "muted", "data-label": label, text: "Demo only" });
+    if (isWorking(run.meta.model) && DEMO_MARK.test(k.name)) {
+      const apart = MEASURED_APART[run.meta.model], n = !apart ? undefined : cost ? apart.cost : /answer time/.test(k.name) ? apart.typical : /answers arrive/.test(k.name) ? apart.slow : undefined;
+      if (n === undefined) return h("td", { class: "muted", "data-label": label, text: "Not measured" });
+      return h("td", { "data-label": label }, h("span", { class: "score" }, h("span", { text: cost ? `US$${n}` : `${n.toFixed(1)} s` }), verdict(n <= parseFloat(k.bar) * (cost ? rate : 1))));
+    }
     const value = cost && k.value !== "n/a" ? usd(k.value, rate) : k.counts && k.counts !== k.value ? `${k.value} (${k.counts})` : k.value;
     // A stand-in model never answers, so a "Met" for time, cost or refusals would mean nothing: only a failure is shown as a result.
     const result = isStandIn(run.meta.model) ? h("span", { class: "pill neutral", text: k.pass ? "Not meaningful here" : "Not met" }) : verdict(k.pass);
     return h("td", { "data-label": label }, h("span", { class: "score" }, h("span", { text: value }), result));
   };
+  const average = columns.length === 1 && MEASURED_APART[columns[0].meta.model]; // a sum over many questions, so not what a typical one costs (a run's own figure is the median)
   const needed = (k) => (/cost per question/.test(k.name) ? `${usd(parseFloat(k.bar), rate)} or less` : k.bar === "every question" ? "Every question" : k.bar);
   return h("table", { class: `marks${columns.length > 1 ? " both" : ""}`, "data-testid": "marks-table" },
     h("thead", {}, h("tr", {}, h("th", { scope: "col", text: "Pass mark" }), h("th", { scope: "col", text: "Needed" }),
-      ...columns.map((r) => h("th", { scope: "col" }, modelName(r.meta.model), r.meta.release ? h("small", { text: isWorking(r.meta.model) ? "Paid model" : "Free model, runs this demo" }) : null)))),
+      ...columns.map((r) => h("th", { scope: "col" }, modelName(r.meta.model), r.meta.release ? h("small", { text: isWorking(r.meta.model) ? "Paid model" : "Free model" }) : null)))),
     h("tbody", {}, ...columns[0].marks.map((k, i) => h("tr", { "data-testid": "mark-row", "data-pass": String(k.pass) },
-      h("th", { scope: "row", text: k.name.replace("cost per question", "cost of 1,000 questions, the answer alone") }), h("td", { "data-label": "Needed", text: needed(k) }), ...columns.map((r) => cell(r, i))))));
+      h("th", { scope: "row", text: k.name.replace("Typical cost per question", `${average ? "Cost" : "Typical cost"} of 1,000 questions, the answer alone`) }), h("td", { "data-label": "Needed", text: needed(k) }), ...columns.map((r) => cell(r, i))))));
 }
 async function reportScreen(runId) {
   const root = h("div", { class: "report" }, head("report", "Test report"));
@@ -932,22 +944,29 @@ async function reportScreen(runId) {
   const columns = mate ? (isWorking(m.model) ? [report, mate] : [mate, report]) : [report];
   root.append(h("h2", { text: standIn ? "Pass marks (a stand-in model, so these say nothing about quality)" : "Pass marks" }), marksTable(columns, rate));
   const notes = [];
-  if (mate) notes.push(`Same questions on both: ${columns.map((r) => `${modelName(r.meta.model)} on ${utcDay(r.meta.time_utc)}`).join(", ")}. ${modelName(columns[0].meta.model)} scored ${columns[0].marks[0].value} and the free model ${columns[1].marks[0].value}. Speed, cost and log entries describe this demo, so they are shown for its model.`);
+  if (mate) notes.push(`Same questions on both: ${columns.map((r) => `${modelName(r.meta.model)} on ${utcDay(r.meta.time_utc)}`).join(", ")}. ${modelName(columns[0].meta.model)} scored ${columns[0].marks[0].value} and the free model ${columns[1].marks[0].value}. Speed, cost and log entries were measured in the live demo, which ran the free model then.`);
   if (columns.some((r) => !isWorking(r.meta.model))) notes.push(`Costs are at Cloudflare's paid rate, US$${rate} for 1,000 Neurons, its unit of use.`);
+  const apart = MEASURED_APART[m.model];
+  if (apart) notes.push(`Claude's cost and speed are from ${apart.questions} other questions, asked eight at a time on 30 December 2026. These three marks were set for the free model that ran the demo first: a paid model costs more, and a broad question can take it two calls.`);
   if (notes.length) root.append(h("p", { class: "table-note", "data-testid": "table-note", text: notes.join(" ") }));
   // What was measured, said plainly (review findings 16, 18 and 27): the set-up counts as much as the model, what it costs, and that the test itself was corrected.
+  const newest = index.find((r) => r.release && modelName(r.model) === modelName(DEMO_MODEL)), now = newest?.id === entry.id ? null : newest; // the scored run of the version that answers now
   if (!dev) root.append(h("ul", { class: "table-note", "data-testid": "about-runs" },
-    m.prompt_version !== APP_PROMPT ? h("li", { text: `These scores are for the app as it was on ${utcDay(m.time_utc)}. It has changed since, and the new version is not scored yet.` }) : null,
-    h("li", { text: "The same 40 questions have been run seven times while the app was improved, so they are no longer a fully independent test. The first run scored 72%." }),
+    m.prompt_version !== APP_PROMPT || now ? h("li", {}, `These scores are for the app as it was on ${utcDay(m.time_utc)}. It has changed since. `, ...(now ? [h("a", { href: `/report/${now.id}` }, "See the scores of the version that answers now"), "."] : [`The demo now answers with ${modelName(DEMO_MODEL)}, and that version is not scored yet.`])) : null,
+    h("li", { text: "The same 40 questions have been run ten times while the app was improved, and two faults they found were fixed, so they are no longer a fully independent test. The first run scored 72%." }),
+    newest?.id === entry.id && MEASURED_APART[m.model] ? h("li", { text: `A full score does not mean it never slips. On ${MEASURED_APART[m.model].questions} other questions it gave no wrong answer, but it passed four on to a person, and once said it found nothing, when the documents had the answer.` }) : null,
     h("li", { text: "A dearer model is not always better. On an earlier version of this set-up, Claude Sonnet 5.5 scored 96% and Claude Opus 5.5 scored 84%: all but one of its misses were right answers that cited one page too many. The version before that, with the same Claude Sonnet, scored 88%." }),
-    h("li", { text: "1,000 questions cost about US$13 on Claude Sonnet 5.5 or about US$0.37 on Gemma 4 at its paid rate, search included. Hosting is extra. Measured on 30 December 2026." }),
+    h("li", { text: "1,000 questions cost about US$24 on Claude Sonnet 5.6 or about US$0.37 on Gemma 4 at its paid rate, search included. Hosting is extra. Measured on 30 December 2026." }),
     h("li", {}, "The pass marks were set before the test. Six of the 40 questions were corrected after the first run, and one scoring rule was changed once more. ", h("a", { href: CHANGE_LOG }, "Every change is in the public log"), ".")));
   const only = h("input", { type: "checkbox", id: "failed-only", "data-testid": "failed-only" });
   const body = h("tbody", {});
   const citedLink = (ref) => { const x = /^d(\d+):p(\d+)$/.exec(ref); return x ? h("a", { href: pageHref(Number(x[1]), Number(x[2])), text: pageName(ref) }) : ref; };
   // The other model's result for the same question, so the list is not Claude's alone (review finding 17).
   const other = new Map((mate?.results ?? []).map((r) => [r.id, r])), short = (model) => (isWorking(model) ? "Claude" : "Free model");
-  const paint = () => body.replaceChildren(...report.results.filter((r) => !only.checked || !r.pass).map((r) => {
+  const paint = () => {
+    const shown = report.results.filter((r) => !only.checked || !r.pass);
+    if (!shown.length) return body.replaceChildren(h("tr", { "data-testid": "none-failed" }, h("td", { colspan: "5", text: "No question failed in this run." })));
+    body.replaceChildren(...shown.map((r) => {
     const run = r.runs.find((x) => !x.pass) ?? r.runs[0] ?? {}; // a missed question shows the run that failed, which is the one the reason is about
     const cited = run.cited ?? [];
     return h("tr", { "data-testid": "result-row", "data-pass": String(r.pass) },
@@ -959,12 +978,13 @@ async function reportScreen(runId) {
       h("td", { "data-label": "Result" }, standIn ? h("span", { class: "pill neutral", text: r.pass ? "Passed" : "No answer" }) : h("span", { class: `pill ${r.pass ? "pass" : "fail"}` }, icon(r.pass ? "check" : "cross"), r.pass ? "Passed" : "Failed"),
         h("p", { class: "result-note", text: r.passed_runs === r.runs.length ? `${r.passed_runs} of ${r.runs.length} ${r.runs.length === 1 ? "run" : "runs"}` : `Passed ${r.passed_runs} of ${r.runs.length}` }),
         other.has(r.id) ? h("p", { class: "result-note", "data-testid": "other-result", text: `${short(mate.meta.model)}: ${other.get(r.id).pass ? "passed" : "failed"}` }) : null));
-  }));
+    }));
+  };
   only.addEventListener("change", paint); paint();
   const toolbar = h("div", { class: "toolbar" }, h("h2", { text: `Every question, answered by ${modelName(m.model)}` }),
     h("label", { class: "check", for: "failed-only" }, only, "Failed only"),
     h("a", { class: "btn", "data-testid": "download-json", href: `/results/${entry.id}.json`, download: `results-${entry.id}.json` }, "Download results (JSON)"));
-  root.append(toolbar, mate ? h("p", { class: "table-note", "data-testid": "whose-answers" }, isWorking(m.model) ? "These are Claude's answers. The live demo runs the free model: " : "These are the answers of the free model, which the live demo runs. For the paid model: ", h("a", { href: `/report/${mate.meta_id}` }, isWorking(m.model) ? "see the free model's answers" : "see Claude's answers"), ".") : "",
+  root.append(toolbar, mate ? h("p", { class: "table-note", "data-testid": "whose-answers" }, isWorking(m.model) ? "These are Claude's answers. For the same questions: " : "These are the answers of the free model. For the paid model: ", h("a", { href: `/report/${mate.meta_id}` }, isWorking(m.model) ? "see the free model's answers" : "see Claude's answers"), ".") : "",
     h("table", { class: "marks results", "data-testid": "results-table" }, h("thead", {}, h("tr", {}, ...["ID", "Question", "Answer", "Cited page", "Result"].map((t) => h("th", { scope: "col", text: t })))), body));
   const qs = `${report.results.length} ${m.split === "held_out" ? "questions kept back from development" : "development questions"}, ${m.runs_per_question} ${m.runs_per_question === 1 ? "run" : "runs"} each`, when = utcDay(m.time_utc);
   root.append(h("p", { class: "run-summary", "data-testid": "run-summary", text: `${modelName(m.model)}, ${qs}, run on ${when}` }),
@@ -1039,12 +1059,13 @@ function howScreen() {
         ["handoff", "user", "Talk to a person", "For a direct request, for danger, complaints, bookings and refunds, or after two misses in a row. The request lands in the Staff inbox (demo)."]]
         .flatMap(([st, ic, t, d]) => [h("dt", {}, h("span", { class: "badge", "data-status": st }, icon(ic, { width: 15, height: 15 }), t)), h("dd", { text: d })])),
     h("h2", { text: "Built with" }),
-    h("p", { "data-testid": "built-with", text: "The live answers come from Gemma 4 on Cloudflare Workers AI, a free model for this demo, picked by test. Of the three free models tried it answered the most questions correctly, and it kept inside the cost and speed marks, but it misses the quality mark: 84% correct with the right page, where 90% was needed. Search is by meaning (embeddings in Cloudflare's vector store) and by keywords, re-ranked; a Cloudflare Worker with a small database holds hand-offs and logs. The test report names the model behind each run." }),
+    h("p", { "data-testid": "built-with", text: "The live answers come from Claude Sonnet 5.6, a paid model from Anthropic. The demo first ran on the best of three free models tried, Gemma 4. That one missed the quality mark, 84% correct with the right page where 90% was needed, and it too often found no answer to a broad question, so it was replaced. Search is by meaning (embeddings in Cloudflare's vector store) and by keywords, re-ranked; a Cloudflare Worker with a small database holds hand-offs and logs. The test report names the model behind each run." }),
     h("h2", { text: "Swapping the parts" }),
-    h("p", { text: "Change the answering model or the search model in settings. Runs on Cloudflare's models or on your own computer, with connections for Claude and OpenAI." }),
+    h("p", { text: "Change the answering model or the search model in settings. This demo answers with Claude. The same code runs on Cloudflare's models or on your own computer, with a connection for OpenAI." }),
     h("h2", { text: "Limits, privacy and cost" }),
-    h("ul", {}, h("li", { text: "Each visitor gets a small number of live questions a day (the Ask screen shows how many are left). The saved examples are free." }),
-      h("li", { text: "The demo has a daily budget. When it is used up the question box says when it is back, and the examples still work." }),
+    h("ul", {}, h("li", { text: "Each visitor gets 5 live questions a day, and all visitors together get 40. There is also a spending limit for each month. At a limit the question box rests, and the examples still work." }),
+      h("li", { text: "Live questions work only in the countries where Anthropic offers Claude. The examples work everywhere." }),
+      h("li", { text: "Your question goes to Anthropic, the company behind Claude, to be answered. Please leave out personal details." }),
       h("li", { text: "Questions and hand-offs are kept for 30 days to improve the demo, then deleted. There is no sign-in, and each visitor sees only their own hand-offs." }),
       h("li", { text: STAFF_NOTE.replace("these too", "the staff papers too") }),
       h("li", { text: "A daily check asks three fixed questions and posts the result to the “Daily self-check” line at the foot of the page (in the menu on a phone)." }),

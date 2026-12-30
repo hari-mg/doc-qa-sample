@@ -39,7 +39,8 @@
   // "HANDOFF_OUTLETS": "inbox,email", "HANDOFF_EMAIL_FROM" (an address on your domain) and "HANDOFF_EMAIL_TO" (your team's).
   // The one deploy target (`npm run deploy` = `wrangler deploy --env production`). Bindings and vars are not inherited by an environment, so
   // everything live is here and the top-level config stays local-only. Added 2026-12-16 (D1 database and Vectorize index exist, migration applied).
-  // - CHAT_PROVIDER stays "fake" until the model choice run (SPEC 7.4); set the winning model here with CHAT_MODEL then, before any deploy.
+  // - The answers come from Claude Sonnet 5.6 alone (Hari, 2026-12-30: "Yes, move it"), with no backup model. Its key is the secret CHAT_API_KEY, in a workspace of its own with a limit of
+  //   US$30 a month. What bounds the cost here is LIVE_DAILY_QUESTIONS, for all visitors together. The Neuron caps below then count the search alone, about 2 Neurons a question.
   // - `remote: true` is read only by `wrangler dev`: a local worker that talks to the real database, AI and index (used by the model choice run); a deploy ignores it.
   // - With VECTORIZE bound the Worker does not index at start: the documents go in through the ingestion command (SPEC 10.1), another step.
   // - Route added 2026-12-16 (zone checked in this account): the only address is the custom domain, as Agam does (no workers.dev, no preview URLs).
@@ -49,15 +50,19 @@
       "workers_dev": false,
       "preview_urls": false,
       "routes": [{ "pattern": "doc-qa.hariharanmohan.com", "custom_domain": true }],
+      // Runs next to the database, in Singapore, wherever the visitor is. A Worker near the visitor could call Claude from a place where Claude is not offered (Hong Kong), and be refused.
+      // The visitor's own country (request.cf) stays that of the visitor. Seen in the reply header cf-placement.
+      "placement": { "region": "aws:ap-southeast-1" },
       "ai": { "binding": "AI", "remote": true },
       "vectorize": [{ "binding": "VECTORIZE", "index_name": "doc-qa-chunks", "remote": true }],
       "d1_databases": [
         { "binding": "DB", "database_name": "doc-qa", "database_id": "22bb8f78-8951-4069-bcfa-2c4b42b61583", "migrations_dir": "migrations", "remote": true }
       ],
       "vars": {
-        "CHAT_PROVIDER": "workers-ai",
-        "CHAT_MODEL": "@cf/google/gemma-4-26b-a4b-it",
-        "CHAT_STANDBY_MODEL": "@cf/zai-org/glm-4.7-flash",
+        "CHAT_PROVIDER": "anthropic",
+        "CHAT_MODEL": "claude-sonnet-5-6",
+        "CHAT_REASONING_EFFORT": "low",
+        "LIVE_DAILY_QUESTIONS": "40",
         "EMBED_PROVIDER": "workers-ai",
         "RERANK_PROVIDER": "workers-ai",
         "DEMO_DAILY_NEURON_CAP": "1500",
@@ -68,7 +73,8 @@
         "OTHER_DEMOS_NEURON_CEILING": "1500",
         "POOL_METER": "declared",
         "VISITOR_DAILY_QUESTIONS": "5",
-        "CHAT_MAX_OUTPUT_TOKENS": "700"
+        "CHAT_MAX_OUTPUT_TOKENS": "700",
+        "CHAT_TIMEOUT_MS": "15000"
       }
     }
   }

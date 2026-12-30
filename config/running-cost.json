@@ -1,9 +1,27 @@
 {
-  "_note": "What 1,000 questions cost, for the line on the Test report (review finding 18). Averages of one run of the 40 development questions on prompt p5, second searches and second tries included. The Claude figures include Claude Code's own small overhead, so a direct connection costs a little less. Neuron prices are in prices.json. test/unit/running-cost.test.ts works the figures on the page out again from these.",
+  "_note": "What 1,000 questions cost, for the lines and the marks on the Test report (review finding 18). Claude: measured through its API on 74 questions. Gemma: averages of one run of the 40 development questions on prompt p5, second searches and second tries included; its Neuron prices are in prices.json. test/unit/running-cost.test.ts works the figures on the page out again from these.",
   "measured": "2026-12-30",
-  "search": { "rerank_input_tokens": 6216, "embed_input_tokens": 13 },
+  "search": {
+    "rerank_input_tokens": 6216,
+    "embed_input_tokens": 13
+  },
   "models": {
-    "claude-code:sonnet": { "input_tokens": 5093, "output_tokens": 263, "usd_per_million_input": 2, "usd_per_million_output": 10, "price_source": "https://platform.claude.com/docs/en/about-claude/pricing", "price_read": "2026-12-30" },
-    "workers-ai:@cf/google/gemma-4-26b-a4b-it": { "input_tokens": 3202, "output_tokens": 92 }
+    "claude-code:claude-sonnet-5-6": {
+      "questions": 74,
+      "usd": 1.8,
+      "seconds_typical": 4.9,
+      "seconds_19_of_20": 14.0,
+      "usd_per_million_input": 2,
+      "usd_per_million_output": 10,
+      "price_source": "https://platform.claude.com/docs/en/about-claude/pricing",
+      "price_read": "2026-12-30",
+      "prompt_version": "p8",
+      "how_short": "They were asked eight at a time through Anthropic's API, with the search run from a Mac.",
+      "how": "Anthropic's API called from Cloudflare, prompt p8, effort low: 68 everyday questions once and two more three times each, eight at a time, with the search run from a Mac. Second searches and second tries included."
+    },
+    "workers-ai:@cf/google/gemma-4-26b-a4b-it": {
+      "input_tokens": 3202,
+      "output_tokens": 92
+    }
   }
 }

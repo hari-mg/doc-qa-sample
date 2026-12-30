@@ -106,7 +106,7 @@
     {
       "id": "swap-model",
       "feature": "Change the answering model or the search model in settings",
-      "benefit": "Runs on Cloudflare's models or on your own computer, with connections for Claude and OpenAI.",
+      "benefit": "This demo answers with Claude. The same code runs on Cloudflare's models or on your own computer, with a connection for OpenAI.",
       "in_demo": true,
       "shown": "docs/shots/model-interface.png",
       "tests": [
@@ -118,12 +118,13 @@
     {
       "id": "cost-caps",
       "feature": "Daily cost caps and a running-cost estimate",
-      "benefit": "No surprise bill: the test report shows what 1,000 questions cost before you start.",
+      "benefit": "No surprise bill: a limit for each visitor and for everyone together, and the test report shows what 1,000 questions cost before you start.",
       "in_demo": true,
       "shown": "docs/shots/limits.png",
       "tests": [
         "test/unit/caps.test.ts::chatNeurons: SPEC section 9's arithmetic",
         "test/unit/caps.test.ts::the shared pool: poolRemaining and harnessGate",
+        "test/worker/claude.test.ts::questions that arrive in the same moment cannot pass it together",
         "e2e/choices-2026-12-30.spec.ts::paused: one message with the visitor's own time, the box at rest, the examples open and working",
         "test/unit/running-cost.test.ts::the cost of 1,000 questions on the Test report is what the measured tokens and today's price table give, search included"
       ]
@@ -132,7 +133,8 @@
       "id": "standby-model",
       "feature": "Falls back to a standby model if the main one is switched off or keeps failing",
       "benefit": "A provider retiring a model does not take your assistant down.",
-      "in_demo": true,
+      "in_demo": false,
+      "not_in_demo": "Not in this demo: a backup model. In a real deployment, a second model answers when the first one cannot.",
       "shown": "docs/shots/standby.png",
       "tests": [
         "test/worker/api.test.ts::uses the standby model when the main model is gone"

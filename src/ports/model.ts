@@ -8,6 +8,7 @@ export interface ChatModel {
     maxOutputTokens: number;
     temperature?: number;
     jsonSchema?: object; // asked for; never trusted: the caller validates
+    signal?: AbortSignal; // the caller stopped waiting: a paid call should not run on
   }): Promise<{ text: string; usage: { inputTokens: number; outputTokens: number }; latencyMs: number }>;
 }
 export interface Embedder {

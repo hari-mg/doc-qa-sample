@@ -1,10 +1,10 @@
 import { expect, type Page } from "@playwright/test";
 import company from "../config/company.json" with { type: "json" };
-import { test, THEMES, openAsk, tapExample } from "./helpers.ts";
+import { test, THEMES, openAsk, openAskSettled, tapExample } from "./helpers.ts";
 
 // The nine choices agreed on 2026-12-30, on the screens. The server's side: test/worker/choices-2026-12-30.test.ts.
 const BACK = "2026-12-31T00:00:00.000Z";
-const base = { request_id: "r", parts: [], model: "workers-ai:@cf/google/gemma-4-26b-a4b-it", usage: { inputTokens: 1, outputTokens: 1 }, neurons: 1, latency_ms: 5, live_left: 4 };
+const base = { request_id: "r", parts: [], model: "anthropic:claude-sonnet-5-6", usage: { inputTokens: 1, outputTokens: 1 }, neurons: 1, latency_ms: 5, live_left: 4 };
 const part = { text: "Labour is covered for 12 months.", citations: [{ chunk_id: "C1", doc_id: 2, page: 1, quote: "Labour (our work) 12 months", verified: true }] };
 const reply = (page: Page, json: object, status = 200) => page.route("**/api/ask", (r) => r.fulfill({ status, json }));
 const ask = async (page: Page, q: string) => { await page.getByTestId("question-input").fill(q); await page.getByTestId("ask-button").click(); };
@@ -170,7 +170,7 @@ test.describe("6. live questions used up", () => {
   });
   for (const [code, body, words] of [[429, { message: "x", live_left: 0, back_at: BACK }, USED], [503, { message: "x", paused: true, reason: "cap", back_at: BACK }, PAUSED]] as const) test(`found out by asking (${code}): the question is kept, and keyboard and screen reader land on the message`, async ({ page }) => {
     await status(page, code === 503 ? {} : {});
-    await openAsk(page);
+    await openAskSettled(page);
     await status(page, code === 503 ? { state: "paused" } : { live_left: 0 });
     await reply(page, body, code);
     await ask(page, "What is the call-out fee?");

@@ -66,6 +66,14 @@ describe("markRects: a quote becomes rectangles on the page picture", () => {
     expect(r[1]!.x).toBeLessThanOrEqual(80 + 0); // second line starts at "four" (offset 0)
     expect(r[1]!.x + r[1]!.w).toBeLessThanOrEqual(80 + 90 + 4 + 40); // and stops after "five" (right edge 90), not at the end of the line
   });
+  it("says when a marked line starts after other words, so the dark bar is not drawn over them", async () => {
+    const { markRects } = await lib();
+    const blocks = blocksOf(), geo = geoOf();
+    // The first source of the first example: on the page it follows "How long is the warranty on a repair?" on the same line.
+    const faq = markRects(blocks["7"]![1]!, geo["7"]![1]!, "For repairs completed in 2026 or later, 12 months on labour and 24 months on parts.") as { mid?: true }[];
+    expect(faq.map((r) => r.mid === true)).toEqual([true, false, false]);
+    for (const [doc, page, quote] of [["2", 1, "Labour (our work): 12 months"], ["7", 1, "Which areas do you cover?"]] as const) for (const r of markRects(blocks[doc]![page - 1]!, geo[doc]![page - 1]!, quote)) expect(r).not.toHaveProperty("mid");
+  });
   it("marks a table row as one wide band, not a rectangle per cell", async () => {
     const { markRects } = await lib();
     const blocks: Block[] = [{ t: "table", rows: [["Item", "Price"], ["Standard call-out", "$89"]] }];

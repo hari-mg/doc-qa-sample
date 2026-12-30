@@ -18,8 +18,10 @@ const pf = raw.rows ? toPromptfooShape(raw) : raw; // a ledger from scripts/run-
 const results = resultsFromPromptfoo(pf, cases);
 const prices = JSON.parse(readFileSync("config/prices.json", "utf8")) as { date_read: string; usd_per_1000_neurons: number };
 const dataset = createHash("sha1").update(readFileSync(release ? "cases/held-out.json" : "cases/dev.json")).digest("hex").slice(0, 8);
+// A ledger knows which code it ran on and when it ended; the report can be made later, on another commit.
+const ran = raw.rows ? { time: raw.rows.map((r: { at: string }) => r.at).sort().at(-1) as string, commit: raw.meta.git_commit as string } : undefined;
 const report = buildReport(results, {
-  time_utc: new Date().toISOString(), git_commit: execFileSync("git", ["rev-parse", "--short", "HEAD"]).toString().trim(), model: flag("--model", "unknown"), judge: flag("--judge", "none (code decides every score)"),
+  time_utc: ran?.time ?? new Date().toISOString(), git_commit: ran?.commit ?? execFileSync("git", ["rev-parse", "--short", "HEAD"]).toString().trim(), model: flag("--model", "unknown"), judge: flag("--judge", "none (code decides every score)"),
   prompt_version: PROMPT_VERSION, price_table_date: prices.date_read, dataset_version: dataset, split: release ? "held_out" : "dev", runs_per_question: Math.max(...results.map((r) => r.runs.length)), release, usd_per_1000_neurons: prices.usd_per_1000_neurons, model_location: process.argv.includes("--local") ? "local" : "workers-ai",
 });
 mkdirSync(outDir, { recursive: true });
