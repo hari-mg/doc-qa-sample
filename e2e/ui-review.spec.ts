@@ -1,4 +1,4 @@
-// The full UI review Hari agreed on 2026-12-24 ("All as recommended"): one group of tests for each of its ten decisions.
+// The full UI review agreed on 2026-12-24: one group of tests for each of its ten decisions.
 // The words and numbers come from the agreed page; how the look is built is in DESIGN.md. Room inside controls has its own file, room.spec.ts.
 import { expect, type Locator, type Page } from "@playwright/test";
 import { test, THEMES, openAsk, openExamples, tapExample } from "./helpers.ts";
@@ -57,7 +57,7 @@ test.describe("1. small faults", () => {
   });
   test("the arrow beside 'Try an example' stays at one left edge, open or closed, level with the words", async ({ page }) => {
     await openAsk(page);
-    await tapExample(page, "Not in the documents");
+    await tapExample(page, "Not found in the documents");
     const summary = page.locator("details.examples > summary"), seen: Ink[] = [];
     for (const open of [false, true]) {
       if (open) await openExamples(page);
@@ -179,7 +179,7 @@ test.describe("3. 'Ask this live' in sight", () => {
     test.skip(!isMobile, "phone layout");
     await openAsk(page);
     const gap = async () => { const note = await box(page.getByTestId("saved-note")), live = await box(page.getByRole("button", { name: /ask this live/i })); return live.y - note.y - note.height; };
-    await tapExample(page, "Not in the documents");
+    await tapExample(page, "Not found in the documents");
     expect(await gap(), "room between the note and its button").toBeGreaterThanOrEqual(8);
     await tapExample(page, "Answered with a source");
     expect(await gap()).toBeGreaterThanOrEqual(8);

@@ -1,0 +1,359 @@
+{
+ "note": "The second half of the case questions, written on 2026-12-30 before the fix and not looked at until it was finished: the honest measure of it. Not part of a published score. Run with `CASES=cases/by-case-fresh.json node scripts/check-everyday.ts`.",
+ "questions": [
+  {
+   "id": "L01",
+   "question": "you fixed my oven in june 2025, how quick must i report the same fault",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "14 days"
+   ],
+   "never": [
+    "30 days"
+   ]
+  },
+  {
+   "id": "L02",
+   "question": "2025 repair, is the call-out free if my claim is valid",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "\\bno\\b|\\bnot\\b|free|without"
+   ]
+  },
+  {
+   "id": "L03",
+   "question": "heat pump compressor fitted in 2025, how many years is it covered",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "3[- ]years?"
+   ],
+   "never": [
+    "5[- ]years?"
+   ]
+  },
+  {
+   "id": "L04",
+   "question": "heat pump compressor you fitted this year, how long is it covered",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "5[- ]years?"
+   ],
+   "never": [
+    "3[- ]years?"
+   ]
+  },
+  {
+   "id": "L05",
+   "question": "new filter put in by you in 2025, is that under warranty",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "not covered|\\bno\\b|\\bnot\\b"
+   ],
+   "never": [
+    "3 months"
+   ]
+  },
+  {
+   "id": "L06",
+   "question": "my fridge is 11 years old and was repaired in 2025, how long is labour covered",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "30 days"
+   ],
+   "never": [
+    "12 months on labour"
+   ]
+  },
+  {
+   "id": "L07",
+   "question": "my fridge is 11 years old, you repaired it in march 2026, how long is labour covered",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "12 months"
+   ],
+   "never": [
+    "30 days"
+   ]
+  },
+  {
+   "id": "L08",
+   "question": "hose you fitted in february 2026 is leaking in april, covered?",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "3 months"
+   ],
+   "never": [
+    "not covered"
+   ]
+  },
+  {
+   "id": "L09",
+   "question": "repair was in 2024, what warranty did i have",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "30 days",
+    "6 months"
+   ],
+   "never": [
+    "24 months"
+   ]
+  },
+  {
+   "id": "L10",
+   "question": "what do i pay if i cancel 30 hours before",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "nothing|no charge|free|in full"
+   ],
+   "never": [
+    "50%"
+   ]
+  },
+  {
+   "id": "L11",
+   "question": "what do i pay if i cancel 5 hours before",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "50%"
+   ]
+  },
+  {
+   "id": "L12",
+   "question": "what do i pay if i cancel an emergency visit when the technician is on his way",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "full"
+   ],
+   "never": [
+    "50%"
+   ]
+  },
+  {
+   "id": "L13",
+   "question": "saturday visit and i approve the repair that day, is the call-out fee taken off",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "\\$89|only the standard|standard weekday|weekday"
+   ]
+  },
+  {
+   "id": "L14",
+   "question": "my oven shows F07",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [
+    "heat pump|HP-12"
+   ]
+  },
+  {
+   "id": "L15",
+   "question": "tumble dryer error E06",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [
+    "dishwasher|DW-400"
+   ]
+  },
+  {
+   "id": "L16",
+   "question": "how loud is my washing machine supposed to be",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [
+    "dishwasher|DW-400|heat pump"
+   ]
+  },
+  {
+   "id": "L17",
+   "question": "how often should i descale my washing machine",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [
+    "dishwasher|DW-400"
+   ]
+  },
+  {
+   "id": "L18",
+   "question": "what size breaker does the oven need",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [
+    "dishwasher|DW-400|heat pump"
+   ]
+  },
+  {
+   "id": "L19",
+   "question": "new heating element for my oven, all in, what do i pay",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "\\$165"
+   ]
+  },
+  {
+   "id": "L20",
+   "question": "cafe owner here, our dishwasher broke, do you repair those",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "commercial|\\bnot\\b|cannot"
+   ]
+  },
+  {
+   "id": "L21",
+   "question": "F04 on the heat pump, can i top up the water myself",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "\\bno\\b|\\bnot\\b|only a technician",
+    "call"
+   ]
+  },
+  {
+   "id": "L22",
+   "question": "dishwasher says E15",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "do not use|don't use|not use",
+    "voltage"
+   ]
+  },
+  {
+   "id": "L23",
+   "question": "labour rate for a heat pump and for a dryer",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "\\$120",
+    "\\$95"
+   ]
+  },
+  {
+   "id": "L24",
+   "question": "a supervisor wants to buy 600 dollars of tools for himself, who approves",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "operations manager"
+   ]
+  },
+  {
+   "id": "L25",
+   "question": "how much deposit for a new heat pump installation",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "20%"
+   ],
+   "never": [
+    "50%"
+   ]
+  },
+  {
+   "id": "L26",
+   "question": "special order part costs 400, how much deposit",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "50%"
+   ],
+   "never": [
+    "20%"
+   ]
+  },
+  {
+   "id": "L27",
+   "question": "my special order part is 20 business days late, can i get my deposit back",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "deposit",
+    "15 business days|yes|back"
+   ]
+  },
+  {
+   "id": "L28",
+   "question": "Ma réparation date de 2025, combien de temps pour signaler une panne ?",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "14",
+    "\\b(jours|panne|réparation)\\b"
+   ],
+   "never": [
+    "30"
+   ]
+  },
+  {
+   "id": "L29",
+   "question": "repair from 2026 failed three times, do i get the labour back",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "refund"
+   ],
+   "never": [
+    "not entitle"
+   ]
+  },
+  {
+   "id": "L30",
+   "question": "heat pump survey, installed 90 days later, is the survey still free",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "\\$149|60 days"
+   ]
+  }
+ ],
+ "planted": []
+}

@@ -108,6 +108,29 @@ describe("selection by configuration (a client swaps the model without a code ch
   });
 });
 
+// 2026-12-30: a local Gemma through Ollama spent all 4,000 tokens thinking and answered nothing until it was told not to.
+it("CHAT_REASONING_EFFORT reaches an openai-compatible server as reasoning_effort, and nothing is sent when it is not set", async () => {
+  const bodies: Record<string, unknown>[] = [];
+  const fetcher = (async (_url: string, init: RequestInit) => { bodies.push(JSON.parse(String(init.body))); return new Response(JSON.stringify({ choices: [{ message: { content: "{}" }, finish_reason: "stop" }], usage: { prompt_tokens: 1, completion_tokens: 1 } })); }) as typeof fetch;
+  const env = { CHAT_PROVIDER: "openai-compatible", CHAT_MODEL: "m", CHAT_BASE_URL: "http://local.example/v1", fetcher };
+  await createChatModel(env).chat(request);
+  await createChatModel({ ...env, CHAT_REASONING_EFFORT: "none" }).chat(request);
+  expect(bodies.map((b) => b.reasoning_effort)).toEqual([undefined, "none"]);
+});
+
+// Review finding 5: with Claude for answers and another company's search model, the Claude key went to that company.
+describe("the answer model's key never leaves for another company's server", () => {
+  it("the search model has its own address and key, and says so when its address is missing", async () => {
+    const sent: { url: string; auth: string | null }[] = [];
+    const fetcher = (async (url: string, init: RequestInit) => { sent.push({ url, auth: new Headers(init.headers).get("authorization") }); return new Response(JSON.stringify({ data: [{ embedding: [1, 2] }] })); }) as typeof fetch;
+    const env = { CHAT_PROVIDER: "anthropic", CHAT_API_KEY: "the-claude-key", CHAT_BASE_URL: "https://answers.example/v1", EMBED_PROVIDER: "openai-compatible", EMBED_MODEL: "m", fetcher };
+    expect(() => createEmbedder(env)).toThrow(/EMBED_BASE_URL/);
+    await createEmbedder({ ...env, EMBED_BASE_URL: "https://search.example/v1" }).embed(["x"]);
+    await createEmbedder({ ...env, EMBED_BASE_URL: "https://search.example/v1", EMBED_API_KEY: "the-search-key" }).embed(["x"]);
+    expect(sent).toEqual([{ url: "https://search.example/v1/embeddings", auth: null }, { url: "https://search.example/v1/embeddings", auth: "Bearer the-search-key" }]);
+  });
+});
+
 describe("embedder and re-ranker contract", () => {
   it("embeds one vector per text, each of the stated dimension, and reports usage", async () => {
     for (const e of [createEmbedder(base({ EMBED_PROVIDER: "fake" })), createEmbedder(base({ EMBED_PROVIDER: "workers-ai", EMBED_MODEL: "@cf/baai/bge-m3", AI: fakeAi("ok") }))]) {
@@ -188,4 +211,45 @@ describe("pool meter (SPEC 9): how much the other demos used today", () => {
     }
   });
   it("an unknown meter is an error", () => expect(() => createPoolMeter({ POOL_METER: "magic" })).toThrow(/POOL_METER/));
+});
+
+// Choice 7, agreed 2026-12-30 (review finding 5): both paid connections repaired against the providers' documentation, read the same day. No key and no live call.
+describe("the Claude and OpenAI connections send what those services accept today", () => {
+  const schema = { type: "object", properties: { a: { type: "string" } }, required: ["a"], additionalProperties: false };
+  const sent = async (env: AdapterEnv, reply: unknown) => {
+    let seen!: { url: string; headers: Headers; body: Record<string, any> }; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const fetcher = (async (url: string, init: RequestInit) => { seen = { url, headers: new Headers(init.headers), body: JSON.parse(String(init.body)) }; return new Response(JSON.stringify(reply)); }) as typeof fetch;
+    const out = await createChatModel({ CHAT_MODEL: "m", CHAT_API_KEY: "k", ...env, fetcher }).chat({ ...request, temperature: 0, jsonSchema: schema }).catch((e: unknown) => e as Error);
+    return { ...seen, out };
+  };
+  const claude = (stop_reason: string, text = "{}") => ({ content: [{ type: "thinking", thinking: "" }, { type: "text", text }], stop_reason, usage: { input_tokens: 5, output_tokens: 9 } });
+  const openai = (message: object, finish_reason = "stop") => ({ choices: [{ message, finish_reason }], usage: { prompt_tokens: 5, completion_tokens: 9 } });
+
+  it("Claude: the current version, no temperature, the answer's form as a schema, and room to think on top of the answer", async () => {
+    const r = await sent({ CHAT_PROVIDER: "anthropic" }, claude("end_turn"));
+    expect(r.headers.get("anthropic-version")).toBe("2026-10-21");
+    expect(r.body).not.toHaveProperty("temperature");
+    expect(r.body.output_config).toEqual({ format: { type: "json_schema", schema } });
+    expect(r.body.max_tokens).toBe(4300);
+    expect((await sent({ CHAT_PROVIDER: "anthropic", CHAT_THINKING_TOKENS: "1000" }, claude("end_turn"))).body.max_tokens).toBe(1300);
+  });
+  it("Claude: a reply that was cut off or refused is an unusable reply, with its cost, never half an answer", async () => {
+    for (const stop of ["max_tokens", "refusal"]) expect((await sent({ CHAT_PROVIDER: "anthropic" }, claude(stop, "{\"a\":"))).out).toMatchObject({ name: "BadOutput", usage: { inputTokens: 5, outputTokens: 9 } });
+  });
+  it("OpenAI: the current length setting, no temperature, the strict schema", async () => {
+    const r = await sent({ CHAT_PROVIDER: "openai-compatible", CHAT_BASE_URL: "https://api.openai.com/v1" }, openai({ content: "{}" }));
+    expect(r.body).toMatchObject({ max_completion_tokens: 4300, response_format: { type: "json_schema", json_schema: { name: "answer", strict: true, schema } } });
+    expect(r.body).not.toHaveProperty("max_tokens");
+    expect(r.body).not.toHaveProperty("temperature");
+  });
+  it("OpenAI: a refusal or a reply cut off at the limit is an unusable reply", async () => {
+    const env = { CHAT_PROVIDER: "openai-compatible", CHAT_BASE_URL: "https://api.openai.com/v1" };
+    expect((await sent(env, openai({ content: null, refusal: "no" }))).out).toMatchObject({ name: "BadOutput" });
+    expect((await sent(env, openai({ content: "{\"a\"" }, "length"))).out).toMatchObject({ name: "BadOutput", usage: { inputTokens: 5, outputTokens: 9 } });
+  });
+  it("a local server (Ollama, vLLM) keeps the older length setting, which it honours, and a steady temperature", async () => {
+    const r = await sent({ CHAT_PROVIDER: "openai-compatible", CHAT_BASE_URL: "http://127.0.0.1:11434/v1" }, openai({ content: "{}" }));
+    expect(r.body).toMatchObject({ max_tokens: 300, temperature: 0 });
+    expect(r.body).not.toHaveProperty("max_completion_tokens");
+  });
 });

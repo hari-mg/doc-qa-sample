@@ -47,7 +47,7 @@ test.describe("phone (layer M)", () => {
     await expect(page.getByTestId("open-pdf")).toHaveAccessibleName(/original PDF/i);
     await expect(page.getByTestId("page-progress")).toHaveText(/1 of \d+/);
   });
-  test("the 'Replaced' tag on a document row stays on one line, and a model name on an example chip never breaks at its hyphen", async ({ page }) => {
+  test("the tag on a document row stays on one line, and a model name on an example chip never breaks at its hyphen", async ({ page }) => {
     await page.setViewportSize({ width: 340, height: 700 }); // narrow enough that the longest title pushes its tag to a new line
     await page.goto("/documents");
     const tags = page.locator(".doc-row .tag");

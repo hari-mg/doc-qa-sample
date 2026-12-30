@@ -1,19 +1,15 @@
-// Usage: npm run ingest -- <folder of PDFs>
-// Reads every PDF in the folder page by page, splits each page into chunks that never cross a page, embeds them with the configured embedder
-// (EMBED_PROVIDER and EMBED_MODEL; the default is the local fake) and stores them in an in-memory index, then prints what it found.
-// This is the same function the Worker runs on the bundled documents. Loading a deployed index (Vectorize and D1) needs the Cloudflare account
-// and happens at the first deploy.
-import { createEmbedder, createInMemoryVectorStore } from "../src/adapters/index.ts";
-import { ingestFolder, vectorIndexName } from "../src/ingest.ts";
+// Usage: npm run ingest -- <folder of PDFs> [--dry-run] [--all] [--to <address>]
+// The folder is the whole set: new files are added, changed files replaced, and files that are no longer in it removed. --dry-run only lists what would happen; --all sends every document again, for a new or emptied index.
+// The app must be running, because it does the indexing with its own search model: by default the local one of `npm run dev:ollama`.
+// Another copy: --to <its address>, with its key in HARNESS_KEY and LOAD_DOCUMENTS set to "on" there; then deploy, so the PDFs are served too.
+import { parseArgs } from "node:util";
+import { loadFolder } from "./load-documents.ts";
 
-const dir = process.argv[2];
-if (!dir) { console.error("usage: npm run ingest -- <folder of PDFs>"); process.exit(2); }
-const embedder = createEmbedder(process.env as Record<string, string>);
-const started = Date.now();
-const r = await ingestFolder(dir, { embedder, store: createInMemoryVectorStore() });
-const perDoc = new Map<number, { pages: number; chunks: number }>();
-for (const p of r.pages) perDoc.set(p.doc_id, { pages: (perDoc.get(p.doc_id)?.pages ?? 0) + 1, chunks: 0 });
-for (const c of r.chunks) perDoc.get(c.doc_id)!.chunks++;
-console.log(`index   ${vectorIndexName(embedder)}   (embedder ${embedder.id}, ${embedder.dimensions} numbers per chunk)`);
-for (const [id, v] of perDoc) console.log(`doc ${String(id).padStart(2)}   ${String(v.pages).padStart(2)} pages   ${String(v.chunks).padStart(3)} chunks`);
-console.log(`done: ${r.documents} documents, ${r.pages.length} pages, ${r.chunks.length} chunks in ${((Date.now() - started) / 1000).toFixed(1)} s (every chunk stays inside one page)`);
+const { values, positionals } = parseArgs({ allowPositionals: true, options: { to: { type: "string", default: "http://127.0.0.1:8790" }, "dry-run": { type: "boolean", default: false }, all: { type: "boolean", default: false } } });
+if (positionals.length !== 1) { console.error("usage: npm run ingest -- <folder of PDFs> [--dry-run] [--all] [--to <address>]"); process.exit(2); }
+const local = /^(127\.0\.0\.1|localhost|\[::1\])$/.test(new URL(values.to).hostname);
+const key = process.env.HARNESS_KEY ?? (local ? "dev-harness-key" : ""); // the local copy's key is no secret: it is written in package.json
+try {
+  if (!key) throw new Error("set HARNESS_KEY to that copy's key first");
+  await loadFolder({ from: positionals[0]!, to: values.to, key, dryRun: values["dry-run"], all: values.all });
+} catch (e) { console.error(`ingest: ${e instanceof Error ? e.message : String(e)}`); process.exit(1); }

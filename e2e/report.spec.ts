@@ -47,7 +47,7 @@ test.describe("Test report (SPEC section 4, 7.3)", () => {
     expect(await details.evaluate((el) => (el as HTMLDetailsElement).open), "Run details starts closed").toBe(false);
     const visible = await page.locator("main").evaluate((m) => { const c = m.cloneNode(true) as HTMLElement; c.querySelectorAll("details:not([open]) > *:not(summary)").forEach((e) => e.remove()); return c.innerText; });
     expect(visible, "a hash or prompt version shows at rest").not.toMatch(/\b[0-9a-f]{7,8}\b|\bp1\b/);
-    await expect(page.getByTestId("table-note")).toContainText(/Neurons are/);
+    await expect(page.getByTestId("table-note")).toContainText(/1,000 Neurons, its unit of use/);
   });
   test("a run has one date, its UTC day, for every viewer: in the table note, the summary, the history and the details", async ({ browser }) => {
     const ctx = await browser.newContext({ timezoneId: "America/Los_Angeles", locale: "en-US" });
@@ -94,8 +94,8 @@ test.describe("Test report (SPEC section 4, 7.3)", () => {
       await expect(rows).toHaveCount(7);
       await expect(rows.filter({ hasText: "Demo only" })).toHaveCount(4);
       await expect(page.getByTestId("marks-table")).not.toContainText("not checked");
-      await expect(rows.filter({ hasText: "Typical cost per question" }), "money first, with the unit it is counted in beside it").toContainText("US$0.00025 (22.6 Neurons)");
-      await expect(rows.filter({ hasText: "Typical cost per question" })).toContainText("US$0.00055 or less");
+      await expect(rows.filter({ hasText: "Typical cost of 1,000 questions" }), "one way of counting, for 1,000 questions").toContainText("US$0.25");
+      await expect(rows.filter({ hasText: "Typical cost of 1,000 questions" })).toContainText("US$0.55 or less");
     });
     test("the run history lists both runs and the demo model's run opens with its own marks and its role", async ({ page }) => {
       await page.goto("/report");

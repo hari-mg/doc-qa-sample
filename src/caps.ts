@@ -1,5 +1,5 @@
-// Neuron accounting, daily caps and the reset text (SPEC section 9, 3.4, layer K). STUB.
-import { ModelGone, QuotaExceeded } from "./errors.ts";
+// Neuron accounting, daily caps and the reset text (SPEC section 9, 3.4, layer K).
+import { BadOutput, Timeout } from "./errors.ts";
 export type Prices = { chat: Record<string, { input: number; output: number }>; embed: Record<string, { input: number }>; rerank: Record<string, { input: number }> };
 export function chatNeurons(model: string, usage: { inputTokens: number; outputTokens: number }, prices: Prices): number {
   const p = prices.chat[model];
@@ -10,26 +10,35 @@ export function chatNeurons(model: string, usage: { inputTokens: number; outputT
 export function estimateNeurons(model: string, promptChars: number, maxOutputTokens: number, prices: Prices): number {
   return chatNeurons(model, { inputTokens: Math.ceil(promptChars / 3), outputTokens: maxOutputTokens }, prices);
 }
-/** What a failed call costs the cap: reported usage if the error carries it; the estimate when the usage is unknown (Timeout, network error, BadOutput without usage); 0 for ModelGone and QuotaExceeded, which Cloudflare refused. */
+/** What a failed call costs the cap: reported usage if the error carries it; the estimate for a Timeout or an unusable reply without usage (it may have run and been billed); 0 when the provider refused or could not be reached, since nothing ran (review finding 29). */
 export function failedCallNeurons(err: unknown, model: string, promptChars: number, maxOutputTokens: number, prices: Prices): number {
-  if (err instanceof ModelGone || err instanceof QuotaExceeded) return 0;
   const usage = (err as { usage?: { inputTokens: number; outputTokens: number } } | null)?.usage;
   if (usage) return chatNeurons(model, usage, prices);
-  return estimateNeurons(model, promptChars, maxOutputTokens, prices);
+  return err instanceof Timeout || err instanceof BadOutput ? estimateNeurons(model, promptChars, maxOutputTokens, prices) : 0;
 }
-/** Time left to the next 00:00 UTC, rounded up: "5 hours (00:00 UTC)" or "30 min (00:00 UTC)". */
-export function resetText(now: Date): string {
-  const next = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
-  const minutes = Math.max(1, Math.ceil((next - now.getTime()) / 60_000));
-  const hours = Math.ceil(minutes / 60);
-  return minutes < 60 ? `${minutes} min (00:00 UTC)` : `${hours} ${hours === 1 ? "hour" : "hours"} (00:00 UTC)`;
+/** What one search costs: the question through the embedder, and the question with every candidate through the re-ranker (about four characters a token). A model with no listed price (a local one) costs nothing here. */
+export function searchNeurons(use: { embedder: string; embedChars: number; reranker: string; rerankChars: number }, prices: Prices): number {
+  const price = (table: Record<string, { input: number }>, id: string) => table[id.slice(id.indexOf(":") + 1)]?.input ?? 0;
+  return (Math.ceil(use.embedChars / 4) * price(prices.embed, use.embedder) + Math.ceil(use.rerankChars / 4) * price(prices.rerank, use.reranker)) / 1_000_000;
 }
-/** A keyed hash of IP and browser, new each day; the IP itself is never stored (SPEC 9). */
-export async function visitorKey(ip: string, userAgent: string, day: string, secret: string): Promise<string> {
+/** When the day's limits start again: the next 00:00 UTC. The page shows it in the visitor's own time zone. */
+export const nextReset = (now: Date): string => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1)).toISOString();
+/** One home or phone gets a whole IPv6 /64 and can change the rest at will, so only that part counts. IPv4 is used as it is. */
+export function addressOf(ip: string): string {
+  if (!ip.includes(":")) return ip;
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip);
+  if (mapped) return mapped[1]!;
+  const [head = "", tail] = ip.toLowerCase().split("::");
+  const left = head.split(":").filter(Boolean), right = (tail ?? "").split(":").filter(Boolean);
+  const all = tail === undefined ? left : [...left, ...Array<string>(Math.max(0, 8 - left.length - right.length)).fill("0"), ...right];
+  return all.slice(0, 4).map((x) => x.replace(/^0+(?=.)/, "")).join(":");
+}
+/** A keyed hash of the address, new each day; the address itself is never stored (SPEC 9). The browser's name is not in it: anyone can change that (review finding 4). */
+export async function visitorKey(ip: string, day: string, secret: string): Promise<string> {
   if (typeof secret !== "string" || secret === "") throw new Error("VISITOR_SECRET is not set: set it as a Worker secret (local runs: --var VISITOR_SECRET:...).");
   const enc = new TextEncoder();
   const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const mac = await crypto.subtle.sign("HMAC", key, enc.encode(`${day}\n${ip}\n${userAgent}`));
+  const mac = await crypto.subtle.sign("HMAC", key, enc.encode(`${day}\n${addressOf(ip)}`));
   return [...new Uint8Array(mac)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 export function dayUtc(now: Date): string { return now.toISOString().slice(0, 10); }

@@ -51,7 +51,7 @@ async function save(reader: Page, name: string, png: Buffer) {
 async function screens(scheme: "light" | "dark") {
   const sfx = scheme === "dark" ? "-dark" : "";
   const reader = await readerPage(browser);
-  const open = async (options: BrowserContextOptions) => { const page = await (await browser.newContext({ deviceScaleFactor: 2, colorScheme: scheme, ...options })).newPage(); page.setDefaultTimeout(8000); return page; };
+  const open = async (options: BrowserContextOptions) => { const page = await (await browser.newContext({ deviceScaleFactor: 2, colorScheme: scheme, bypassCSP: true, timezoneId: "Asia/Singapore", ...options })).newPage(); page.setDefaultTimeout(8000); return page; };
   const example = (page: Page, group: string, n = 0) => page.locator(`[data-testid=example][data-group="${group}"]`).nth(n);
   const still = async (page: Page) => { await page.mouse.move(1, 1); await page.evaluate(async () => { (document.activeElement as HTMLElement | null)?.blur(); await document.fonts.ready; }); await page.waitForTimeout(350); };
   /** Hides what is not part of the picture (the pinned box, the page's foot and what follows the answer), so nothing lies over it. */
@@ -76,11 +76,11 @@ async function screens(scheme: "light" | "dark") {
     await page.setViewportSize({ width: 900, height: 1400 });
     await page.getByTestId("cite-mark").nth(1).click(); await page.evaluate(() => scrollTo(0, 0));
     await around(page, "verified", [".sources"]);
-    for (const [name, group, wait] of [["not-in-documents", "Not in the documents", "not-in-docs"], ["handoff", "Talk to a person", "handoff-card"]] as const) {
+    for (const [name, group, wait] of [["not-in-documents", "Not found in the documents", "not-in-docs"], ["handoff", "Talk to a person", "handoff-card"]] as const) {
       await page.setViewportSize({ width: 1440, height: 1000 });
       await page.goto(BASE); await example(page, group).click(); await page.getByTestId(wait).waitFor();
       await only(page, `${CHROME}, .saved-line`);
-      await around(page, name, [".asked", `[data-testid=${wait}]`]);
+      await around(page, name, [".asked", `[data-testid=${wait}]`, "[data-testid=foot-safety]"]);
     }
     await page.goto(`${BASE}/inbox`); await page.getByTestId("inbox-card").first().waitFor();
     await only(page, CHROME);
@@ -104,20 +104,19 @@ async function screens(scheme: "light" | "dark") {
   const report = async () => {
     const page = await open({ viewport: { width: 1440, height: 1200 } });
     await page.goto(`${BASE}/report`); await page.getByTestId("marks-table").waitFor();
-    await only(page, CHROME);
+    await only(page, `${CHROME}, [data-testid=about-runs]`);
     await around(page, "test-report", ["main h1", "[data-testid=help]", "[data-testid=marks-table]", "[data-testid=table-note]"]);
     await page.context().close();
   };
   const forced = async () => {
     // Forced responses, as in the browser tests: the day's allowance used up, then the main model switched off
     const page = await open({ viewport: { width: 1200, height: 1000 }, serviceWorkers: "block" });
-    await page.goto(BASE);
-    await page.route("**/api/ask", (r) => r.fulfill({ status: 429, json: { error: "limit", message: "You've used today's 5 live questions. They reset in 5 hours (00:00 UTC). The examples still work." } }));
-    await page.getByTestId("question-input").fill("What is the call-out fee?"); await page.getByTestId("ask-button").click(); await page.getByTestId("limit-message").waitFor();
-    await page.locator("details.examples summary").click();
-    await only(page, ".sample-banner, .topbar, #nav, #composer, .composer-notes, .site-foot");
-    await around(page, "limits", ["[data-testid=limit-message]", ".examples"]);
-    await page.unroute("**/api/ask");
+    await page.clock.setFixedTime(new Date("2026-12-30T04:00:00Z")); // so "tomorrow" stays true on any day the pictures are taken
+    await page.route("**/api/status", (r) => r.fulfill({ json: { state: "ok", standby_since: null, live_left: 0, back_at: "2026-12-31T00:00:00.000Z" } }));
+    await page.goto(BASE); await page.locator(".composer.resting").waitFor(); await page.getByTestId("example").first().waitFor();
+    await only(page, ".sample-banner, .topbar, #nav, .composer-notes, .site-foot"); await page.addStyleTag({ content: "main { padding-top: 0 !important; } .app, .app > *, .workspace { border-top: 0 !important; }" });
+    await around(page, "limits", [".band", ".examples"]);
+    await page.unroute("**/api/status");
     await page.route("**/api/status", (r) => r.fulfill({ json: { state: "standby", standby_since: "2026-12-12T03:00:00.000Z", live_left: 5 } }));
     await page.goto(BASE); await page.getByTestId("standby-banner").waitFor(); await still(page);
     const top = (await page.getByTestId("standby-banner").boundingBox())!, band = (await page.locator(".band").boundingBox())!;
@@ -196,15 +195,15 @@ const ALTS: { name: string; feature?: string; use?: "hero" | "home"; dark: boole
   { name: "home", use: "home", dark: true, alt: "A question about dishwasher error E24, a two-paragraph answer with numbered sources, and the two quotes from page 7 of the manual behind it, the first one highlighted." },
   { name: "citations", feature: "page-citations", dark: true, alt: "An answer about repair warranties with six numbered marks in the text, beside a list of the six quotes, each with its page number." },
   { name: "verified", feature: "verified-quotes", dark: true, alt: "The sources of one answer: six quotes from the warranty policy, version 3, each with a link to its page; the second quote is highlighted." },
-  { name: "not-in-documents", feature: "honest-refusal", dark: true, alt: "Asked about a seniors’ discount, the demo says that nothing in the 14 documents answers this, and offers other words or a person." },
-  { name: "handoff", feature: "hand-off", dark: true, alt: "Asked for a person, the demo says it will pass this to the support team and links to the Staff inbox, where the request lands." },
+  { name: "not-in-documents", feature: "honest-refusal", dark: true, alt: "Asked about a seniors’ discount, the demo says that it could not find this in the documents, suggests adding a detail, links the three nearest pages and offers a person. A safety line stands below." },
+  { name: "handoff", feature: "hand-off", dark: true, alt: "Asked for a person, the demo says it will pass this to the support team and links to the Staff inbox, where the request lands. A safety line stands below." },
   { name: "webhook-receiver", feature: "hand-off-delivery", dark: false, alt: "Text output: a hand-off arriving at a webhook as JSON, with the reason, the conversation and the pages consulted." },
-  { name: "ingest", feature: "own-documents", dark: false, alt: "Text output: one command reads a folder of 14 PDFs and prepares its pages for search." },
+  { name: "ingest", feature: "own-documents", dark: false, alt: "Text output: one command loads a folder of PDFs; run again later, it adds a new price list, replaces a changed file and removes one that was taken out." },
   { name: "page-view", feature: "page-view", dark: true, alt: "The source page panel: page 1 of the warranty policy as printed, with the quoted table row marked, and buttons to enlarge the page or open the PDF." },
   { name: "test-report", feature: "test-report", dark: true, alt: "The Test report: seven pass marks with the result of Claude Sonnet 5.5 beside that of Gemma 4 26B, the free model that runs the demo." },
   { name: "harness-config", feature: "harness-your-system", dark: false, alt: "Text output: the few lines that point the same test questions at another assistant." },
   { name: "model-interface", feature: "swap-model", dark: false, alt: "Text output: the small code interface that every model goes through, so another model can take its place." },
-  { name: "limits", feature: "cost-caps", dark: true, alt: "The message when a visitor’s five live questions for the day are used up, with the free examples still open below it." },
+  { name: "limits", feature: "cost-caps", dark: true, alt: "The question box at rest once a visitor’s live questions for the day are used up: one line says when they are back, and the free examples stay open below it." },
   { name: "standby", feature: "standby-model", dark: true, alt: "The demo with a line across the top saying that it runs on the standby model, and the question box working as usual." },
   { name: "daily-check", feature: "daily-check", dark: false, alt: "Text output: the daily check passing on a good day, and on a bad day failing with the reason, which sends the owner an email." },
   { name: "privacy", feature: "privacy", dark: true, alt: "The Staff inbox: the visitor’s own hand-off, which only this browser can see and which is deleted after 30 days, above three made-up examples." },

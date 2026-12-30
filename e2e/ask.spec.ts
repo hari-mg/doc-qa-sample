@@ -55,7 +55,7 @@ test.describe("asking (SPEC 3.1)", () => {
   test("a saved example offers 'Ask this live' inside its answer, and that asks a real question", async ({ page }) => {
     // The examples are one tap each (round 3); the live ask moved from a second button on every chip to the answer's own note.
     await openAsk(page);
-    await tapExample(page, "Not in the documents");
+    await tapExample(page, "Not found in the documents");
     await expect(page.getByTestId("saved-note")).toBeVisible();
     await expect(page.getByTestId("ask-live"), "the button says what it spends").toHaveText(/^Ask this live \(uses 1 of your \d\)$/);
     await page.getByTestId("answer").getByTestId("ask-live").click();

@@ -51,7 +51,7 @@ If the technician arrives and finds the emergency was not covered by our service
 **When we refund.**
 
 - A card hold on a cancelled visit is released in full when you cancel more than 24 hours before the window.
-- The labour charge for a repair that has failed three times during the labour warranty (see the Warranty Policy).
+- The labour charge for a repair completed on or after 1 January 2026 that has failed three times during the labour warranty (see the Warranty Policy).
 - A deposit for a special-order part that is delayed beyond 15 business days or that was supplied wrongly.
 - An overcharge shown by the invoice, found within 14 days of the invoice date.
 
@@ -59,7 +59,7 @@ If the technician arrives and finds the emergency was not covered by our service
 
 ## Repair that does not fix the problem
 
-If a repair does not fix the problem you asked us to fix and a third attempt is needed, we refund the labour you paid for that repair, as the Warranty Policy sets out. Parts that have been fitted remain yours.
+If a repair completed on or after 1 January 2026 does not fix the problem you asked us to fix and a third attempt is needed, we refund the labour you paid for that repair, as the Warranty Policy sets out. Parts that have been fitted remain yours. A repair completed in 2025 stays under version 2 of the Warranty Policy, which gives no labour refund.
 
 ## Disputes
 

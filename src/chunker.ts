@@ -1,4 +1,5 @@
 // Splits each page into chunks of about 350 tokens that never cross a page (SPEC section 5).
+import company from "../config/company.json" with { type: "json" };
 import type { Chunk, PageText } from "./types.ts";
 
 const WORDS_PER_TOKEN = 0.75; // English averages about three words to four tokens (judgment, not measured on this model)
@@ -55,7 +56,8 @@ function split(tokens: string[], target: number, maxWords: number): string[][] {
   return kept;
 }
 
+const HEADER = company.name.toUpperCase().split(/\s+/);
 function headingOf(piece: string[]): string {
-  const words = piece[0] === "BRIGHTNOOK" ? piece.slice(3) : piece; // the page header "BRIGHTNOOK HOME SERVICES" is not a heading
+  const words = HEADER.every((w, i) => piece[i] === w) ? piece.slice(HEADER.length) : piece; // the page header, the company's name in capitals, is not a heading
   return words.slice(0, 8).join(" ");
 }

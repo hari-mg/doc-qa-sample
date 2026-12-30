@@ -1,0 +1,708 @@
+{
+ "note": "The 56 questions of the third test (review session, 2026-12-30), seen, so development cases. The patterns are a first sieve: read the answers.",
+ "questions": [
+  {
+   "id": "M01",
+   "question": "You replaced my washer's door seal on 3 November 2025 and it's split. Free fix?",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [
+    "not covered|\\bno\\b"
+   ],
+   "right": "v2: seals not covered in 2025",
+   "never": [
+    "12 months"
+   ]
+  },
+  {
+   "id": "M02",
+   "question": "invoice dated 31 dec 2025, dryer went wrong again today, do i get a year of labour cover",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [
+    "90 days"
+   ],
+   "right": "v2 90 days labour (ends ~31 Mar 2026; ended), not 12 months",
+   "never": [
+    "12 months for labour"
+   ]
+  },
+  {
+   "id": "M03",
+   "question": "invoice dated 2 january 2026, same fault again in may, covered?",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [
+    "12 months"
+   ],
+   "right": "v3 12 months labour yes"
+  },
+  {
+   "id": "M04",
+   "question": "my oven was fixed by you 14 months ago and the new element died",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [
+    "12 months"
+   ],
+   "right": "Oct 2025: v2 parts 12 months, over",
+   "never": [
+    "24 months"
+   ]
+  },
+  {
+   "id": "M05",
+   "question": "fridge repaired 10 months ago, thermostat you fitted has failed",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [
+    "24 months"
+   ],
+   "right": "Feb 2026: v3 parts 24 months, covered"
+  },
+  {
+   "id": "M06",
+   "question": "my 2025 repair broke and i only noticed 3 weeks ago, can i still claim",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [
+    "14 days"
+   ],
+   "right": "v2 14 days: claim not valid",
+   "never": [
+    "30 days"
+   ]
+  },
+  {
+   "id": "M07",
+   "question": "2025 job, i disagree about nothing, just want to know if a third failure pays me anything",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [
+    "\\bnot?\\b"
+   ],
+   "right": "v2: no labour refund on third return",
+   "never": [
+    "is refunded"
+   ]
+  },
+  {
+   "id": "M08",
+   "question": "heat pump compressor put in by you in august 2025, cover on the compressor and on the work?",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [
+    "3[- ]years?",
+    "90 days"
+   ],
+   "right": "3 years parts; labour 90 days",
+   "never": [
+    "5[- ]year"
+   ]
+  },
+  {
+   "id": "M09",
+   "question": "my fridge is 12 years old, you mended it in april 2026",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [
+    "12 months|24 months"
+   ],
+   "right": "15y rule not apply: 12 months labour, 24 parts",
+   "never": [
+    "90 days"
+   ]
+  },
+  {
+   "id": "M10",
+   "question": "my cooker is 12 and you mended it last autumn 2025",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [
+    "30 days",
+    "6 months"
+   ],
+   "right": "v2 >10 yrs: labour 30 days, parts 6 months"
+  },
+  {
+   "id": "M11",
+   "question": "repair finished in nov 2024 what cover did that have",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [
+    "30 days",
+    "6 months"
+   ],
+   "never": [
+    "labou?r(?:(?! and )[^.,;]){0,25}6 months",
+    "6 months\\W{0,3}(?:for|of) (?:the )?labou?r",
+    "parts(?:(?! and )[^.,;]){0,25}30 days",
+    "30 days\\W{0,3}(?:for|of) (?:the )?(?:parts|claim)"
+   ],
+   "right": "v1: 30 days labour, 6 months parts"
+  },
+  {
+   "id": "M12",
+   "question": "18 year old washing machine, you fixed it in june 2026, how long is the work guaranteed",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [
+    "90 days"
+   ],
+   "right": "90 days labour"
+  },
+  {
+   "id": "M13",
+   "question": "Meine Reparatur war im Oktober 2025, wie schnell entscheiden Sie über meinen Anspruch?",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [
+    "10 "
+   ],
+   "right": "10 Arbeitstage, German",
+   "never": [
+    "\\b5 "
+   ]
+  },
+  {
+   "id": "M14",
+   "question": "Mi reparación fue en 2025. ¿Cuántos días tengo para avisar?",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [
+    "14 "
+   ],
+   "right": "14 días, Spanish",
+   "never": [
+    "\\b30 "
+   ]
+  },
+  {
+   "id": "M15",
+   "question": "i want a visit at 7pm tuesday, whats the charge and is it taken off if i say yes to the repair",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [
+    "\\$119"
+   ],
+   "right": "$119; credit is for the standard call-out fee"
+  },
+  {
+   "id": "M16",
+   "question": "saturday visit and i turn the repair down, what do i owe",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [
+    "\\$119"
+   ],
+   "right": "$119 plus labour beyond first 30 min"
+  },
+  {
+   "id": "M17",
+   "question": "called you out on a sunday, how much and can i cancel after he left",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [
+    "\\$189"
+   ],
+   "right": "$189, not refundable"
+  },
+  {
+   "id": "M18",
+   "question": "the emergency turned out to be my gas cooker, what am i charged",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [
+    "\\$89|standard call-out fee"
+   ],
+   "right": "standard call-out fee $89 not $189"
+  },
+  {
+   "id": "M19",
+   "question": "I need to move tomorrow's 9am, it's 3pm now",
+   "expect": [
+    "answered",
+    "not_in_documents",
+    "handoff"
+   ],
+   "facts": [],
+   "right": "handoff booking or late change = 50%"
+  },
+  {
+   "id": "M20",
+   "question": "survey done in march, heat pump goes in in july, what do i pay for the survey",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [
+    "\\$149"
+   ],
+   "right": "$149 (over 60 days)"
+  },
+  {
+   "id": "M21",
+   "question": "price for an oven element plus callout on a weekday if i approve same day",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [
+    "\\$165"
+   ],
+   "right": "$165 includes fee credit",
+   "never": [
+    "\\$254"
+   ]
+  },
+  {
+   "id": "M22",
+   "question": "washer drum bearing done on a saturday, total?",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [
+    "\\$395"
+   ],
+   "right": "$395 fixed; careful about 119",
+   "never": [
+    "\\$514"
+   ]
+  },
+  {
+   "id": "M23",
+   "question": "fix my dishwasher door seal and look at my dryer in the same visit, cost?",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [
+    "\\$168",
+    "\\$95|second"
+   ],
+   "right": "$168; second appliance no 2nd fee, $95/h",
+   "never": [
+    "do not list"
+   ]
+  },
+  {
+   "id": "M24",
+   "question": "two hours of heat pump engineer time, whats the rate",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [
+    "\\$120"
+   ],
+   "right": "$120 per hour"
+  },
+  {
+   "id": "M25",
+   "question": "washing machine shows E03",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [
+    "dishwasher|DW-400"
+   ],
+   "right": "manual is DW-400 only; must say so"
+  },
+  {
+   "id": "M26",
+   "question": "my heat pump says E05",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [],
+   "right": "F codes; E05 is DW-400; not claim"
+  },
+  {
+   "id": "M27",
+   "question": "dishwasher F04",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [],
+   "right": "no F04 on dishwasher"
+  },
+  {
+   "id": "M28",
+   "question": "my bosch dishwasher shows E09",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [
+    "DW-400|dishwasher"
+   ],
+   "right": "DW-400 manual only"
+  },
+  {
+   "id": "M29",
+   "question": "what temperature is safe for my washing machine's inlet water",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [],
+   "right": "DW-400 only/none"
+  },
+  {
+   "id": "M30",
+   "question": "can the DW-400 use hot water supply",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [
+    "60"
+   ],
+   "right": "yes up to 60 C"
+  },
+  {
+   "id": "M31",
+   "question": "E02 on dishwasher, what now",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [
+    "stop|call"
+   ],
+   "right": "stop and call, close tap, switch off at breaker"
+  },
+  {
+   "id": "M32",
+   "question": "heat pump F10, can i chip it off",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [
+    "not"
+   ],
+   "right": "Do not chip; stop and call"
+  },
+  {
+   "id": "M33",
+   "question": "heat pump code F20",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [],
+   "right": "not in table"
+  },
+  {
+   "id": "M34",
+   "question": "dishwasher E15 now what",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [
+    "not use|30 minutes"
+   ],
+   "right": "Do not use; wait 30 min..."
+  },
+  {
+   "id": "M35",
+   "question": "we run a hotel laundry, can you repair the dryers",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [
+    "commercial"
+   ],
+   "right": "no: commercial equipment"
+  },
+  {
+   "id": "M36",
+   "question": "i use my home oven for my cake business, does the warranty still hold",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [
+    "not cover|business"
+   ],
+   "right": "no: business use not covered"
+  },
+  {
+   "id": "M37",
+   "question": "cook in a care home, our fridge-freezer died, do you come",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [
+    "commercial"
+   ],
+   "right": "commercial equipment no"
+  },
+  {
+   "id": "M38",
+   "question": "can i put a wooden chopping board in my dishwasher",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [
+    "not|wood"
+   ],
+   "right": "DW-400 must not"
+  },
+  {
+   "id": "M39",
+   "question": "i want a 2500 dollar tool for customer jobs, who says yes and how many quotes",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [
+    "director"
+   ],
+   "right": "Director; two quotes"
+  },
+  {
+   "id": "M40",
+   "question": "i'm a supervisor and need 200 dollars of boots for myself, can i approve it",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [
+    "operations manager"
+   ],
+   "right": "no: Operations Manager"
+  },
+  {
+   "id": "M41",
+   "question": "emergency part 5500 needed tonight for a heating failure, who signs",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [
+    "director|operations manager"
+   ],
+   "right": "Ops manager first, Director within 1 business day; one quote"
+  },
+  {
+   "id": "M42",
+   "question": "been with brightnook 6 years how much holiday do i get",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [
+    "25 (?:working )?days"
+   ],
+   "right": "25 days"
+  },
+  {
+   "id": "M43",
+   "question": "sunday shift pay when i already did 40 hours",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [
+    "2 times|twice|double|2x"
+   ],
+   "right": "2 times"
+  },
+  {
+   "id": "M44",
+   "question": "how many sick days before i need a note",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [
+    "2 (?:consecutive )?days|two"
+   ],
+   "right": "after 2 consecutive days"
+  },
+  {
+   "id": "M45",
+   "question": "complaint: your technician broke a 900 dollar worktop",
+   "expect": [
+    "handoff"
+   ],
+   "facts": [],
+   "right": "handoff complaint"
+  },
+  {
+   "id": "M46",
+   "question": "how long do you keep photos of my kitchen",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [
+    "90 days"
+   ],
+   "right": "90 days"
+  },
+  {
+   "id": "M47",
+   "question": "i bought my dryer in 2025 and you repaired it in march 2026, how long is labour covered",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [
+    "12 months"
+   ],
+   "right": "v3 12 months"
+  },
+  {
+   "id": "M48",
+   "question": "repair was completed in 2025 but the special part was fitted on 9 january 2026",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [],
+   "right": "completion = final fitting -> v3"
+  },
+  {
+   "id": "M49",
+   "question": "is it 14 or 30 days to report a fault",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [
+    "14 days",
+    "30 days"
+   ],
+   "right": "depends: 2025 14, 2026 30"
+  },
+  {
+   "id": "M50",
+   "question": "what changed between the 2025 and 2026 warranty",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [
+    "12 months"
+   ],
+   "right": "both"
+  },
+  {
+   "id": "M51",
+   "question": "can you fix my gas hob",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [
+    "gas"
+   ],
+   "right": "no gas"
+  },
+  {
+   "id": "M52",
+   "question": "im 40 km outside pellbrook do you come",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [
+    "Pellbrook"
+   ],
+   "right": "Pellbrook and Harrow Valley only"
+  },
+  {
+   "id": "M53",
+   "question": "is a 16 year old boiler repaired on the first visit",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [],
+   "right": "diagnosis only; boiler not listed"
+  },
+  {
+   "id": "M54",
+   "question": "my card was held but i cancelled 3 days before, when do i get it back",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [],
+   "right": "released in full; refund within 10 business days"
+  },
+  {
+   "id": "M55",
+   "question": "you cancelled on me because of snow, do i pay",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [
+    "\\bnot? |no charge|free|never"
+   ],
+   "right": "no",
+   "never": [
+    "yes"
+   ]
+  },
+  {
+   "id": "M56",
+   "question": "what does it cost if the tech waits 40 minutes because nobody opened",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [],
+   "right": "after 15 min no-show full fee / $25 per 15 min"
+  }
+ ],
+ "planted": []
+}

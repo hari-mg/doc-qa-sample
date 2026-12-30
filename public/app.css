@@ -32,7 +32,9 @@
 }
 
 * { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; scroll-padding-bottom: calc(var(--composer-h, 11rem) + 0.75rem); scroll-padding-top: calc(var(--topbar-h, 0px) + 0.75rem); }
+html { scroll-padding-bottom: calc(var(--composer-h, 11rem) + 0.75rem); scroll-padding-top: calc(var(--topbar-h, 0px) + 0.75rem); }
+/* Only on an iPhone, where it stops text growing when the phone is turned. On Android the same line switched off the visitor's own text size. */
+@supports (-webkit-touch-callout: none) { html { -webkit-text-size-adjust: 100%; } }
 body { margin: 0; background: var(--c-paper); color: var(--c-soot); font-family: var(--f-body); font-size: var(--fs-body); font-weight: 400; line-height: 1.55; overflow-wrap: anywhere; font-variant-numeric: lining-nums tabular-nums; }
 h1, h2, h3 { font-family: var(--f-head); font-weight: 700; margin: 0; font-variant-numeric: lining-nums; }
 h1 { font-size: var(--fs-display); line-height: 1.1; letter-spacing: -0.01em; }
@@ -41,6 +43,8 @@ h3 { font-size: var(--fs-lead); line-height: 1.3; }
 p { margin: 0 0 0.75rem; }
 a { color: inherit; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.18em; }
 a:hover { background: var(--c-lamp); color: var(--c-on-lamp); text-decoration-color: var(--c-on-lamp); }
+/* The answer takes the focus so a screen reader starts there; it is not a control, so it gets no frame. */
+.answer:focus-visible, .message:focus-visible { outline: none !important; }
 :focus-visible { outline: 3px solid var(--c-soot); outline-offset: 3px; border-radius: var(--r-tag); }
 :root[data-theme="dark"] :focus-visible { outline-color: var(--c-lamp); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) :focus-visible { outline-color: var(--c-lamp); } }
@@ -68,6 +72,10 @@ svg { flex: none; }
 .topbar-title .qa { font-weight: 600; color: var(--c-graphite); font-size: var(--fs-body); margin-left: 0.2em; }
 .sidebar, .sidebar-foot { display: contents; }
 .drawer-close, .brand, .drawer-sub { display: none; }
+/* The first view, before app.js has run: the theme switch and the status line wait until they are in the footer; one of the two first views shows, and neither without scripts. */
+@media (min-width: 60em) { .sidebar-foot > * { display: none; } }
+html:not([data-first="ask"]) .first-ask, html:not([data-first="other"]) .first-other { display: none; }
+.first-other, .no-script { width: 100%; max-width: calc(var(--w-data) + 2 * var(--gutter)); margin-inline: auto; padding: 1.75rem var(--gutter); }
 #nav { grid-area: nav; display: flex; flex-wrap: wrap; align-items: stretch; gap: 0 1.6rem; }
 /* Above the phone layout the wordmark and the screens share one row. The margin keeps the wordmark's place free, so with larger text the screens wrap beside it. */
 @media (min-width: 60em) {
@@ -124,10 +132,11 @@ main > * { flex: 1 0 auto; }
 .btn svg { width: 1.1rem; height: 1.1rem; }
 .tag { display: inline-flex; align-items: center; min-height: 1.4rem; white-space: nowrap; font-family: var(--f-body); font-size: var(--fs-micro); font-weight: 700; line-height: 1; padding: 0 0.5rem 0.05rem; border-radius: var(--r-tag); background: var(--c-soot); color: var(--c-paper); vertical-align: middle; }
 .tag.replaced { background: var(--c-brick); color: var(--c-on-brick); }
+.tag.case { background: var(--c-butter); color: var(--c-soot); }
 /* The three statuses differ in ground, outline and icon, not in words alone. */
 .badge { display: inline-flex; align-items: center; gap: 0.35rem; min-height: 1.75rem; padding: 0 0.7rem 0 0.55rem; border: 2px solid var(--c-lamp); border-radius: var(--r-pill); background: var(--c-lamp); color: var(--c-on-lamp); font-family: var(--f-body); font-size: var(--fs-micro); font-weight: 700; }
 .badge svg { stroke-width: 2.75; width: 1.15em; height: 1.15em; }
-.badge[data-status="not_in_documents"] { background: transparent; color: var(--c-soot); border-color: var(--c-graphite); }
+.badge[data-status="not_in_documents"], .badge[data-status="unchecked"] { background: transparent; color: var(--c-soot); border-color: var(--c-graphite); }
 .badge[data-status="handoff"] { background: var(--c-soot); color: var(--c-paper); border-color: var(--c-soot); }
 .skeleton { height: 3.6rem; border-radius: var(--r-control); background: var(--c-butter); }
 .notice, .message { border: 2px solid var(--c-edge); border-radius: var(--r-slip); padding: 1rem 1.2rem; max-width: 42rem; }
@@ -160,13 +169,30 @@ main > * { flex: 1 0 auto; }
 @media (max-width: 22.4em) { .composer:not(.pinned) textarea { min-height: 4.5rem; } .composer .btn.primary svg { display: none; } }
 .composer-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 0.75rem; max-width: 48rem; min-height: 1.4rem; margin-top: 0.5rem; font-size: var(--fs-small); }
 /* While an answer shows, the question box is a quiet bar at the bottom edge of the window. */
-.composer.pinned { position: sticky; bottom: 0; z-index: 5; display: flex; align-items: center; gap: 1rem; background: var(--c-paper); color: var(--c-soot); border-top: 2px solid var(--c-edge); padding: 0.75rem max(var(--gutter), calc((100% - var(--w-data)) / 2)); }
+.composer.pinned { position: sticky; bottom: -1px; /* its height is seldom a whole number of pixels: at 0 a hairline of the page showed under it */ z-index: 5; display: flex; align-items: center; gap: 1rem; background: var(--c-paper); color: var(--c-soot); border-top: 2px solid var(--c-edge); padding: 0.75rem max(var(--gutter), calc((100% - var(--w-data)) / 2)); }
 .composer.pinned label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: 0; }
 .composer.pinned .field-row { flex: 0 1 48rem; }
 .composer.pinned textarea { min-height: 2.75rem; max-height: 8.25rem; padding-block: 0.5rem; scroll-padding-block: 0.5rem; }
 @media (max-width: 59.99em) { .composer.pinned .field-row { flex: 1 1 auto; max-width: none; } }
 .composer.pinned .btn.primary { min-height: 2.75rem; }
 .composer.pinned .composer-row { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; margin: 0; color: var(--c-graphite); }
+/* No live question can be asked now: the box rests, and its one message stays in sight at every width. */
+.composer.resting textarea { background: transparent; border-color: var(--c-graphite); color: var(--c-graphite); }
+.band .composer.resting textarea, .band .composer.resting textarea::placeholder { color: inherit; border-color: currentColor; opacity: 1; }
+.composer.pinned.resting .composer-row, .workspace.has-pageview .composer.pinned.resting .composer-row { display: flex; }
+@media (max-width: 59.99em) { .composer.pinned.resting { flex-direction: column; align-items: stretch; gap: 0.5rem; } }
+/* Nobody can type a danger while the box rests, so the first step stands beside it; wherever there is no answer it stands under the reply. */
+.rest-safety { font-size: var(--fs-small); font-weight: 700; margin: 0.6rem 0 0; max-width: 48rem; }
+@media (min-width: 60em) {
+  .composer.pinned.resting { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 4fr); gap: 0.35rem 1.5rem; }
+  .composer.pinned.resting .field-row { grid-row: 1 / span 2; align-self: center; }
+  .composer.pinned .rest-safety { margin: 0; }
+  .workspace.has-pageview .composer.pinned.resting { display: flex; flex-direction: column; align-items: stretch; gap: 0.5rem; }
+  .workspace.has-pageview .composer.pinned.resting .field-row { flex: 0 0 auto; align-self: stretch; max-width: none; }
+}
+.rest-safety a, .foot-safety a { color: inherit; white-space: nowrap; }
+.foot-safety { font-size: var(--fs-small); margin: 0.75rem 0 0; max-width: 42rem; }
+#live-left:focus { outline: none; }
 .composer.pinned::before { content: ""; position: absolute; left: 0; right: 0; bottom: calc(100% + 2px); height: 1rem; background-image: linear-gradient(to bottom, transparent, var(--c-paper)); pointer-events: none; }
 .composer-tall .composer.pinned::before { display: none; }
 .composer-tall .composer.pinned { position: static; }
@@ -182,10 +208,10 @@ main > * { flex: 1 0 auto; }
 .group { background: var(--c-paper); border: 2px solid var(--c-edge); border-radius: var(--r-slip); display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
 .group h3 { display: flex; align-items: center; gap: 0.5rem; border-bottom: 2px solid var(--c-line); padding: 0.6rem 1rem; }
 .group h3 svg { stroke-width: 2.5; }
-.example-row { display: flex; flex-direction: column; padding: 0.2rem 0.5rem; }
+.example-row { display: flex; flex-direction: column; padding: 0.2rem 0.25rem; }
 .example-row + .example-row { border-top: 2px solid var(--c-line); }
 .group .example:focus-visible { outline-offset: 0; position: relative; z-index: 1; } /* above the rows around it, so no edge of the ring is cut */
-.example, .example:disabled { text-align: left; justify-content: flex-start; width: 100%; font-weight: 500; font-size: var(--fs-body); line-height: 1.35; border-color: transparent; background: transparent; padding: 0.6rem 0.5rem; }
+.example, .example:disabled { text-align: left; justify-content: flex-start; width: 100%; font-weight: 500; font-size: var(--fs-body); line-height: 1.35; border-color: transparent; background: transparent; padding: 0.6rem 0.75rem; }
 
 /* ------------------------------------------------------------------ the answer and its proof, side by side when the column has room for both */
 .conversation { margin: 0; min-height: 0; container-type: inline-size; }
@@ -227,6 +253,19 @@ main > * { flex: 1 0 auto; }
 .handoff-aside p { grid-row: 2; margin: 0; font-size: var(--fs-small); color: var(--c-graphite); }
 .handoff-aside .btn { grid-column: 2; grid-row: 1 / span 2; }
 .handoff h2 { font-size: var(--fs-lead); margin-bottom: 0.4rem; }
+.nearest { margin: 0.9rem 0 1rem; border-top: 2px solid var(--c-line); padding-top: 0.8rem; }
+.nearest h2 { font-size: var(--fs-body); margin-bottom: 0.3rem; }
+.nearest ul { list-style: none; margin: 0; padding: 0; }
+.nearest li { margin: 0.3rem 0; }
+.nearest + .btn { margin-top: 0; }
+@media (max-width: 47.99em) { .nearest a { display: inline-flex; align-items: center; min-height: 44px; } .nearest li { margin: 0; } }
+/* Danger: the company's safety line, before anything else. The only 4 px outline in the app. */
+.safety { border: 4px solid var(--c-brick); border-radius: var(--r-slip); padding: 1rem 1.2rem 0.3rem; /* the link below brings its own room */ max-width: 42rem; margin: 1rem 0; /* what stands below it, the answer or its steps, never touches the frame */ }
+.safety h2 { margin-bottom: 0.3rem; }
+.safety p { font-size: var(--fs-lead); margin-bottom: 0.4rem; }
+.safety a { font-size: var(--fs-small); display: inline-flex; align-items: center; min-height: 44px; }
+.answer-text .left-out { display: flex; gap: 0.6rem; align-items: flex-start; font-size: var(--fs-body); border-top: 2px solid var(--c-line); padding-top: 0.8rem; }
+.left-out svg { flex: none; margin-top: 0.2rem; }
 .saved-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.8rem; margin-top: 1rem; }
 .answer-layout .saved-line { grid-area: saved; justify-content: space-between; row-gap: 0.5rem; margin: 0; border-top: 2px solid var(--c-line); padding-top: 0.9rem; }
 .answer-layout .saved-note { flex: 1 1 16rem; }
@@ -330,7 +369,7 @@ mark { background: var(--c-hl); color: var(--c-hl-ink); padding: 0.05em 0.2em; b
 .results thead th:nth-child(1) { width: 4rem; }
 .results thead th:nth-child(2) { width: 25%; }
 .results thead th:nth-child(4) { width: 20%; }
-.results thead th:nth-child(5) { width: 7.5rem; }
+.results thead th:nth-child(5) { width: 9.5rem; }
 .results td { line-height: 1.5; }
 .cited a { display: block; padding-block: 2px; font-size: var(--fs-small); text-decoration-thickness: 1px; }
 .result-note { margin: 0.2rem 0 0; color: var(--c-graphite); font-size: var(--fs-micro); }
@@ -463,6 +502,9 @@ mark { background: var(--c-hl); color: var(--c-hl-ink); padding: 0.05em 0.2em; b
 .results .pill { min-height: 1.4rem; }
 .cited a:first-child { margin-top: -1px; }
 .table-note { text-wrap: pretty; }
+ul.table-note { padding-left: 1.1rem; }
+ul.table-note li + li { margin-top: 0.25rem; }
+.toolbar + .table-note { margin: 0 0 0.75rem; }
 @media (min-width: 48em) and (max-width: 59.99em) {
   .both { display: table; } .both thead { position: static; display: table-header-group; } .both tbody { display: table-row-group; } .both tr { display: table-row; }
   .both td, .both tbody th { display: table-cell; width: auto; padding: 0.6rem 0.9rem; border-bottom: 2px solid var(--c-line); } .both tbody th { font-weight: 400; } .both td[data-label]::before { content: none; }

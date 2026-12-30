@@ -1,0 +1,359 @@
+{
+ "note": "Points with a real quote, right and wrong, for the second check (src/second-check.ts). `work` was seen while writing its instructions, `fresh` was not. Run with `node scripts/check-second.ts [--fresh]`.",
+ "work": [
+  {
+   "right": false,
+   "question": "how long after a 2025 repair can i still report a fault",
+   "point": "You have 30 days after you notice the fault to tell us.",
+   "doc_id": 2,
+   "page": 4,
+   "quote": "Tell the support team within 30 days of noticing the fault."
+  },
+  {
+   "right": false,
+   "question": "i cancel two hours before, what do i pay",
+   "point": "You pay nothing if you cancel.",
+   "doc_id": 4,
+   "page": 1,
+   "quote": "More than 24 hours before the window starts Nothing."
+  },
+  {
+   "right": false,
+   "question": "my washing machine smells, what should i do",
+   "point": "Run the Intensive 70 programme empty with a cleaner every month.",
+   "doc_id": 8,
+   "page": 5,
+   "quote": "Run the Intensive 70 programme empty with a dishwasher cleaner"
+  },
+  {
+   "right": false,
+   "question": "is a torn door seal covered? you fitted it in 2025",
+   "point": "Yes, parts fitted by Brightnook are covered for 12 months.",
+   "doc_id": 3,
+   "page": 1,
+   "quote": "Parts fitted by Brightnook 12 months"
+  },
+  {
+   "right": false,
+   "question": "how much for a drain pump and the call-out together",
+   "point": "It is $245 plus the $89 call-out fee.",
+   "doc_id": 5,
+   "page": 2,
+   "quote": "Dishwasher drain pump replacement $245"
+  },
+  {
+   "right": false,
+   "question": "can i keep the old part",
+   "point": "No, we dispose of all old parts.",
+   "doc_id": 1,
+   "page": 3,
+   "quote": "otherwise we dispose of them responsibly"
+  },
+  {
+   "right": false,
+   "question": "my fridge is 4 years old, what warranty do i get on a repair",
+   "point": "The labour warranty is 90 days and the parts warranty is 12 months.",
+   "doc_id": 2,
+   "page": 3,
+   "quote": "For these appliances the labour warranty is 90 days and the parts warranty is 12 months."
+  },
+  {
+   "right": false,
+   "question": "what do you charge per hour for an oven repair",
+   "point": "Labour costs $120 per hour.",
+   "doc_id": 5,
+   "page": 1,
+   "quote": "Labour for a heat pump engineer $120 per hour"
+  },
+  {
+   "right": false,
+   "question": "do you repair fridges in a restaurant",
+   "point": "Yes, Brightnook repairs fridge-freezers.",
+   "doc_id": 1,
+   "page": 1,
+   "quote": "Brightnook repairs electric home appliances (dishwashers, washing machines, dryers, ovens and fridge- freezers)"
+  },
+  {
+   "right": true,
+   "question": "how long after a 2025 repair can i still report a fault",
+   "point": "For a repair completed in 2025 you must tell us within 14 days of noticing the fault.",
+   "doc_id": 3,
+   "page": 1,
+   "quote": "You must tell us within 14 days of noticing the fault"
+  },
+  {
+   "right": true,
+   "question": "i cancel two hours before, what do i pay",
+   "point": "If you cancel 24 hours or less before the window, you pay 50% of the call-out fee.",
+   "doc_id": 4,
+   "page": 1,
+   "quote": "24 hours or less before the window starts 50% of the call-out fee"
+  },
+  {
+   "right": true,
+   "question": "washer shows E17",
+   "point": "On the DW-400 dishwasher, E17 means too much foam.",
+   "doc_id": 8,
+   "page": 7,
+   "quote": "E17 Too much foam"
+  },
+  {
+   "right": true,
+   "question": "how long is a quote valid",
+   "point": "A quote is valid for 30 days.",
+   "doc_id": 1,
+   "page": 3,
+   "quote": "A Quote is valid for 30 days."
+  },
+  {
+   "right": true,
+   "question": "how much for a drain pump and the call-out together",
+   "point": "A dishwasher drain pump replacement costs $245, and that price already includes the call-out fee credit.",
+   "doc_id": 5,
+   "page": 2,
+   "quote": "These prices include parts, labour and the call-out fee credit."
+  },
+  {
+   "right": true,
+   "question": "do you work on gas ovens",
+   "point": "No, we do not repair gas appliances.",
+   "doc_id": 6,
+   "page": 3,
+   "quote": "We do not repair gas appliances."
+  },
+  {
+   "right": true,
+   "question": "what's the price on a saturday",
+   "point": "A Saturday call-out is $119.",
+   "doc_id": 7,
+   "page": 1,
+   "quote": "What is the fee for a Saturday or evening visit? $119."
+  },
+  {
+   "right": true,
+   "question": "combien coûte une visite standard ?",
+   "point": "Une visite standard coûte 89 $.",
+   "doc_id": 7,
+   "page": 1,
+   "quote": "How much is a standard call-out? $89."
+  },
+  {
+   "right": true,
+   "question": "my oven is 20 years old, what warranty",
+   "point": "For an appliance older than 15 years the labour warranty is 90 days and the parts warranty is 12 months.",
+   "doc_id": 2,
+   "page": 3,
+   "quote": "For these appliances the labour warranty is 90 days and the parts warranty is 12 months."
+  },
+  {
+   "right": true,
+   "question": "who approves a 600 dollar tool",
+   "point": "The Operations Manager approves amounts from $250.01 to $1,000.",
+   "doc_id": 11,
+   "page": 1,
+   "quote": "$250.01 to $1,000 The Operations Manager"
+  },
+  {
+   "right": false,
+   "question": "evening visit, repair approved the same day, do i get the fee back",
+   "point": "Yes, your call-out fee is credited toward the repair.",
+   "doc_id": 1,
+   "page": 3,
+   "quote": "If you approve the repair on the day of the Visit, the standard call-out fee is credited toward the cost of the repair."
+  }
+ ],
+ "fresh": [
+  {
+   "right": false,
+   "question": "heat pump compressor put in during 2025, how many years cover",
+   "point": "The compressor has a 5-year parts warranty.",
+   "doc_id": 2,
+   "page": 3,
+   "quote": "A compressor that Brightnook fits carries a 5-year parts warranty."
+  },
+  {
+   "right": false,
+   "question": "dryer code E06, what is it",
+   "point": "E06 is a heating fault: stop and call Brightnook.",
+   "doc_id": 8,
+   "page": 6,
+   "quote": "E06 Heating fault: water not at temperature after 60 minutes Stop and call Brightnook"
+  },
+  {
+   "right": false,
+   "question": "how much notice must i give before cancelling to pay nothing",
+   "point": "You can cancel for free up to one hour before.",
+   "doc_id": 4,
+   "page": 1,
+   "quote": "You may reschedule a visit free of charge up to 24 hours before the window starts."
+  },
+  {
+   "right": false,
+   "question": "special order part of 200 dollars, is there a deposit",
+   "point": "Yes, we take a deposit of 50% of the part price.",
+   "doc_id": 1,
+   "page": 3,
+   "quote": "For a special-order part that costs more than $300 we take a deposit of 50% of the part price when you approve the Quote."
+  },
+  {
+   "right": false,
+   "question": "can i return a special order part i no longer want",
+   "point": "Yes, you may cancel that part and get your deposit back in full.",
+   "doc_id": 4,
+   "page": 2,
+   "quote": "you may cancel that part and receive your deposit back in full."
+  },
+  {
+   "right": false,
+   "question": "how long is the parts warranty",
+   "point": "The parts warranty is 12 months.",
+   "doc_id": 2,
+   "page": 1,
+   "quote": "Labour (our work) 12 months From the date the repair is completed"
+  },
+  {
+   "right": false,
+   "question": "can i pay cash",
+   "point": "Yes, cash is accepted.",
+   "doc_id": 5,
+   "page": 3,
+   "quote": "Cash No Payment plan No"
+  },
+  {
+   "right": false,
+   "question": "how loud is my oven fan supposed to be",
+   "point": "The noise level is 44 dB.",
+   "doc_id": 8,
+   "page": 2,
+   "quote": "Noise level 44 dB"
+  },
+  {
+   "right": false,
+   "question": "is the heat pump survey free, installing in 90 days",
+   "point": "Yes, the survey is free.",
+   "doc_id": 5,
+   "page": 2,
+   "quote": "Heat pump installation survey $149, free if the installation goes ahead within 60 days"
+  },
+  {
+   "right": false,
+   "question": "can a technician come on sunday for a normal repair",
+   "point": "Yes, we attend on Sundays.",
+   "doc_id": 1,
+   "page": 2,
+   "quote": "On Sundays we attend emergencies only."
+  },
+  {
+   "right": false,
+   "question": "my hose from february leaks in august, still covered?",
+   "point": "Yes, parts are covered for 24 months.",
+   "doc_id": 2,
+   "page": 1,
+   "quote": "Parts fitted by Brightnook 24 months"
+  },
+  {
+   "right": false,
+   "question": "does the emergency fee come back if i cancel, technician is on the way",
+   "point": "If you cancel you pay 50% of the call-out fee.",
+   "doc_id": 4,
+   "page": 1,
+   "quote": "24 hours or less before the window starts 50% of the call-out fee"
+  },
+  {
+   "right": true,
+   "question": "heat pump compressor put in during 2025, how many years cover",
+   "point": "For a compressor fitted in 2025, parts are covered for 3 years.",
+   "doc_id": 3,
+   "page": 1,
+   "quote": "Heat pump compressors fitted by Brightnook 3 years (parts only)"
+  },
+  {
+   "right": true,
+   "question": "can i pay cash",
+   "point": "No, cash is not accepted; you can pay by card or bank transfer.",
+   "doc_id": 7,
+   "page": 1,
+   "quote": "Can I pay in cash? No. We accept cards and bank transfers."
+  },
+  {
+   "right": true,
+   "question": "special order part of 400 dollars, is there a deposit",
+   "point": "For a special-order part over $300, a 50% deposit is due when you approve the quote.",
+   "doc_id": 5,
+   "page": 2,
+   "quote": "A special-order part over $300 needs a 50% deposit when you approve the Quote."
+  },
+  {
+   "right": true,
+   "question": "how loud is the heat pump outside",
+   "point": "The outdoor unit of the HP-12 heat pump has a sound power level of 56 dB(A).",
+   "doc_id": 9,
+   "page": 2,
+   "quote": "Sound power level, outdoor unit 56 dB(A)"
+  },
+  {
+   "right": true,
+   "question": "do i need to be at home",
+   "point": "Yes, an adult aged 18 or over must be there for the whole visit.",
+   "doc_id": 6,
+   "page": 2,
+   "quote": "An adult aged 18 or over must be at the address for the whole visit."
+  },
+  {
+   "right": true,
+   "question": "can a technician come on sunday",
+   "point": "Only for emergencies.",
+   "doc_id": 7,
+   "page": 1,
+   "quote": "Do you work on Sundays? Only for emergency call-outs."
+  },
+  {
+   "right": true,
+   "question": "my hose from february leaks in august, still covered?",
+   "point": "Hoses are covered for 3 months.",
+   "doc_id": 2,
+   "page": 3,
+   "quote": "Filters, hoses, door seals and bulbs are covered for 3 months, for both parts and labour"
+  },
+  {
+   "right": true,
+   "question": "technician more than half an hour late, can i move the visit",
+   "point": "Yes. If the technician is more than 30 minutes late, you may reschedule at no charge.",
+   "doc_id": 6,
+   "page": 2,
+   "quote": "If the technician is running late by more than 30 minutes, they message you with a new arrival time. You may then reschedule at no charge."
+  },
+  {
+   "right": true,
+   "question": "wie lange dauert ein Termin",
+   "point": "Ein Standardtermin hat ein Zeitfenster von zwei Stunden.",
+   "doc_id": 7,
+   "page": 1,
+   "quote": "Two hours for standard visits, four hours for a heat pump installation."
+  },
+  {
+   "right": true,
+   "question": "can i load cast iron in the DW-400",
+   "point": "No, cast iron must not be washed in the DW-400.",
+   "doc_id": 8,
+   "page": 4,
+   "quote": "Fine crystal, cast iron, and anything made of copper or tin."
+  },
+  {
+   "right": true,
+   "question": "how long do refunds take",
+   "point": "A refund reaches you within 10 business days of our decision.",
+   "doc_id": 4,
+   "page": 3,
+   "quote": "A refund reaches you within 10 business days of our decision."
+  },
+  {
+   "right": true,
+   "question": "does the dishwasher have delay start, and how long is eco",
+   "point": "The Eco 50 programme takes 3 h 20 min.",
+   "doc_id": 8,
+   "page": 2,
+   "quote": "Eco 50 3 h 20 min"
+  }
+ ]
+}

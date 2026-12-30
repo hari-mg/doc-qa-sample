@@ -1,6 +1,7 @@
 ---
 id: 9
 title: Heat pump HP-12 user manual
+applies_to: the HP-12 heat pump
 audience: customers
 version: 1
 pages: 8

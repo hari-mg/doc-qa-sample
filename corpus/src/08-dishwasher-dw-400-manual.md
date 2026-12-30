@@ -1,6 +1,7 @@
 ---
 id: 8
 title: Dishwasher DW-400 user manual
+applies_to: the DW-400 dishwasher
 audience: customers
 version: 1
 pages: 8

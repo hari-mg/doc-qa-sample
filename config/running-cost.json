@@ -1,0 +1,9 @@
+{
+  "_note": "What 1,000 questions cost, for the line on the Test report (review finding 18). Averages of one run of the 40 development questions on prompt p5, second searches and second tries included. The Claude figures include Claude Code's own small overhead, so a direct connection costs a little less. Neuron prices are in prices.json. test/unit/running-cost.test.ts works the figures on the page out again from these.",
+  "measured": "2026-12-30",
+  "search": { "rerank_input_tokens": 6216, "embed_input_tokens": 13 },
+  "models": {
+    "claude-code:sonnet": { "input_tokens": 5093, "output_tokens": 263, "usd_per_million_input": 2, "usd_per_million_output": 10, "price_source": "https://platform.claude.com/docs/en/about-claude/pricing", "price_read": "2026-12-30" },
+    "workers-ai:@cf/google/gemma-4-26b-a4b-it": { "input_tokens": 3202, "output_tokens": 92 }
+  }
+}

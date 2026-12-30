@@ -44,7 +44,7 @@ export async function slicedByQuestionBox(page: Page): Promise<string[]> {
   });
 }
 /** Taps the first example in a group and waits for its saved answer. */
-export async function tapExample(page: Page, group: "Answered with a source" | "Not in the documents" | "Talk to a person"): Promise<void> {
+export async function tapExample(page: Page, group: "Answered with a source" | "Not found in the documents" | "Talk to a person"): Promise<void> {
   await openExamples(page);
   await page.locator(`[data-testid=example][data-group="${group}"]`).first().click();
   await expect(page.getByTestId("answer")).toBeVisible();
@@ -54,6 +54,8 @@ export async function openSidebar(page: Page, isMobile: boolean): Promise<void> 
   if (isMobile) await page.getByRole("button", { name: /menu/i }).click();
 }
 export async function axeViolations(page: Page): Promise<string[]> {
+  // A button that lands under the resting pointer changes colour for 150 ms: measured half-way it fails, and nobody reads it in that time (2026-12-30).
+  await page.evaluate(() => { for (const x of document.getAnimations()) if (x.effect?.getComputedTiming().iterations !== Infinity) x.finish(); });
   const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
   return r.violations.map((v) => `${v.id}: ${v.help} (${v.nodes.length} nodes)`);
 }
@@ -67,8 +69,12 @@ export const CONTACT = { email: /[\w.+-]+@[\w-]+\.[a-z]{2,}/i, phone: /\b\d{3}[-
  * before or after the build, is a wrong reason and must be looked at.
  */
 export const test = base.extend<{ built: void }>({
-  // Every test is a visitor of its own (the demo counts visitors by address and browser name), so the whole suite never adds up to one visitor's daily limit.
-  userAgent: async ({ userAgent }, use, info) => { await use(`${userAgent} test/${info.testId}-${info.retry}`); },
+  // Every test is a visitor of its own (the demo counts visitors by address), so the whole suite never adds up to one visitor's daily limit.
+  // Only a local server believes this header: on the live site Cloudflare writes it itself.
+  extraHTTPHeaders: async ({ extraHTTPHeaders }, use, info) => {
+    let n = info.retry; for (const c of info.testId) n = (Math.imul(n, 31) + c.charCodeAt(0)) >>> 0;
+    await use({ ...extraHTTPHeaders, "cf-connecting-ip": `10.${(n >>> 16) & 255}.${(n >>> 8) & 255}.${n & 255}` });
+  },
   built: [async ({ page }, use) => {
     await page.goto("/");
     if ((await page.getByTestId("app-root").count()) === 0) throw new Error("the screens are not built yet");

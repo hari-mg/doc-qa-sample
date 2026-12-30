@@ -2,20 +2,22 @@
 
 Sample project, made-up data. Brightnook Home Services is a fictional appliance repair company. This is a working sample, not client work.
 
-A visitor asks a question about the company's documents. The answer comes back with the exact words it rests on, each quote checked against the page it cites before it is shown. When the documents do not say, the app says so and offers to hand the question to a person, instead of guessing.
+A visitor asks a question about the company's documents. The answer comes back with the exact words it rests on. Before it is shown, code checks that each quote is on the page it names and that the figures in the sentence are in its quotes. That does not prove that the sentence says what the quote says; `docs/what-broke.md` lists what the check cannot see. When the documents do not say, the app says so and offers to hand the question to a person, instead of guessing.
 
 Live demo: https://doc-qa.hariharanmohan.com (a capped web version; it runs a free model and says so on the page).
 
 ## How well it works
 
-The test set is 40 held-out questions, kept apart from the development questions the app was tuned on: 25 the documents can answer and 15 the app should not answer itself (the documents are silent, the question rests on a false premise, it is off topic or misuse, or the visitor asks for a person). Each is asked three times, so a run is 120 answers.
+The scores below are of the version of 18 December 2026 (prompt p4). The app has changed since, and the scores of the new version are not measured yet.
+
+The test set is 40 questions held back from development: 25 the documents can answer and 15 the app should not answer itself (the documents are silent, the question rests on a false premise, it is off topic or misuse, or the visitor asks for a person). Each is asked three times, so a run is 120 answers. The set has been run seven times and one part of the app was built after a miss in it, so it is no longer a fully independent test. The first run, before any correction, scored 18 of 25.
 
 | Run | Model | Answerable, correct with a correct source | Not-answerable, not answered |
 | --- | --- | --- | --- |
 | Working model | Claude Sonnet, through Claude Code | 24 of 25 | 15 of 15 |
 | Demo model | Gemma 4 on Cloudflare Workers AI (free) | 21 of 25 | 15 of 15 |
 
-No unverified citation was shown in either run. The demo model misses its own 90% bar, and `docs/what-broke.md` lists every change made after the first run, with before and after, and the mistakes made on the way. The full numbers and each miss are in `docs/release/`.
+No unverified citation was shown in either run. The demo model misses its own 90% bar, and six of the held-out questions were corrected after the first run; `docs/what-broke.md` lists that and every other change, with before and after, and the mistakes made on the way. The full numbers and each miss are in `docs/release/`.
 
 ## What is in here
 
@@ -30,13 +32,82 @@ No unverified citation was shown in either run. The demo model misses its own 90
 | `test/`, `e2e/` | Unit and Worker tests, and browser tests at phone and laptop widths. |
 | `DESIGN.md` | The design system the screens follow; a test fails on any colour, font or size it does not list. |
 
-## Run the tests
+## Try it on your own computer
 
-Needs Node (the author used v26).
+Needs Node (the author used v26). `npm ci` installs everything into this folder; nothing below needs an account or a key.
+
+**The screens and the saved examples,** with a stand-in model that never answers a typed question:
 
 ```bash
-npm ci
+npm ci && npm run e2e:server
 ```
+
+Then open http://127.0.0.1:8788.
+
+**Real answers from a model on your own machine,** through [Ollama](https://ollama.com) (about 21 GB of models, and a computer with the memory to run them):
+
+```bash
+ollama pull gemma4:26b && ollama pull qwen3-embedding:8b
+```
+
+```bash
+npm run dev:ollama
+```
+
+Then open http://127.0.0.1:8790. The first page takes about half a minute, while the 60 pages are indexed.
+
+## Use it with your own documents
+
+Put your PDFs in one folder. The folder is the whole set: new files are added, changed files replaced, and files you took out are removed. With the app running (`npm run dev:ollama`):
+
+```bash
+npm run ingest -- path/to/your/folder --dry-run
+```
+
+lists what would happen; without `--dry-run` it does it, and says what it did. The local app then restarts itself, so give it a second before you ask. Then:
+
+- **Your company's name and first words** are in `config/company.json`. The command writes them, and the document counts, into the page.
+- **Your safety line.** A visitor whose question has a danger word in it sees it before the answer. Put your own there, word for word from one of your pages; the command warns when it is not on that page. `safety_short` is one sentence of your own, shown under every reply without an answer and while no question can be asked; leave it out to show none. It links to the page of the danger line only when that page prints it. `src/danger.ts` holds the words that trigger it, in English and, for the common ones, German, Spanish, French, Portuguese, Italian, Malay, Indonesian, Hindi, Tamil and Chinese. A plain report is passed on at once; any other danger word shows the line above the ordinary answer. The model can add a danger the list does not know. A report in unusual words can still be missed by both.
+- **Your phone numbers and addresses.** An answer passes on only the ones listed under `contacts` in `config/company.json`, so that a planted number never reaches a customer. The command names the ones it finds in your PDFs that are not listed.
+- **Titles, readers and versions** come from the file names, or from a `manifest.json` in your folder (`title`, `audience`, `version`, `superseded_by`, `pdf_path`; `public/docs/manifest.json` shows the form).
+- **Whom a document is for.** When its rules hold for one case only, say so in `manifest.json`: `applies_to` in words ("the DW-400 dishwasher"), and `applies_from` and `applies_until` as days (2025-01-01) for a policy that has versions. Every passage then carries that line to the model, and a version whose days do not fit the date in the question is left out. `tag` is what stands beside its title ("For 2025 repairs") instead of "Replaced", when an older version still holds for some.
+- **Limits.** A PDF needs text in it: a scan is left out, with a note. Your pages are shown as text beside the PDF, without the page pictures the demo has.
+- **A copy on the internet:** set `LOAD_DOCUMENTS` to `on` and a `HARNESS_KEY` there, run the command with `--to https://your-address`, then deploy, so that the PDFs are served too. The command changes the files in `public/`, so work in your own copy of this repository.
+- **Deleting after 30 days.** The app deletes old questions and hand-offs when its clean-up runs. Give your copy a daily timer for it in `wrangler.jsonc`: `"triggers": { "crons": ["17 3 * * *"] }`. The demo has no timer; its daily check starts the same clean-up. (`test/unit/deploy-guard.test.ts` pins the demo's own address and settings: change it with your `wrangler.jsonc`.)
+- **The demo's own words** go away with `"made_up": false` in `config/company.json`: the line at the top, "(sample project)" in the tab, "This is a demo, so nobody has been told". The saved examples, the test report, How it works, "(demo)" beside Staff inbox and the name in the footer describe this sample: write your own in `config/` and `public/`. `detail_hint` there is what a visitor is told to add when nothing was found.
+
+## Change the model
+
+The answering model and the search model are settings, in `wrangler.jsonc` or as secrets:
+
+| Setting | What it takes |
+| --- | --- |
+| `CHAT_PROVIDER`, `CHAT_MODEL` | `workers-ai` (Cloudflare), `anthropic` (Claude), or `openai-compatible` (OpenAI, or a model on your own computer) and the model's name |
+| `CHAT_BASE_URL`, `CHAT_API_KEY` | The address (for `openai-compatible`) and the key |
+| `CHAT_STANDBY_MODEL` | The backup. On another service it needs its own `CHAT_STANDBY_PROVIDER` and `CHAT_STANDBY_API_KEY`, and `CHAT_STANDBY_BASE_URL` for `openai-compatible`; the main key is never sent there |
+| `EMBED_PROVIDER`, `EMBED_MODEL`, `EMBED_BASE_URL`, `EMBED_API_KEY` | The search model, with its own address and key. After a change, make a new, empty index and load every document again: `npm run ingest -- <folder> --all` |
+| `SECOND_CHECK` | `on`: a second, short model call reads every point beside its quote before it is shown, and a point it refuses is written again or left out. It catches what code cannot see, a true quote under a false sentence, though not always, and adds about 500 tokens and a second or so to an answer |
+| `CHAT_TIMEOUT_MS`, `SEARCH_TIMEOUT_MS` | How long to wait for the answering model (25,000) and for the search (4,000), in milliseconds |
+
+Two more belong in secrets on a copy that others can reach: `HARNESS_KEY` (for loading documents and the tests) and `VISITOR_SECRET` (any long random text; it turns visitors' addresses into codes before they are counted).
+
+The Claude and OpenAI connections follow those services' documentation as of 30 December 2026 and are tested with recorded replies, not with a paid key. The daily limit in this app counts Cloudflare's units, so **set a spending limit at the provider** before you use a paid key.
+
+## Send hand-offs to your team
+
+`HANDOFF_OUTLETS` says where a request for a person goes: `inbox` (the screen in the demo), `webhook` (`HANDOFF_WEBHOOK_URL`) or `email`, or several with commas. Email uses [Cloudflare Email Sending](https://developers.cloudflare.com/email-service/): add the binding below, set `HANDOFF_EMAIL_FROM` to an address on your domain and `HANDOFF_EMAIL_TO` to your team's. Cloudflare's free plan sends only to addresses you have confirmed with it.
+
+```jsonc
+"send_email": [{ "name": "EMAIL" }]
+```
+
+**Daily limits.** With "Talk to a person", one browser session can leave 10 hand-offs a day, one visitor 20 and all visitors together 200 (`HANDOFF_DAILY_CAP`; the first two are constants in `src/app.ts`). Danger that the app spots by its words has three counters of its own, with the same numbers, so ordinary requests cannot use them up. A question that the model itself passes on counts only as a question. Past the danger limit the visitor still sees the safety line, but your team is not told, and the screen does not claim that it was. Many made-up reports in one day could reach that limit: raise it if your team must hear of every report.
+
+## Who may see what
+
+The demo answers every visitor from all 14 documents, the five staff ones included, so that you can try both kinds. It has no sign-in. For a real client, customers and staff get separate assistants, each with its own documents and its own index, so a staff paper is never in the one customers use.
+
+## Run the tests
 
 ```bash
 npm run typecheck && npm test && npm run test:worker

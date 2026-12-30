@@ -1,5 +1,7 @@
 // Shapes shared by the harness and the tests. They follow SPEC.md sections 5 and 7.
 export type Status = "answered" | "not_in_documents" | "handoff";
+/** What a target may return: "unchecked" means it answered, but no point of the answer passed the checks. */
+export type ShownStatus = Status | "unchecked";
 export type Split = "dev" | "held_out";
 /** A page reference: document id (two digits) and 1-based PDF page, for example "d02:p3". */
 export type PageRef = `d${string}:p${number}`;
@@ -34,8 +36,10 @@ export type RetrievedChunk = { chunk_id: string; doc_id: number; page: number };
 /** What the target returns for one question (the demo's POST /api/ask with the harness key). */
 export type AskResponse = {
   request_id: string;
-  status: Status;
+  status: ShownStatus;
   parts: AnswerPart[];
+  /** Points left out because they failed a check. */
+  dropped?: number;
   /** Harness key only: the 6 chunks the answer model saw. */
   retrieved?: RetrievedChunk[];
   model: string;
@@ -49,12 +53,14 @@ export type AskResponse = {
   /** Working-model run only: what Claude Code reports as the list-price cost of the call(s) for this question (`total_cost_usd`); the plan is used, nothing is billed. */
   api_price_equivalent_usd?: number;
   /** Set when the model named a missing fact and a second search ran (SPEC 3.1 step 5b): the phrase, the chunk ids it added, and, when the first answer was kept, why. Harness runs only. */
+  /** What the one more try after a failed check did (src/answer-flow.ts). Harness runs only. */
+  retry?: "fixed" | "better" | "no_better" | "failed";
   second_search?: { query: string; added: string[]; kept_first?: string };
 };
 
 /** One row of the answer log (GET /api/log/:request_id with the harness key). */
 export type LogRow = {
-  request_id: string; question: string; status: Status; sources: { doc_id: number; page: number }[];
+  request_id: string; question: string; status: ShownStatus; sources: { doc_id: number; page: number }[];
   retrieved_chunk_ids: string[]; input_tokens: number; output_tokens: number; neurons: number; model: string; latency_ms: number;
 };
 

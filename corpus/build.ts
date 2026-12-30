@@ -157,7 +157,7 @@ async function main(): Promise<void> {
       for (let i = 0; i < boxes.length; i++) await boxes[i]!.screenshot({ path: join(OUT, "pages", `${d.id}-${i + 1}.jpg`), type: "jpeg", quality: 65 });
     }
     if (!CHECK_ONLY && !PICTURES_ONLY && !GEO_ONLY) await page.pdf({ path: join(OUT, pdfPath), width: "8.5in", height: "11in", printBackground: true, preferCSSPageSize: true });
-    manifest.push({ id: d.id, slug: d.slug, title: d.title, audience: d.audience, version: d.version, superseded_by: d.supersededBy, pages: d.pages.length, pdf_path: `docs/${pdfPath}` });
+    manifest.push({ id: d.id, slug: d.slug, title: d.title, applies_to: d.appliesTo, applies_from: d.appliesFrom, applies_until: d.appliesUntil, tag: d.tag, audience: d.audience, version: d.version, superseded_by: d.supersededBy, pages: d.pages.length, pdf_path: `docs/${pdfPath}` });
     console.log(`doc ${String(d.id).padStart(2)} ${d.title.padEnd(48)} ${d.pages.length} pages, fill ${fit.map((f) => f.used + "%").join(" ")}`);
   }
   await browser.close();

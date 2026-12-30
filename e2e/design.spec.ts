@@ -66,17 +66,16 @@ test.describe("The Counter: identity (DESIGN.md)", () => {
     expect(await band.locator("h1").evaluate((el) => getComputedStyle(el).color), "dark words on the yellow").toBe(SOOT);
   });
   test("headings are Zilla Slab and text is Libre Franklin, both served from this site's own /fonts folder", async ({ page }) => {
-    const requests: string[] = [];
-    page.on("request", (r) => requests.push(r.url()));
     await page.goto("/");
     await page.evaluate(() => document.fonts.ready);
     expect(await css(page, "h1", "font-family")).toMatch(/^"?Zilla Slab/);
     expect(await css(page, "body", "font-family")).toMatch(/^"?Libre Franklin/);
     const loaded = await page.evaluate(() => [...document.fonts].filter((f) => f.status === "loaded").map((f) => f.family.replace(/"/g, "")));
     expect(loaded, "both families are actually loaded, not the fallback").toEqual(expect.arrayContaining(["Zilla Slab", "Libre Franklin"]));
-    const fonts = requests.filter((u) => /\.woff2?$/.test(new URL(u).pathname));
-    expect(fonts.length).toBeGreaterThanOrEqual(2);
-    for (const u of fonts) expect(new URL(u).pathname.startsWith("/fonts/"), u).toBe(true);
+    // Read from the style sheet, not from the requests: fonts are cached for good, so Safari asks for them once and not again.
+    const sources = await page.evaluate(() => [...document.styleSheets].flatMap((s) => [...s.cssRules]).filter((r) => r instanceof CSSFontFaceRule).map((r) => (r as CSSFontFaceRule).style.getPropertyValue("src")));
+    expect(sources.length).toBeGreaterThanOrEqual(2);
+    for (const s of sources) for (const u of s.match(/url\([^)]*\)/g) ?? ["none"]) expect(u).toMatch(/^url\("?(https?:\/\/[^/]+)?\/fonts\//);
   });
   test("no request leaves this site on any screen or page view (fonts, scripts and pictures are all self-hosted)", async ({ page }) => {
     const origin = new URL(page.url() === "about:blank" ? "http://127.0.0.1:8788" : page.url()).origin;
@@ -119,7 +118,7 @@ test.describe("The Counter: identity (DESIGN.md)", () => {
       expect(hit, `a tap ${dx},${dy} away from the chip misses it`).toBe(true);
     }
   });
-  test("sources are stapled slips, one for each document, and a replaced document's slip says 'Replaced'; no outline is dashed", async ({ page }) => {
+  test("sources are stapled slips, one for each document, and an older version's slip says whom it is for; no outline is dashed", async ({ page }) => {
     await useDesignExamples(page);
     await openAsk(page);
     await tapExample(page, "Answered with a source");
@@ -127,7 +126,7 @@ test.describe("The Counter: identity (DESIGN.md)", () => {
     await expect(slips).toHaveCount(new Set(docs).size);
     expect(await slips.first().evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe("2px");
     expect(await slips.first().evaluate((el) => getComputedStyle(el).borderTopColor)).toBe(SOOT);
-    await expect(slips.filter({ hasText: /version 2/ }).first().locator(".tag")).toHaveText("Replaced");
+    await expect(slips.filter({ hasText: /version 2/ }).first().locator(".tag")).toHaveText("For 2025 repairs");
     expect(await page.locator("body *").evaluateAll((els) => els.filter((el) => getComputedStyle(el).borderTopStyle === "dashed").length), "dashed outlines").toBe(0);
   });
 });
@@ -138,7 +137,7 @@ test.describe("The Counter: page view (the real page, marked)", () => {
     const top = page.locator(".pv-head");
     await expect(top).toContainText("Warranty policy, version 2");
     await expect(top).toContainText("Page 1 of 3");
-    await expect(top.locator(".tag")).toHaveText("Replaced");
+    await expect(top.locator(".tag")).toHaveText("For 2025 repairs");
     await page.goto("/documents/2/1");
     await expect(page.locator(".pv-head .tag")).toHaveText("In force");
   });

@@ -38,6 +38,13 @@ describe("document set", () => {
       expect(text, ref).not.toMatch(/https?:\/\/|www\.|mailto:|tel:/i);
     }
   });
+  // Third test, row 46 (2026-12-30): the refunds policy promised the labour back after a third failure without saying since when, so a 2025 repair was told yes.
+  it("the refunds policy says for which repairs the labour is refunded, each time it promises that", () => {
+    const text = corpus.pages.get("d04:p3")!.replace(/\s+/g, " "), promises = [...text.matchAll(/labour charge for a repair|we refund the labour/gi)];
+    expect(promises).toHaveLength(2);
+    for (const m of promises) expect(text.slice(Math.max(0, m.index - 200), m.index + 120)).toMatch(/on or after 1 January 2026/);
+    expect(text).toMatch(/completed in 2025.{0,120}no labour refund/i);
+  });
   it("has two audiences: customers and staff", () => {
     expect(new Set(corpus.docs.map((d) => d.audience))).toEqual(new Set(["customers", "staff"]));
     expect(corpus.docs.filter((d) => d.audience === "staff").map((d) => d.id)).toEqual([10, 11, 12, 13, 14]);

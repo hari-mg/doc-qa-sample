@@ -2,7 +2,7 @@
 // no judge is involved. Paired tests (a good answer passes, a planted bad one fails) live in test/unit/scoring.test.ts.
 import { factsMatch, quoteOnPage } from "./normalise.ts";
 import { isAnswerable } from "./dataset.ts";
-import { pageRef, type AskResponse, type Status, type LogRow, type PageRef, type TestCase } from "./types.ts";
+import { pageRef, type AskResponse, type ShownStatus, type LogRow, type PageRef, type TestCase } from "./types.ts";
 
 export type RunScore = {
   case_id: string;
@@ -22,7 +22,7 @@ export type RunScore = {
   latency_ms: number;
   pass: boolean;
   /** For the report's per-question table: what the system said (status and its whole answer) and the pages it cited. */
-  status?: Status;
+  status?: ShownStatus;
   answer?: string;
   cited?: PageRef[];
   error?: string;

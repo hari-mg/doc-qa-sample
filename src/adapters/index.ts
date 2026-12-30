@@ -1,7 +1,7 @@
 // Adapters for the model interface and the selection by environment values (SPEC section 8).
 // Chat: fake, workers-ai, openai-compatible (Ollama, vLLM, OpenAI), anthropic. Embeddings: fake, workers-ai, openai-compatible.
 // Re-ranking: passthrough, workers-ai. Vector store: in-memory and Vectorize. Every provider failure becomes one of the typed errors.
-import { BadOutput, ModelGone, QuotaExceeded, Timeout } from "../errors.ts";
+import { BadOutput, ModelGone, QuotaExceeded, withTimeout } from "../errors.ts";
 import type { Usage } from "../errors.ts";
 import type { ChatModel, Embedder, Reranker, VectorStore } from "../ports/model.ts";
 import type { PoolMeter } from "../caps.ts";
@@ -30,11 +30,10 @@ function classify(status: number | undefined, message: string): Error {
   return new Error(message);
 }
 
-function withTimeout<T>(work: Promise<T>, ms: number, what: string): Promise<T> {
-  let timer: ReturnType<typeof setTimeout>;
-  const clock = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Timeout(`${what} did not answer in ${ms} ms`)), ms); });
-  return Promise.race([work, clock]).finally(() => clearTimeout(timer));
-}
+/** Current Claude and OpenAI models may think before they answer, and that counts against the reply's length limit: this much is added so the answer itself is not cut off. */
+const THINKING_TOKENS = 4_000;
+/** The answer's form, in the shape OpenAI and the servers that copy it take. */
+const openaiFormat = (schema: object) => ({ type: "json_schema", json_schema: { name: "answer", strict: true, schema } });
 
 const whole = (n: unknown): number => (typeof n === "number" && Number.isFinite(n) && n >= 0 ? Math.round(n) : 0);
 
@@ -81,36 +80,44 @@ export function createChatModel(env: AdapterEnv): ChatModel {
 
     case "openai-compatible": {
       const base = need(env, "CHAT_BASE_URL", "the openai-compatible provider needs the server's /v1 address");
-      const key = str(env, "CHAT_API_KEY");
+      const key = str(env, "CHAT_API_KEY"), effort = str(env, "CHAT_REASONING_EFFORT");
+      // OpenAI itself replaced max_tokens and takes no temperature on its thinking models; Ollama ignores the new name without a word (both checked 2026-12-30).
+      const openai = new URL(base).hostname.endsWith("openai.com"), thinking = num(env, "CHAT_THINKING_TOKENS", THINKING_TOKENS);
       return {
         id: `openai-compatible:${model}`,
         chat: (req: Req) => timed(async () => {
-          const body: Record<string, unknown> = { model, messages: [{ role: "system", content: req.system }, ...req.messages], max_tokens: req.maxOutputTokens, temperature: req.temperature ?? 0 };
-          if (req.jsonSchema) body.response_format = { type: "json_object" };
+          const body: Record<string, unknown> = { model, messages: [{ role: "system", content: req.system }, ...req.messages], ...(openai ? { max_completion_tokens: req.maxOutputTokens + thinking } : { max_tokens: req.maxOutputTokens, temperature: req.temperature ?? 0 }) };
+          if (req.jsonSchema) body.response_format = openaiFormat(req.jsonSchema);
+          // A model that thinks first can spend the whole length limit on it and answer nothing: "none" turns that off (Ollama takes it too).
+          if (effort) body.reasoning_effort = effort;
           const res = await fetcher(`${base}/chat/completions`, { method: "POST", headers: { "content-type": "application/json", ...(key ? { authorization: `Bearer ${key}` } : {}) }, body: JSON.stringify(body) });
           const text = await res.text();
           if (!res.ok) throw classify(res.status, text.slice(0, 300));
           const j = JSON.parse(text);
-          return { text: String(j.choices?.[0]?.message?.content ?? ""), usage: { inputTokens: whole(j.usage?.prompt_tokens), outputTokens: whole(j.usage?.completion_tokens) } };
+          const { message, finish_reason } = j.choices?.[0] ?? {}, usage = { inputTokens: whole(j.usage?.prompt_tokens), outputTokens: whole(j.usage?.completion_tokens) };
+          if (message?.refusal || finish_reason === "length") throw new BadOutput(message?.refusal ? "the model refused" : "the reply was cut off at its length limit", usage);
+          return { text: String(message?.content ?? ""), usage };
         }),
       };
     }
 
     case "anthropic": {
-      const key = need(env, "CHAT_API_KEY", "the anthropic provider needs an API key");
+      const key = need(env, "CHAT_API_KEY", "the anthropic provider needs an API key"), thinking = num(env, "CHAT_THINKING_TOKENS", THINKING_TOKENS);
       return {
         id: `anthropic:${model}`,
         chat: (req: Req) => timed(async () => {
           const res = await fetcher("https://api.anthropic.com/v1/messages", {
             method: "POST",
-            headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
-            body: JSON.stringify({ model, max_tokens: req.maxOutputTokens, temperature: req.temperature ?? 0, system: req.system, messages: req.messages }),
+            headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2026-10-21" },
+            body: JSON.stringify({ model, max_tokens: req.maxOutputTokens + thinking, system: req.system, messages: req.messages, ...(req.jsonSchema ? { output_config: { format: { type: "json_schema", schema: req.jsonSchema } } } : {}) }),
           });
           const text = await res.text();
           if (!res.ok) throw classify(res.status, text.slice(0, 300));
           const j = JSON.parse(text);
           const out = (j.content ?? []).filter((b: { type: string }) => b.type === "text").map((b: { text: string }) => b.text).join("");
-          return { text: out, usage: { inputTokens: whole(j.usage?.input_tokens), outputTokens: whole(j.usage?.output_tokens) } };
+          const usage = { inputTokens: whole(j.usage?.input_tokens), outputTokens: whole(j.usage?.output_tokens) };
+          if (j.stop_reason !== "end_turn") throw new BadOutput(`the reply stopped early (${j.stop_reason})`, usage); // cut off or refused: the form is not guaranteed
+          return { text: out, usage };
         }),
       };
     }
@@ -161,8 +168,9 @@ export function createEmbedder(env: AdapterEnv): Embedder {
       };
     }
     case "openai-compatible": {
-      const base = need(env, "CHAT_BASE_URL", "the openai-compatible embedder needs the server's /v1 address");
-      const key = str(env, "CHAT_API_KEY");
+      // Its own address and key, never the answer model's: with Claude for answers and another company for search, sharing them sent the Claude key to that company (review finding 5).
+      const base = need(env, "EMBED_BASE_URL", "the openai-compatible embedder needs its own server's /v1 address");
+      const key = str(env, "EMBED_API_KEY");
       let seen = num(env, "EMBED_DIMENSIONS", 1024);
       return {
         id: `openai-compatible:${model}`,
@@ -222,15 +230,17 @@ export function createInMemoryVectorStore(): VectorStore {
   };
   return {
     upsert: async (list) => { for (const it of list) items.set(it.id, it.vector); },
+    remove: async (ids) => { for (const id of ids) items.delete(id); },
     query: async (vector, topK) => [...items].map(([id, v]) => ({ id, score: cosine(vector, v) })).sort((a, b) => b.score - a.score || (a.id < b.id ? -1 : 1)).slice(0, topK),
   };
 }
 
-type VectorizeIndex = { upsert(v: { id: string; values: number[]; metadata?: Record<string, string | number> }[]): Promise<unknown>; query(v: number[], o: { topK: number }): Promise<{ matches: { id: string; score: number }[] }> };
+type VectorizeIndex = { deleteByIds(ids: string[]): Promise<unknown>; upsert(v: { id: string; values: number[]; metadata?: Record<string, string | number> }[]): Promise<unknown>; query(v: number[], o: { topK: number }): Promise<{ matches: { id: string; score: number }[] }> };
 /** The live store: Cloudflare Vectorize through its binding [UNVERIFIED until the first deploy; the account does not exist yet]. */
 export function createVectorizeStore(index: VectorizeIndex): VectorStore {
   return {
     upsert: async (list) => { for (let i = 0; i < list.length; i += 500) await index.upsert(list.slice(i, i + 500).map((x) => ({ id: x.id, values: x.vector, metadata: x.meta }))); },
+    remove: async (ids) => { for (let i = 0; i < ids.length; i += 100) await index.deleteByIds(ids.slice(i, i + 100)); },
     query: async (vector, topK) => (await index.query(vector, { topK })).matches.map((m) => ({ id: m.id, score: m.score })),
   };
 }

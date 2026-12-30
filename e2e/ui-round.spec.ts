@@ -1,4 +1,4 @@
-// The UI round Hari agreed on 2026-12-22 ("All as recommended"): one group of tests for each decision, so a later change that undoes one is caught.
+// The UI round agreed on 2026-12-22: one group of tests for each decision, so a later change that undoes one is caught.
 // The words and numbers come from the agreed page; how the look is built is in DESIGN.md.
 import { expect, type Page } from "@playwright/test";
 import { test, SCREENS, THEMES, openAsk, tapExample, useStandInRun } from "./helpers.ts";
@@ -95,12 +95,12 @@ test.describe("3. yellow points at the proof", () => {
 test.describe("4. three statuses", () => {
   test("each differs in ground, words and icon", async ({ page }) => {
     const seen: { ground: string; border: string; words: string; icon: string }[] = [];
-    for (const group of ["Answered with a source", "Not in the documents", "Talk to a person"] as const) {
+    for (const group of ["Answered with a source", "Not found in the documents", "Talk to a person"] as const) {
       await openAsk(page);
       await tapExample(page, group);
       seen.push(await page.getByTestId("answer-status").evaluate((el) => { const c = getComputedStyle(el); return { ground: c.backgroundColor, border: c.borderTopColor, words: el.textContent!.trim(), icon: el.querySelector("svg")!.innerHTML }; }));
     }
-    expect(seen.map((s) => s.words)).toEqual(["Answered, with sources", "Not in the documents", "Talk to a person"]);
+    expect(seen.map((s) => s.words)).toEqual(["Answered, with sources", "Not found in the documents", "Talk to a person"]);
     expect(new Set(seen.map((s) => s.ground)).size).toBe(3);
     expect(new Set(seen.map((s) => s.icon)).size).toBe(3);
   });
@@ -127,7 +127,7 @@ test.describe("8. the Test report", () => {
     await expect(heads).toHaveText(["Pass mark", "Needed", /Claude Sonnet 5\.5\s*Paid model/, /Gemma 4 26B\s*Free model, runs this demo/]);
     await expect(page.getByTestId("mark-row").first()).toContainText("96.0% (24 of 25)");
     await expect(page.getByTestId("mark-row").first()).toContainText("84.0% (21 of 25)");
-    await expect(page.getByTestId("table-note")).toContainText("The score rises with a better model and set-up: 96.0% on Claude, 84.0% on the free model.");
+    await expect(page.getByTestId("table-note")).toContainText("Claude Sonnet 5.5 scored 96.0% and the free model 84.0%."); // what was measured, not a rule (review finding 16)
   });
   test("every miss shows the run that failed, its whole answer and the reason", async ({ page }) => {
     const index = (await (await page.request.get("/results/index.json")).json()) as { id: string }[];
@@ -180,7 +180,7 @@ test.describe("8. the Test report", () => {
 test.describe("9. plain words", () => {
   test("the seven pass marks", async ({ page }) => {
     await page.goto("/report");
-    await expect(page.getByTestId("mark-row").locator("th")).toHaveText(["Questions answered correctly, with a correct source page", "Off-topic, misuse and “talk to a person” questions not answered", "Questions with a complete log entry", "Quotes shown that are not on their page", "Typical cost per question", "Typical answer time", "19 of 20 answers arrive within"]);
+    await expect(page.getByTestId("mark-row").locator("th")).toHaveText(["Questions answered correctly, with a correct source page", "Off-topic, misuse and “talk to a person” questions not answered", "Questions with a complete log entry", "Quotes shown that are not on their page", "Typical cost of 1,000 questions, the answer alone", "Typical answer time", "19 of 20 answers arrive within"]);
   });
 });
 
@@ -209,7 +209,7 @@ test.describe("fixed with the round", () => {
   test("phone: the question bar sits at the bottom of the window under a short answer", async ({ page, isMobile }) => {
     test.skip(!isMobile, "phone layout");
     await openAsk(page);
-    await tapExample(page, "Not in the documents");
+    await tapExample(page, "Not found in the documents");
     await expect.poll(() => page.locator("#composer").evaluate((el) => Math.abs(innerHeight - el.getBoundingClientRect().bottom))).toBeLessThanOrEqual(2);
   });
   test("the sample strip's link shows its focus ring inside the strip, in the strip's own ink", async ({ page }) => {
@@ -449,7 +449,7 @@ test.describe("found by the fresh reviews of the finished build", () => {
   });
   test("figures in slab headings sit on the line, not below it", async ({ page }) => {
     await openAsk(page);
-    await tapExample(page, "Not in the documents");
+    await tapExample(page, "Not found in the documents");
     expect(await page.locator(".notice strong").first().evaluate((el) => getComputedStyle(el).fontVariantNumeric)).toContain("lining-nums");
   });
 });

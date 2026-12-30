@@ -25,13 +25,13 @@
     },
     {
       "id": "honest-refusal",
-      "feature": "Says \"not in the documents\" instead of guessing",
+      "feature": "Says \"I couldn't find this\" instead of guessing, and links the nearest pages",
       "benefit": "Fewer wrong answers reach your customers.",
       "in_demo": true,
       "shown": "docs/shots/not-in-documents.png",
       "tests": [
-        "test/worker/api.test.ts::answers 'not_in_documents' when nothing is verified",
-        "e2e/states.spec.ts::not in the documents shows what was searched and two next steps"
+        "test/worker/api.test.ts::answers 'unchecked', never 'not in the documents', when no point passes its check",
+        "e2e/choices-2026-12-30.spec.ts::it says so, says what helps, and links the nearest pages, which open beside the answer"
       ]
     },
     {
@@ -42,7 +42,9 @@
       "shown": "docs/shots/handoff.png",
       "tests": [
         "test/worker/api.test.ts::hands off when the visitor asks for a person",
-        "e2e/handoff.spec.ts::hand-off card and the Staff inbox (demo)"
+        "e2e/handoff.spec.ts::hand-off card and the Staff inbox (demo)",
+        "test/worker/review-2026-12-30.test.ts::'Talk to a person' under an answer sends the question, the answer and its pages",
+        "test/worker/choices-2026-12-30.test.ts::shows the company's own safety line, word for word, then says it is passed on; the card is marked urgent"
       ]
     },
     {
@@ -54,18 +56,20 @@
       "shown": "docs/shots/webhook-receiver.png",
       "tests": [
         "test/unit/handoff.test.ts::the webhook outlet posts the card as JSON to the receiver",
-        "test/unit/handoff.test.ts::the email outlet hands a message with the card to the email binding"
+        "test/unit/handoff.test.ts::the email outlet hands a message with the card to the email binding",
+        "test/worker/choices-2026-12-30.test.ts::with the setting on, a hand-off is sent through the email binding, urgent marked in the subject"
       ]
     },
     {
       "id": "own-documents",
-      "feature": "Index your own PDFs with one command",
-      "benefit": "Your documents, not a demo set.",
+      "feature": "Load your own PDFs with one command",
+      "benefit": "Changed files are replaced and removed files disappear. Each answer shows its quote and opens the PDF at that page.",
       "in_demo": false,
-      "not_in_demo": "Not in this demo: uploading your own PDF. In a real deployment, your documents are indexed with one command.",
+      "not_in_demo": "Not in this demo: loading your own PDFs. In a real deployment, one command loads your folder of documents.",
       "shown": "docs/shots/ingest.png",
       "tests": [
-        "test/unit/ingest.test.ts::indexes a folder of PDFs"
+        "test/unit/load-documents.test.ts::adds, then leaves alone, then replaces and removes, and says so each time",
+        "test/worker/documents.test.ts::adds, lists, replaces and removes; the old text and its vectors are gone each time"
       ]
     },
     {
@@ -101,29 +105,32 @@
     },
     {
       "id": "swap-model",
-      "feature": "Swap the model, embeddings or vector store by configuration",
-      "benefit": "Use your own OpenAI, Claude or local model without rewriting anything.",
+      "feature": "Change the answering model or the search model in settings",
+      "benefit": "Runs on Cloudflare's models or on your own computer, with connections for Claude and OpenAI.",
       "in_demo": true,
       "shown": "docs/shots/model-interface.png",
       "tests": [
-        "test/unit/adapters.test.ts::builds the adapter named by CHAT_PROVIDER and CHAT_MODEL"
+        "test/unit/adapters.test.ts::builds the adapter named by CHAT_PROVIDER and CHAT_MODEL",
+        "test/unit/adapters.test.ts::the Claude and OpenAI connections send what those services accept today",
+        "test/unit/compose.test.ts::a backup model at another company has its own address and key, and never gets the main one's"
       ]
     },
     {
       "id": "cost-caps",
       "feature": "Daily cost caps and a running-cost estimate",
-      "benefit": "No surprise bill; you know the monthly cost before you start.",
+      "benefit": "No surprise bill: the test report shows what 1,000 questions cost before you start.",
       "in_demo": true,
       "shown": "docs/shots/limits.png",
       "tests": [
         "test/unit/caps.test.ts::chatNeurons: SPEC section 9's arithmetic",
         "test/unit/caps.test.ts::the shared pool: poolRemaining and harnessGate",
-        "e2e/states.spec.ts::each forced failure shows its message"
+        "e2e/choices-2026-12-30.spec.ts::paused: one message with the visitor's own time, the box at rest, the examples open and working",
+        "test/unit/running-cost.test.ts::the cost of 1,000 questions on the Test report is what the measured tokens and today's price table give, search included"
       ]
     },
     {
       "id": "standby-model",
-      "feature": "Falls back to a standby model if the main one is switched off",
+      "feature": "Falls back to a standby model if the main one is switched off or keeps failing",
       "benefit": "A provider retiring a model does not take your assistant down.",
       "in_demo": true,
       "shown": "docs/shots/standby.png",

@@ -1,0 +1,18 @@
+{
+  "_note": "Your company, in one place: change these for your own, then run `npm run ingest -- <folder of PDFs>`, which also writes the name and the document counts into the page. `contacts` lists your own phone numbers, email and web addresses: an answer may pass on these and no others, and the ingest command names the ones it finds in your PDFs that are not listed. The safety lines are shown first when someone reports danger. Each must be word for word on the page it names; the ingest command and test/unit/page.test.ts check that. `safety_short` is one sentence of your own, shown wherever there is no answer and while no question can be asked, with a link to the page of the danger line; leave it out to show none.",
+  "name": "Brightnook Home Services",
+  "about": "a made-up home services and appliance repair company",
+  "wordmark": ["Bright", "nook"],
+  "made_up": true,
+  "detail_hint": "such as the appliance or the model",
+  "heading": "Ask about a repair, a price or an error code",
+  "first_question": "How long is a quote valid?",
+  "contacts": [],
+  "source_of_answers": "a made-up appliance repair company",
+  "address": "https://doc-qa.hariharanmohan.com",
+  "safety_short": "Smell gas, or in danger? Leave the building first, then call the gas utility or the emergency services from outside.",
+  "safety": {
+    "danger": { "doc_id": 6, "page": 3, "text": "For a smell of gas or a risk to anyone's safety, do not wait for a technician: leave the building and contact the gas utility or the emergency services." },
+    "flood": { "doc_id": 8, "page": 6, "text": "Close the tap and switch off at the circuit breaker" }
+  }
+}

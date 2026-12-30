@@ -1,6 +1,10 @@
 ---
 id: 3
 title: Warranty policy, version 2 (2025)
+applies_to: repairs completed from 1 January 2025 to 31 December 2025
+applies_from: 2025-01-01
+applies_until: 2025-12-31
+tag: For 2025 repairs
 audience: customers
 version: 2
 superseded_by: 2

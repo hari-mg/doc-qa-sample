@@ -51,7 +51,7 @@ test.describe("layout (layer B)", () => {
       await page.emulateMedia({ colorScheme: theme });
       await openAsk(page);
       expect(await slicedByQuestionBox(page), `empty Ask at ${w} ${theme}`).toEqual([]);
-      for (const group of ["Answered with a source", "Not in the documents", "Talk to a person"] as const) {
+      for (const group of ["Answered with a source", "Not found in the documents", "Talk to a person"] as const) {
         await tapExample(page, group).catch((e) => { throw new Error(`${group} at ${w} ${theme}: ${e.message.split("\n")[0]}`); });
         await page.waitForTimeout(250);
         expect(await slicedByQuestionBox(page), `${group} at ${w} ${theme}`).toEqual([]);

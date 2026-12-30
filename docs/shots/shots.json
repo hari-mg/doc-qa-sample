@@ -28,13 +28,13 @@
     {
       "file": "docs/shots/not-in-documents.png",
       "feature": "honest-refusal",
-      "alt": "Asked about a seniors’ discount, the demo says that nothing in the 14 documents answers this, and offers other words or a person.",
+      "alt": "Asked about a seniors’ discount, the demo says that it could not find this in the documents, suggests adding a detail, links the three nearest pages and offers a person. A safety line stands below.",
       "dark": "docs/shots/not-in-documents-dark.png"
     },
     {
       "file": "docs/shots/handoff.png",
       "feature": "hand-off",
-      "alt": "Asked for a person, the demo says it will pass this to the support team and links to the Staff inbox, where the request lands.",
+      "alt": "Asked for a person, the demo says it will pass this to the support team and links to the Staff inbox, where the request lands. A safety line stands below.",
       "dark": "docs/shots/handoff-dark.png"
     },
     {
@@ -45,7 +45,7 @@
     {
       "file": "docs/shots/ingest.png",
       "feature": "own-documents",
-      "alt": "Text output: one command reads a folder of 14 PDFs and prepares its pages for search."
+      "alt": "Text output: one command loads a folder of PDFs; run again later, it adds a new price list, replaces a changed file and removes one that was taken out."
     },
     {
       "file": "docs/shots/page-view.png",
@@ -72,7 +72,7 @@
     {
       "file": "docs/shots/limits.png",
       "feature": "cost-caps",
-      "alt": "The message when a visitor’s five live questions for the day are used up, with the free examples still open below it.",
+      "alt": "The question box at rest once a visitor’s live questions for the day are used up: one line says when they are back, and the free examples stay open below it.",
       "dark": "docs/shots/limits-dark.png"
     },
     {

@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
-import { ask, call, expectBuilt, makeDeps, refusalJson, resetDb, scriptedChat } from "./helpers.ts";
+import { asked, ask, call, expectBuilt, makeDeps, refusalJson, resetDb, scriptedChat } from "./helpers.ts";
 
 // SPEC 3.3 and layer I: each visitor sees only their own hand-offs; the demo sends nothing.
 beforeEach(resetDb);
@@ -40,7 +40,7 @@ describe("Staff inbox (demo)", () => {
     expectBuilt(await ask(deps, "I want to talk to a person.", { session: "session-first" }));
     expect(await reasonFor(deps)).toEqual(["asked"]);
   });
-  it("a question the documents say needs a person (a damage complaint) gives the reason 'listed_topic'", async () => {
+  it("a hand-off for which the model names no reason gives the reason 'listed_topic'", async () => {
     const deps = await makeDeps({ chat: scriptedChat("fake:main", HANDOFF) });
     expectBuilt(await ask(deps, "My technician damaged my floor.", { session: "session-first" }));
     expect(await reasonFor(deps)).toEqual(["listed_topic"]);
@@ -66,7 +66,7 @@ describe("saved hand-off examples and the live count (batch 3)", () => {
   it("tapping a saved hand-off example makes the visitor's own card: no model call, no Neurons, reason from the example", async () => {
     const chat = scriptedChat("fake:main", refusalJson);
     const deps = await makeDeps({ chat });
-    for (const [example_id, reason] of [["ex-talk-person", "asked"], ["ex-floor-damage", "listed_topic"]] as const) {
+    for (const [example_id, reason] of [["ex-talk-person", "asked"], ["ex-floor-damage", "complaint"]] as const) {
       const res = await call(deps, "POST", "/api/handoff", { body: { session_id: SID, example_id } });
       expect(res.status, example_id).toBe(200);
       expect(((await res.json()) as { card: { reason: string } }).card.reason).toBe(reason);
@@ -74,7 +74,7 @@ describe("saved hand-off examples and the live count (batch 3)", () => {
     expect(chat.calls).toBe(0);
     expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM daily_counters").first<{ n: number }>())!.n).toBe(0);
     const inbox = (await (await call(deps, "GET", `/api/handoffs?session_id=${SID}`)).json()) as { own: { reason: string }[]; examples: unknown[] };
-    expect(inbox.own.map((c) => c.reason).sort()).toEqual(["asked", "listed_topic"]);
+    expect(inbox.own.map((c) => c.reason).sort()).toEqual(["asked", "complaint"]);
     expect(inbox.examples).toHaveLength(3);
   });
   it("only a saved hand-off example can be tapped: an answered example or an invented id is refused and writes nothing", async () => {
@@ -88,7 +88,7 @@ describe("saved hand-off examples and the live count (batch 3)", () => {
   it("a session cannot pile up saved cards without end (10 at most)", async () => {
     const deps = await makeDeps();
     let last = 0;
-    for (let i = 0; i < 12; i++) last = (await call(deps, "POST", "/api/handoff", { body: { session_id: SID, example_id: "ex-talk-person" } })).status;
+    for (let i = 0; i < 12; i++) last = (await call(deps, "POST", "/api/handoff", { body: { session_id: SID, ...(await asked(`Question ${i}`)) } })).status;
     expect(last).toBe(429);
     expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM hand_offs WHERE session_id = ?").bind(SID).first<{ n: number }>())!.n).toBe(10);
   });
@@ -118,13 +118,14 @@ describe("saved hand-off examples and the live count (batch 3)", () => {
   });
   it("the session cap holds when requests arrive at the same moment", async () => {
     const deps = await makeDeps();
-    const all = await Promise.all(Array.from({ length: 20 }, () => call(deps, "POST", "/api/handoff", { body: { session_id: SID, example_id: "ex-talk-person" } })));
+    const questions = await Promise.all(Array.from({ length: 20 }, (_, i) => asked(`Question ${i}`)));
+    const all = await Promise.all(questions.map((q) => call(deps, "POST", "/api/handoff", { body: { session_id: SID, ...q } })));
     expect(all.filter((r) => r.status === 200)).toHaveLength(10);
     expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM hand_offs WHERE session_id = ?").bind(SID).first<{ n: number }>())!.n).toBe(10);
   });
   it("Talk to a person after a question the visitor typed keeps the visitor's own words in the card", async () => {
     const deps = await makeDeps();
-    const res = await call(deps, "POST", "/api/handoff", { body: { session_id: SID, question: "Can I change my booking to Friday?" } });
+    const res = await call(deps, "POST", "/api/handoff", { body: { session_id: SID, ...(await asked("Can I change my booking to Friday?")) } });
     expect(res.status).toBe(200);
     const card = ((await res.json()) as { card: { reason: string; conversation: { role: string; text: string }[] } }).card;
     expect(card.reason).toBe("asked");

@@ -7,10 +7,10 @@ import { spawn } from "node:child_process";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { parseModelAnswer } from "../src/answer.ts";
+import { PROMPT_VERSION, type Prompt } from "../src/answer.ts";
+import { answerFlow } from "../src/answer-flow.ts";
 import { BadOutput } from "../src/errors.ts";
 import type { Chunk, PageText } from "../src/types.ts";
-import { verifyAnswer } from "../src/verify.ts";
 import { TargetPaused, type Target } from "./target.ts";
 import type { AskResponse, LogRow, RetrievedChunk } from "./types.ts";
 
@@ -33,7 +33,7 @@ export const spawnRunner: Runner = (cmd, { input, cwd, env, timeoutMs }) => new 
 });
 
 type Options = { baseUrl: string; harnessKey: string; model?: string; effort?: string; runner?: Runner; fetcher?: typeof fetch; env?: EnvBag; timeoutMs?: number };
-type Retrieval = { retrieved: RetrievedChunk[]; prompt: { version: string; system: string; user: string }; chunks: Chunk[]; pages: PageText[] };
+type Retrieval = { retrieved: RetrievedChunk[]; prompt: { version: string; system: string; user: string }; chunks: Chunk[]; pages: PageText[]; today?: string; second_check?: boolean };
 type Reply = { text: string; usage: { inputTokens: number; outputTokens: number }; costUsd: number; model: string };
 
 /** Claude Code lists every model it used; a small helper (Haiku) can come first. The model that answered is the one that cost the most (the first listed when no cost is given). */
@@ -105,39 +105,28 @@ export class ClaudeCodeTarget implements Target {
 
   async ask(question: string): Promise<AskResponse> {
     const started = Date.now();
-    let { retrieved, prompt, chunks, pages } = await this.retrieve(question);
-    // The demo tries a second time when a reply is not the JSON asked for (SPEC 3.1); both calls are charged.
-    let usage = { inputTokens: 0, outputTokens: 0 }, cost = 0, model = this.model, raw: ReturnType<typeof parseModelAnswer> | undefined, why = "";
-    for (let attempt = 1; attempt <= 2 && !raw; attempt++) {
+    const first = await this.retrieve(question);
+    // The prompt is built here, by this repo's code, so a demo that runs another version of it would be scored as something it is not.
+    if (first.prompt.version !== PROMPT_VERSION) throw new Error(`the target runs prompt ${first.prompt.version}, this repo has ${PROMPT_VERSION}: run the matching commit`);
+    const usage = { inputTokens: 0, outputTokens: 0 };
+    let cost = 0, model = this.model, pages = first.pages;
+    // The same flow as the Worker (src/answer-flow.ts): one more try for an unusable reply, the second search, and one more try after a failed check.
+    const call = async (prompt: Prompt) => {
       const reply = await this.runClaude(prompt.system, prompt.user);
-      usage = { inputTokens: usage.inputTokens + reply.usage.inputTokens, outputTokens: usage.outputTokens + reply.usage.outputTokens };
+      usage.inputTokens += reply.usage.inputTokens; usage.outputTokens += reply.usage.outputTokens;
       cost += reply.costUsd; model = reply.model;
-      try { raw = parseModelAnswer(reply.text); } catch (e) { if (!(e instanceof BadOutput)) throw e; why = e.message; }
-    }
-    if (!raw) throw new Error(`the model's reply was unusable twice (${why})`);
-    // The second search (SPEC 3.1 step 5b), as the Worker does it: one extra round, the first answer kept when anything in it fails. A pause is not a failure.
-    let second: AskResponse["second_search"];
-    if (raw.missing && raw.status !== "handoff") {
-      const query = raw.missing;
-      try {
-        const next = await this.retrieve(question, { more: query, have: chunks.map((c) => c.id) });
-        const reply = await this.runClaude(next.prompt.system, next.prompt.user);
-        usage = { inputTokens: usage.inputTokens + reply.usage.inputTokens, outputTokens: usage.outputTokens + reply.usage.outputTokens };
-        cost += reply.costUsd; model = reply.model;
-        let again: ReturnType<typeof parseModelAnswer>;
-        try { again = parseModelAnswer(reply.text); } catch (e) { if (!(e instanceof BadOutput)) throw e; throw new Error(`the second reply was unusable (${e.message})`); }
-        const had = new Set(chunks.map((c) => c.id));
-        second = { query, added: next.chunks.map((c) => c.id).filter((id) => !had.has(id)) };
-        raw = again; ({ retrieved, chunks, pages } = next);
-      } catch (e) {
-        if (e instanceof TargetPaused) throw e;
-        second = { query, added: [], kept_first: e instanceof Error ? e.message : String(e) };
-      }
-    }
-    const verified = verifyAnswer(raw, chunks, pages);
+      return reply;
+    };
+    const flow = answerFlow(question, first.chunks, {
+      call, ...(first.second_check ? { check: call } : {}), today: first.today ? new Date(first.today) : undefined,
+      more: async (phrase, have) => { const next = await this.retrieve(question, { more: phrase, have: have.map((c) => c.id) }); pages = next.pages; return next.chunks; },
+      pages: async () => pages,
+      stops: (e) => e instanceof TargetPaused,
+    });
+    const { answer, chunks, second, retry } = await flow.catch((e: unknown) => { throw e instanceof BadOutput ? new Error(`the model's reply was unusable twice (${e.message})`) : e; });
     return {
-      request_id: "", status: verified.status, parts: verified.parts, retrieved, model: `claude-code:${model}`, usage, neurons: 0,
-      latency_ms: Date.now() - started, pages_reported: true, api_price_equivalent_usd: cost, ...(second ? { second_search: second } : {}),
+      request_id: "", status: answer.status, parts: answer.parts, dropped: answer.dropped, retrieved: chunks.map((c) => ({ chunk_id: c.id, doc_id: c.doc_id, page: c.page })), model: `claude-code:${model}`, usage, neurons: 0,
+      latency_ms: Date.now() - started, pages_reported: true, api_price_equivalent_usd: cost, ...(second ? { second_search: second } : {}), ...(retry ? { retry } : {}),
     };
   }
 

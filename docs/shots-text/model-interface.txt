@@ -21,5 +21,6 @@ export interface Reranker {
 }
 export interface VectorStore {
   upsert(items: { id: string; vector: number[]; meta: Record<string, string | number> }[]): Promise<void>;
+  remove(ids: string[]): Promise<void>;
   query(vector: number[], topK: number): Promise<{ id: string; score: number }[]>;
 }

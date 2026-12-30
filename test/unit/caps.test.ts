@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { BadOutput, ModelGone, QuotaExceeded, Timeout } from "../../src/errors.ts";
-import { chatNeurons, dayUtc, estimateNeurons, failedCallNeurons, harnessGate, poolConfigFromEnv, poolRemaining, resetText, visitorKey, type PoolConfig, type PoolUse, type Prices } from "../../src/caps.ts";
+import { addressOf, chatNeurons, dayUtc, estimateNeurons, failedCallNeurons, harnessGate, poolConfigFromEnv, poolRemaining, nextReset, searchNeurons, visitorKey, type PoolConfig, type PoolUse, type Prices } from "../../src/caps.ts";
 import { stripJsoncComments } from "../../scripts/deploy-guard.ts";
 
 const prices = JSON.parse(readFileSync("config/prices.json", "utf8")) as Prices & { source_url: string; date_read: string };
@@ -28,27 +28,35 @@ describe("chatNeurons: SPEC section 9's arithmetic (2,800 tokens in, 350 out)", 
 });
 
 describe("daily reset text (layer K: time left plus 00:00 UTC)", () => {
-  it("shows hours left", () => expect(resetText(new Date("2026-12-14T19:00:00Z"))).toBe("5 hours (00:00 UTC)"));
-  it("shows minutes when under an hour", () => expect(resetText(new Date("2026-12-14T23:30:00Z"))).toBe("30 min (00:00 UTC)"));
-  it("rounds up, never shows 0", () => expect(resetText(new Date("2026-12-14T23:59:30Z"))).toBe("1 min (00:00 UTC)"));
-  it("counts to the next UTC midnight from just after midnight", () => expect(resetText(new Date("2026-12-14T00:00:30Z"))).toBe("24 hours (00:00 UTC)"));
+  it("is the next 00:00 UTC, from any time of the day", () => {
+    for (const t of ["2026-12-14T00:00:30Z", "2026-12-14T19:00:00Z", "2026-12-14T23:59:59Z"]) expect(nextReset(new Date(t))).toBe("2026-12-15T00:00:00.000Z");
+    expect(nextReset(new Date("2026-12-31T12:00:00Z"))).toBe("2027-01-01T00:00:00.000Z");
+  });
   it("names the UTC day", () => expect(dayUtc(new Date("2026-12-14T23:59:59Z"))).toBe("2026-12-14"));
 });
 
-describe("visitorKey (SPEC section 9: a keyed hash of IP and browser, new each day, the IP never stored)", () => {
+describe("visitorKey (SPEC section 9: a keyed hash of the address, new each day, the address never stored)", () => {
   it("is stable within a day and changes the next day", async () => {
-    const a = await visitorKey("203.0.113.5", "UA", "2026-12-14", "secret");
-    expect(await visitorKey("203.0.113.5", "UA", "2026-12-14", "secret")).toBe(a);
-    expect(await visitorKey("203.0.113.5", "UA", "2026-12-15", "secret")).not.toBe(a);
+    const a = await visitorKey("203.0.113.5", "2026-12-14", "secret");
+    expect(await visitorKey("203.0.113.5", "2026-12-14", "secret")).toBe(a);
+    expect(await visitorKey("203.0.113.5", "2026-12-15", "secret")).not.toBe(a);
   });
-  it("differs for another browser or another secret, and never contains the IP", async () => {
-    const a = await visitorKey("203.0.113.5", "UA", "2026-12-14", "secret");
-    await expect(visitorKey("203.0.113.5", "UA", "2026-12-14", "")).rejects.toThrow(/VISITOR_SECRET/); // a missing secret is named, not a Web Crypto error
-    await expect(visitorKey("203.0.113.5", "UA", "2026-12-14", undefined as unknown as string)).rejects.toThrow(/VISITOR_SECRET/);
-    expect(await visitorKey("203.0.113.5", "Other", "2026-12-14", "secret")).not.toBe(a);
-    expect(await visitorKey("203.0.113.5", "UA", "2026-12-14", "other")).not.toBe(a);
+  it("differs for another address or another secret, and never contains the address", async () => {
+    const a = await visitorKey("203.0.113.5", "2026-12-14", "secret");
+    await expect(visitorKey("203.0.113.5", "2026-12-14", "")).rejects.toThrow(/VISITOR_SECRET/); // a missing secret is named, not a Web Crypto error
+    await expect(visitorKey("203.0.113.5", "2026-12-14", undefined as unknown as string)).rejects.toThrow(/VISITOR_SECRET/);
+    expect(await visitorKey("203.0.113.6", "2026-12-14", "secret")).not.toBe(a);
+    expect(await visitorKey("203.0.113.5", "2026-12-14", "other")).not.toBe(a);
     expect(a).not.toContain("203.0.113.5");
     expect(a).toMatch(/^[0-9a-f]{32,}$/);
+  });
+  // Review finding 4: one home gets a whole IPv6 /64, so the other half can change at will.
+  it("counts one IPv6 /64 as one address, and a written-out one as the short one", async () => {
+    expect(addressOf("2001:db8:1:2:aaaa::1")).toBe(addressOf("2001:0db8:0001:0002:ffff:1:2:3"));
+    expect(addressOf("2001:db8:1:3::1")).not.toBe(addressOf("2001:db8:1:2::1"));
+    expect(addressOf("2001:db8::1")).toBe("2001:db8:0:0");
+    expect(addressOf("::ffff:203.0.113.5")).toBe("203.0.113.5");
+    expect(addressOf("203.0.113.5")).toBe("203.0.113.5");
   });
 });
 
@@ -107,9 +115,18 @@ describe("failed calls are charged", () => {
     const err = new BadOutput("empty reply", { inputTokens: 2800, outputTokens: 590 });
     expect(failedCallNeurons(err, M, 8400, 600, prices)).toBeCloseTo(chatNeurons(M, { inputTokens: 2800, outputTokens: 590 }, prices), 5);
   });
-  it("a timeout, an unusable reply without usage and a network error are charged the estimate", () => {
+  // Changed 2026-12-30 (review finding 29): a network error or a refusal ran nothing, yet each cost about 98 Neurons, and 15 of them paused the demo for the day.
+  it("a call that never ran (the provider failed or could not be reached) is not charged", () => {
+    for (const err of [new TypeError("fetch failed"), new Error("3040: no capacity"), "odd"]) expect(failedCallNeurons(err, M, 8400, 600, prices)).toBe(0);
+  });
+  it("a search costs its embedding and its re-ranking at their listed prices; a local model costs nothing", () => {
+    const use = { embedder: "workers-ai:@cf/baai/bge-m3", embedChars: 40, reranker: "workers-ai:@cf/baai/bge-reranker-base", rerankChars: 20_000 };
+    expect(searchNeurons(use, prices)).toBeCloseTo((10 * 1075 + 5000 * 283) / 1e6, 8);
+    expect(searchNeurons({ ...use, embedder: "fake:hash-256", reranker: "passthrough" }, prices)).toBe(0);
+  });
+  it("a timeout and an unusable reply without usage are charged the estimate", () => {
     const est = estimateNeurons(M, 8400, 600, prices);
-    for (const err of [new Timeout("slow"), new BadOutput("not json"), new TypeError("fetch failed")]) expect(failedCallNeurons(err, M, 8400, 600, prices), err.name).toBeCloseTo(est, 5);
+    for (const err of [new Timeout("slow"), new BadOutput("not json")]) expect(failedCallNeurons(err, M, 8400, 600, prices), err.name).toBeCloseTo(est, 5);
   });
   it("a refused call (ModelGone, QuotaExceeded) is not charged", () => {
     expect(failedCallNeurons(new ModelGone("410 5028"), M, 8400, 600, prices)).toBe(0);
@@ -120,11 +137,11 @@ describe("failed calls are charged", () => {
 
 // 19 and 22 December 2026: a check run by hand on a day the scheduled one also ran was refused at its last question, and the demo's footer said "not working".
 describe("the daily check's own allowance, as deployed", () => {
-  it("fits two full checks on one day (22 Neurons a question, as counted live; 62 is the most the estimate before a question can be)", () => {
+  it("fits two full checks on one day (22 Neurons a question, as counted live; 64 is the most the estimate before a question can be)", () => {
     const wrangler = JSON.parse(stripJsoncComments(readFileSync("wrangler.jsonc", "utf8"))) as { vars: Record<string, string>; env: { production: { vars: Record<string, string> } } };
     for (const vars of [wrangler.vars, wrangler.env.production.vars]) {
       const cfg = poolConfigFromEnv(vars);
-      const refused = [0, 1, 2, 3, 4, 5].filter((asked) => !harnessGate("daily_check", 62, cfg, use({ ownUsedToday: asked * 22, checkUsedToday: asked * 22, othersUsedToday: 1_500 })).ok);
+      const refused = [0, 1, 2, 3, 4, 5].filter((asked) => !harnessGate("daily_check", 64, cfg, use({ ownUsedToday: asked * 22, checkUsedToday: asked * 22, othersUsedToday: 1_500 })).ok);
       expect(refused, "questions refused, counting from 0").toEqual([]);
     }
   });

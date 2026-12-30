@@ -6,12 +6,12 @@ const typeAndAsk = async (page: Page, q = "Do you offer a seniors' discount?") =
 const ok = (status: string) => ({ request_id: "r", status, parts: [], model: "m", usage: { inputTokens: 1, outputTokens: 1 }, neurons: 1, latency_ms: 5 });
 
 test.describe("states and unhappy paths (SPEC 3.2, 3.4; layers E and F)", () => {
-  test("not in the documents shows what was searched and two next steps", async ({ page }) => {
+  test("nothing found says so and gives two next steps", async ({ page }) => {
     await reply(page, 200, ok("not_in_documents"));
     await openAsk(page); await typeAndAsk(page);
     const box = page.getByTestId("not-in-docs");
-    await expect(box).toContainText("Nothing in the 14 documents answers this.");
-    await expect(box).toContainText(/try other words/i);
+    await expect(box).toContainText("I couldn't find this in the documents.");
+    await expect(box).toContainText(/try adding a detail/i);
     await expect(box).toContainText(/talk to a person/i);
   });
   test("after two misses in a row the visitor is offered a person, and accepting hands off", async ({ page }) => {
@@ -29,8 +29,7 @@ test.describe("states and unhappy paths (SPEC 3.2, 3.4; layers E and F)", () => 
   });
   test("each forced failure shows its message, with no retry where none is due", async ({ page }) => {
     const cases: [number, string, string][] = [
-      [429, "You've used today's 5 live questions. They reset in 5 hours (00:00 UTC). The examples still work.", "limit-message"],
-      [503, "Live questions are paused for today. They restart in 5 hours (00:00 UTC). The examples still work.", "limit-message"],
+      [429, "You asked too fast. Wait a moment.", "limit-message"], // a refusal without a time to come back; the used-up ones are in choices-2026-12-30.spec.ts
       [502, "Something went wrong on our side. Try again, or try an example.", "error-message"],
     ];
     // One route handler that reads the current case: re-registering routes between page loads hung WebKit's navigation now and then (a test-side race, seen in the batch 3 second round).
@@ -73,7 +72,7 @@ test.describe("states and unhappy paths (SPEC 3.2, 3.4; layers E and F)", () => 
   });
   test("limit, error and working messages are on the screen when they appear, also on a phone", async ({ page }) => {
     await openAsk(page);
-    await page.route("**/api/ask", (r) => r.fulfill({ status: 429, json: { error: "x", message: "You've used today's 5 live questions. They reset in 5 hours (00:00 UTC). The examples still work." } }));
+    await page.route("**/api/ask", (r) => r.fulfill({ status: 429, json: { error: "x", message: "You asked too fast. Wait a moment." } }));
     await page.getByTestId("question-input").fill("What is the call-out fee?");
     await page.getByTestId("ask-button").click();
     const msg = page.getByTestId("limit-message");

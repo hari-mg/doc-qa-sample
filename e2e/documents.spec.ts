@@ -13,7 +13,7 @@ test.describe("Documents and the page view (layers C, L)", () => {
       await page.goto(`/documents/${doc}/${pg}?hl=${encodeURIComponent(quote)}`);
       await expect(page.getByTestId("page-view")).toBeVisible();
       await expect(page.getByTestId("page-image")).toBeVisible();
-      expect(await page.getByTestId("page-image").evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
+      await expect.poll(() => page.getByTestId("page-image").evaluate((i: HTMLImageElement) => i.naturalWidth), "the picture has loaded").toBeGreaterThan(0);
       await expect(page.getByTestId("page-text").locator("mark").first()).toBeVisible();
       await expect(page.getByTestId("page-hit").first()).toBeAttached();
       // A laptop leads with the printed page, a phone with its text (decision 7, 2026-12-22): the quote is in view in whichever comes first.

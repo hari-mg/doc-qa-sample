@@ -1,18 +1,25 @@
 // The Worker's application: routes, limits, logging (SPEC 3, 9, 10).
 // `createApp(deps)` takes its model, embedder, re-ranker and vector store as arguments, so tests run it with fakes
 // against the real local D1 (the same shape Agam uses). Every cap is read before any write (SPEC 9, check before write).
+import company from "../config/company.json" with { type: "json" };
 import prices from "../config/prices.json" with { type: "json" };
-import { ANSWER_SCHEMA, buildPrompt, parseModelAnswer, PROMPT_VERSION } from "./answer.ts";
+import { answerFlow, CallFailed, WANTS_PERSON, type FlowResult } from "./answer-flow.ts";
+import { ANSWER_SCHEMA, buildPrompt, PROMPT_VERSION, type Prompt } from "./answer.ts";
 import { createPoolMeter } from "./adapters/index.ts";
-import { chatNeurons, dayUtc, estimateNeurons, failedCallNeurons, harnessGate, poolConfigFromEnv, resetText, visitorKey, type PoolMeter, type Prices } from "./caps.ts";
-import { BadOutput, ModelGone, QuotaExceeded } from "./errors.ts";
-import { createOutlets, inboxFor, type HandOffCard } from "./handoff.ts";
-import { EXAMPLE_GROUPS } from "./examples.ts";
+import { chatNeurons, dayUtc, estimateNeurons, failedCallNeurons, harnessGate, nextReset, poolConfigFromEnv, searchNeurons, visitorKey, type PoolMeter, type Prices } from "./caps.ts";
+import { loadedDocuments, tooLarge, putDocument, removeDocument } from "./documents.ts";
+import { inTheirLanguage, looksReported, maybeDanger, restsOnDanger, spotDanger, type Danger } from "./danger.ts";
+import { BadOutput, ModelGone, QuotaExceeded, withTimeout } from "./errors.ts";
+import { createOutlets, HANDOFF_LINES, inboxFor, type CardReason, type HandOffCard, type HandOffOutlet } from "./handoff.ts";
+import { PAGE_CACHE, withSecurityHeaders } from "./headers.ts";
+import { EXAMPLE_GROUPS, type ExampleGroup } from "./examples.ts";
+import { forTheCase, labelled, type DocumentInfo } from "./labels.ts";
 import { purgeExpired } from "./retention.ts";
 import { findChunks, findMore } from "./retrieval.ts";
-import { verifyAnswer } from "./verify.ts";
+import { CHECK_SCHEMA } from "./second-check.ts";
 import type { ChatModel, Embedder, Reranker, VectorStore } from "./ports/model.ts";
-import type { Chunk, PageText, Status } from "./types.ts";
+import type { Chunk, PageText } from "./types.ts";
+import { quoteAppearsOnPage } from "./verify.ts";
 
 export type Deps = {
   chat: ChatModel;
@@ -26,16 +33,32 @@ export type Deps = {
 };
 export type AppEnv = { DB: D1Database; ASSETS?: Fetcher; HARNESS_KEY: string; VISITOR_SECRET: string; DEMO_DAILY_NEURON_CAP: string; HARNESS_DAILY_NEURON_CAP: string; VISITOR_DAILY_QUESTIONS: string;
   ACCOUNT_POOL_NEURONS: string; POOL_RESERVE_NEURONS: string; DAILY_CHECK_RESERVE_NEURONS: string; OTHER_DEMOS_NEURON_CEILING: string; POOL_METER: string;
-  HANDOFF_OUTLETS?: string; HANDOFF_WEBHOOK_URL?: string; CHAT_MAX_OUTPUT_TOKENS?: string };
+  HANDOFF_OUTLETS?: string; HANDOFF_WEBHOOK_URL?: string;
+  /** Hand-offs by email: the address of the team, the address they come from, and Cloudflare's email binding (README). */ HANDOFF_EMAIL_TO?: string; HANDOFF_EMAIL_FROM?: string; EMAIL?: { send(message: unknown): Promise<unknown> }; CHAT_MAX_OUTPUT_TOKENS?: string;
+  /** The most hand-offs the button may store in one day, from everyone together. */ HANDOFF_DAILY_CAP?: string; SEARCH_TIMEOUT_MS?: string;
+  /** "on" lets `npm run ingest` change the documents of this copy, with the harness key. Off in the live demo. */ LOAD_DOCUMENTS?: string;
+  /** The company's own phone numbers, web and email addresses, comma separated. An answer never passes on any other, even one printed in a document. */ COMPANY_CONTACTS?: string;
+  /** "on": a second, short model call reads each point beside its quote before it is shown (src/second-check.ts). */ SECOND_CHECK?: string };
 
 const PRICES = prices as unknown as Prices;
-/** A typical prompt (system rules plus six excerpts), used where no real prompt exists yet, such as the status line's "would the next question fit?". */
-const TYPICAL_PROMPT_CHARS = 9_000;
+/** The longest first prompt these documents can make (the rules, the six longest excerpts with their labels and the longest question come to 18,263 characters, which test/unit/answer.test.ts counts, and the lines that code adds for some questions to a few hundred more), so what is set aside for a question
+ * covers its first call. Less than that and questions that arrive together each wait for a little more, and starve each other. */
+const FULL_PROMPT_CHARS = 18_700;
 /** A visitor's session id is a random id the browser makes. Anything shorter or odder is treated as "no session", never as a shared one. */
 const SESSION_ID = /^[A-Za-z0-9_-]{8,80}$/;
 /** A visit can make at most this many saved hand-off cards (a guard against filling the table). */
 const MAX_CARDS_PER_SESSION = 10;
+/** The second check writes one line for each point. */
+const CHECK_MAX_TOKENS = 500;
 const MAX_CARDS_PER_VISITOR_DAY = 20;
+const MAX_CARDS_PER_DAY = 200;
+/** A question that cost something and still got no answer is given back this often to one visitor in a day; after that it counts, so nobody can spend the whole day on failures. */
+const MAX_FAILED_FREE = 3;
+/** The largest request body read. The longest real one is a question of 300 characters and a few ids. */
+const MAX_BODY_CHARS = 10_000;
+/** How long the backup model answers after the main one failed or was switched off, before the main one is tried again. */
+const MAIN_FAILED_MS = 5 * 60_000;
+const MAIN_GONE_MS = 60 * 60_000;
 // The app's own page routes (client router in public/app.js): the Worker answers these with the app, so a reload or an outside link works (SPEC 3, audit of batch 3).
 const PAGE_ROUTE = /^\/(documents(\/\d+\/\d+)?|report(\/[\w.-]+)?|inbox|how-it-works)?\/?$/;
 /** The demo's old Case study page (retired 2026-12-22): links that already exist go to the case study on the site. */
@@ -43,12 +66,18 @@ const CASE_STUDY_URL = "https://hariharanmohan.com/samples/doc-qa/";
 /** A model that is not on Cloudflare (a fake, a local model, a client's own) is priced as the demo's default model so the caps behave the same everywhere. */
 const STAND_IN_MODEL = "@cf/google/gemma-4-26b-a4b-it";
 const MESSAGES = {
-  paused: (now: Date) => `Live questions are paused for today. They restart in ${resetText(now)}. The examples still work.`,
-  limit: (n: number, now: Date) => `You've used today's ${n} live questions. They reset in ${resetText(now)}. The examples still work.`,
+  // The page shows the same sentence with the time in the visitor's own zone, from `back_at` (review finding 10).
+  paused: "Today's live questions are used up. They are back at 00:00 UTC. The examples still work.",
+  limit: "You have asked your live questions for today. They are back at 00:00 UTC. The examples still work.",
+  busy: "Many people are asking right now. Try again in a moment.",
   error: "Something went wrong on our side. Try again, or try an example.",
-  notInDocuments: "That is not in the documents.",
-  handoff: "I'll pass this to the support team. (In this demo nothing is sent: your hand-off appears in the Staff inbox.)",
+  notInDocuments: "I couldn't find this in the documents.",
+  unchecked: "I found pages about this, but I couldn't check my answer against them.",
 };
+
+/** An outlet that hangs must not hold the visitor's answer back. */
+const DANGER_CARD_TIMEOUT_MS = 3_000;
+const OUTLET_TIMEOUT_MS = 8_000;
 
 // One question at a time per visitor. Held in this isolate's memory: enough for one visitor's own double tap (SPEC 9).
 const inFlight = new Set<string>();
@@ -63,7 +92,8 @@ function optionalNumber(env: AppEnv, name: keyof AppEnv, fallback: number): numb
   return env[name] === undefined || env[name] === "" ? fallback : needNumber(env, name);
 }
 async function readJson<T>(req: Request): Promise<T | null> {
-  try { const v = await req.json(); return v !== null && typeof v === "object" ? (v as T) : null; } catch { return null; }
+  if (Number(req.headers.get("content-length") ?? 0) > MAX_BODY_CHARS) return null;
+  try { const t = await req.text(); const v: unknown = t.length > MAX_BODY_CHARS ? null : JSON.parse(t); return v !== null && typeof v === "object" ? (v as T) : null; } catch { return null; }
 }
 const json = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const authorised = (req: Request, env: AppEnv): boolean => {
@@ -74,6 +104,10 @@ const authorised = (req: Request, env: AppEnv): boolean => {
   for (let i = 0; i < want.length; i++) diff |= given.charCodeAt(i) ^ want.charCodeAt(i);
   return diff === 0;
 };
+
+/** A visitor's question or hand-off comes from the demo's own page. A browser always names the page's address on a POST, so another website cannot send one in a visitor's name (review finding 4). */
+const fromOwnPage = (req: Request): boolean => { try { return new URL(req.headers.get("origin") ?? "").host === new URL(req.url).host; } catch { return false; } };
+const visitorOf = (req: Request, day: string, env: AppEnv): Promise<string> => visitorKey(req.headers.get("cf-connecting-ip") ?? "0.0.0.0", day, env.VISITOR_SECRET);
 
 function priceModel(chatId: string): string {
   const [provider, ...rest] = chatId.split(":");
@@ -90,20 +124,58 @@ async function state(db: D1Database, keys: string[]): Promise<Map<string, string
 const setState = (db: D1Database, key: string, value: string, now: Date) =>
   db.prepare("INSERT INTO service_state (key, value, updated_utc) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_utc = excluded.updated_utc").bind(key, value, now.toISOString());
 
+/** Adds one to a day's counter for a key, only while it is under its cap: one atomic statement, so requests at the same moment cannot all pass. `changes` is 0 when it was full. */
+const take = (db: D1Database, day: string, key: string, cap: number) =>
+  db.prepare("INSERT INTO visitor_days (day_utc, visitor_hash, questions) SELECT ?1, ?2, 1 WHERE ?3 >= 1 ON CONFLICT(day_utc, visitor_hash) DO UPDATE SET questions = questions + 1 WHERE questions < ?3").bind(day, key, cap);
+/** Sets Neurons aside in a day's bucket, only while the total stays within the cap (atomic, as above). */
+const setAside = (db: D1Database, day: string, bucket: string, neurons: number, cap: number) =>
+  db.prepare("INSERT INTO daily_counters (day_utc, bucket, neurons, questions) SELECT ?1, ?2, ?3, 0 WHERE ?3 <= ?4 ON CONFLICT(day_utc, bucket) DO UPDATE SET neurons = neurons + ?3 WHERE neurons + ?3 <= ?4").bind(day, bucket, neurons, cap);
+/**
+ * What is set aside and not yet spent, beside the total: a rush fills the day with set-aside amounts long before it is used up (retest row 35).
+ * One row for each minute in which questions began, so an amount whose question died before it was settled is known by its age and given back.
+ */
+const HELD = "held:";
+const HOLD_LASTS_MS = 10 * 60_000;
+const heldAt = (at: Date) => `${HELD}${at.toISOString().slice(11, 16)}`;
+/** The first minute of the day whose set-aside amounts can still belong to a question that is running. */
+const oldestHold = (now: Date): string => { const from = new Date(now.getTime() - HOLD_LASTS_MS); return dayUtc(from) === dayUtc(now) ? heldAt(from) : HELD; };
+const holding = (db: D1Database, day: string, bucket: string, neurons: number) =>
+  db.prepare("INSERT INTO daily_counters (day_utc, bucket, neurons, questions) VALUES (?1, ?2, MAX(0, ?3), 0) ON CONFLICT(day_utc, bucket) DO UPDATE SET neurons = MAX(0, neurons + ?3)").bind(day, bucket, neurons);
+const took = (r: D1Result | undefined): boolean => (r?.meta.changes ?? 0) > 0;
+/** The day's limit leaves no room for this call. */
+class Refused extends Error { override name = "Refused"; reason: string; constructor(reason: string) { super(`refused: ${reason}`); this.reason = reason; } }
+
+type Last = { request_id: string; conversation: HandOffCard["conversation"]; pages: string[] };
+type NewCard = Omit<HandOffCard, "id">;
+/** The same visit, day, reason and words give the same number, so a second tap finds the card that is there. */
+async function cardId(c: NewCard): Promise<string> {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify([c.session_id, c.time_utc.slice(0, 10), c.reason, c.conversation])));
+  return [...new Uint8Array(d)].slice(0, 16).map((b) => b.toString(16).padStart(2, "0")).join("").replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
+}
 type Miss = { count: number; conversation: HandOffCard["conversation"]; pages: string[] };
+/** The three pages the search put first, for an answer that found nothing (review finding 1). */
+const nearestPages = (chunks: Chunk[]) => [...new Map(chunks.map((c) => [`${c.doc_id}:${c.page}`, { doc_id: c.doc_id, page: c.page }])).values()].slice(0, 3);
+/** The company's own words for danger, with the page they stand on (config/company.json), and the same first step in the visitor's language when the app has it. */
+const safetyLine = (kind: Danger, question: string) => { const also = inTheirLanguage(question); return { ...company.safety[kind], ...(also ? { also } : {}) }; };
+/** What lets work go on after the reply is sent (the Worker's own `ctx`). */
+type Later = { waitUntil(work: Promise<unknown>): void };
 const pageRef = (c: { doc_id: number; page: number }) => `d${String(c.doc_id).padStart(2, "0")}:p${c.page}`;
 
-export function createApp(deps: Deps): { fetch(req: Request, env: AppEnv): Promise<Response> } {
-  // No `scheduled` handler: there is no cron (SPEC 10.1, revised 2026-12-13). The 30-day clean-up is `POST /api/admin/purge`, called by the GitHub daily check.
+export function createApp(deps: Deps): { fetch(req: Request, env: AppEnv, ctx?: Later): Promise<Response> } {
+  // The 30-day clean-up is `POST /api/admin/purge`, which the GitHub daily check calls on the live demo (no cron there: SPEC 10.1, revised 2026-12-13). A copy of the app can use the daily timer in src/index.ts instead.
 
   const allChunks = async (db: D1Database): Promise<Chunk[]> => (await db.prepare("SELECT id, doc_id, page, heading, text FROM chunks").all<Chunk>()).results;
-  async function retrieve(question: string, db: D1Database): Promise<Chunk[]> {
-    return findChunks(question, await allChunks(db), deps);
+  // The list of documents the page serves: their titles, whom each one's rules are for, and the days they cover. A new list comes with a new deploy, so one read is enough.
+  let list: DocumentInfo[] | undefined;
+  async function documents(env: AppEnv): Promise<DocumentInfo[]> {
+    if (list || !env.ASSETS) return list ?? [];
+    try { const res = await env.ASSETS.fetch("https://assets.local/docs/manifest.json"); if (res.ok) return (list = (await res.json()) as DocumentInfo[]); } catch (e) { console.error("the list of documents could not be read; answering without it", e); }
+    return [];
   }
-  /** The second search (SPEC 3.1 step 5b): the first chunks, then up to four the phrase finds that they lacked. Used by the answer path and by POST /api/retrieve, so a working-model run sees the same chunks. */
-  async function retrieveMore(phrase: string, have: Chunk[], db: D1Database): Promise<Chunk[]> {
-    return findMore(phrase, have, await allChunks(db), deps);
-  }
+  /** Every passage with its document's name and case, without the versions whose dates do not fit this question. */
+  const passages = async (env: AppEnv, question: string): Promise<Chunk[]> => { const [all, docs] = await Promise.all([allChunks(env.DB), documents(env)]); return forTheCase(question, labelled(all, docs), docs, deps.now()); };
+  type OnSearch = Parameters<typeof findChunks>[2]["onSearch"];
+  const finder = (env: AppEnv, onSearch?: OnSearch) => ({ embedder: deps.embedder, store: deps.store, reranker: deps.reranker, searchTimeoutMs: optionalNumber(env, "SEARCH_TIMEOUT_MS", 4_000), onSearch });
 
   async function pagesFor(db: D1Database, chunks: Chunk[]): Promise<PageText[]> {
     const wanted = [...new Map(chunks.map((c) => [`${c.doc_id}:${c.page}`, c])).values()];
@@ -113,7 +185,7 @@ export function createApp(deps: Deps): { fetch(req: Request, env: AppEnv): Promi
   }
 
   /** The answer path: checks first (reads only), then find, then the model call, then one batch of writes (SPEC 3.1, 3.4, 9). */
-  async function ask(req: Request, env: AppEnv): Promise<Response> {
+  async function ask(req: Request, env: AppEnv, ctx?: Later): Promise<Response> {
     const harness = authorised(req, env);
     const body = await readJson<{ question?: unknown; session_id?: unknown; live?: unknown; daily_check?: unknown }>(req);
     if (!body) return json({ message: "The request is not valid JSON." }, 400);
@@ -128,183 +200,258 @@ export function createApp(deps: Deps): { fetch(req: Request, env: AppEnv): Promi
     const kind: "demo" | "harness" | "check" = harness ? (body.daily_check === true ? "check" : "harness") : "demo";
     const db = env.DB;
     const started = Date.now();
+    // Danger comes before every setting, every limit and every model: it costs no question and no Neurons, and it works when both are gone (finding 24).
+    const danger = spotDanger(question);
+    if (danger) return dangerReply(req, env, ctx, { question, kind, session, danger, now, started });
+    // Any other danger word: the safety line comes first and the answer below it. The model can add a danger, never take the line away; when no model can be asked, the line comes instead of "used up" or an error.
+    const maybe = kind === "demo" ? maybeDanger(question) : null;
+    if (!maybe) return answer();
+    const res = await answer().catch((e) => { console.error(e); return null; });
+    if (res && ![429, 502, 503].includes(res.status)) return res;
+    // Told as something that is happening, in any language: treated as danger. Only a danger word in a question ("what does a burnt cable cost"): the line, and why there is no answer; nobody is called out for it.
+    if (looksReported(question)) return dangerReply(req, env, ctx, { question, kind, session, danger: maybe, now, started });
+    return json({ ...(res ? ((await res.json()) as object) : { message: MESSAGES.error }), safety: safetyLine(maybe, question) }, res?.status ?? 502);
+
+    async function answer(): Promise<Response> {
     const perVisitor = needNumber(env, "VISITOR_DAILY_QUESTIONS");
     const cfg = poolConfigFromEnv(env);
     const maxOut = optionalNumber(env, "CHAT_MAX_OUTPUT_TOKENS", 700);
 
     let vkey = "";
     if (!harness) {
-      vkey = await visitorKey(req.headers.get("cf-connecting-ip") ?? "0.0.0.0", req.headers.get("user-agent") ?? "", day, env.VISITOR_SECRET);
+      vkey = await visitorOf(req, day, env);
       if (inFlight.has(vkey)) return json({ message: "One question at a time. Wait for the answer, then ask again." }, 409);
       inFlight.add(vkey); // checked and taken with no await in between, so two quick taps cannot both pass
     }
     try {
       // 1. Reads only: the visitor's allowance, today's counters, the service state. Over a limit: turned away, nothing written, no model Neurons spent.
       const visitorQuestions = harness ? 0 : (await db.prepare("SELECT questions FROM visitor_days WHERE day_utc = ? AND visitor_hash = ?").bind(day, vkey).first<{ questions: number }>())?.questions ?? 0;
-      if (!harness && visitorQuestions >= perVisitor) return json({ message: MESSAGES.limit(perVisitor, now), live_left: 0 }, 429);
-      const rows = (await db.prepare("SELECT bucket, neurons FROM daily_counters WHERE day_utc = ?").bind(day).all<{ bucket: string; neurons: number }>()).results;
+      const limitBody = () => json({ message: MESSAGES.limit, live_left: 0, back_at: nextReset(now) }, 429);
+      if (!harness && visitorQuestions >= perVisitor) return limitBody();
+      const counters = async () => (await db.prepare("SELECT bucket, neurons FROM daily_counters WHERE day_utc = ?").bind(day).all<{ bucket: string; neurons: number }>()).results;
+      let rows = await counters();
+      const oldest = oldestHold(now), hold = heldAt(now);
+      if (rows.some((r) => r.bucket.startsWith(HELD) && r.bucket < oldest && r.neurons > 0)) {
+        const stale = "day_utc = ?1 AND bucket LIKE 'held:%' AND bucket < ?2";
+        await db.batch([db.prepare(`UPDATE daily_counters SET neurons = MAX(0, neurons - (SELECT COALESCE(SUM(neurons), 0) FROM daily_counters WHERE ${stale})) WHERE day_utc = ?1 AND bucket = 'demo'`).bind(day, oldest), db.prepare(`UPDATE daily_counters SET neurons = 0 WHERE ${stale}`).bind(day, oldest)]);
+        rows = await counters();
+      }
       const used = (b: string) => rows.find((r) => r.bucket === b)?.neurons ?? 0;
-      const st = await state(db, ["standby_since", "paused_day", ...(session ? [`miss:${session}`] : [])]);
-      if (st.get("paused_day") === day) return json({ message: MESSAGES.paused(now), paused: true, reason: "account_quota" }, 503); // the account's allowance is out: no call, no write
-      const own = rows.reduce((s, r) => s + r.neurons, 0);
+      const st = await state(db, ["standby_since", "main_down_until", "paused_day", ...(session ? [`miss:${session}`] : [])]);
+      const pausedBody = (reason: string) => json({ message: MESSAGES.paused, paused: true, reason, back_at: nextReset(now) }, 503);
+      if (st.get("paused_day") === day) return pausedBody("account_quota"); // the account's allowance is out: no call, no write
+      const own = rows.reduce((s, r) => s + (r.bucket.startsWith(HELD) ? 0 : r.neurons), 0);
+      const busyBody = () => json({ message: MESSAGES.busy, busy: true }, 503);
+      /** The demo's total is full: used up, or only waiting for the questions that are being answered now? */
+      const fullBody = async (needed: number) => {
+        const latest = await counters(), n = (b: string) => latest.reduce((s, r) => s + (r.bucket.startsWith(b) ? r.neurons : 0), 0);
+        return kind === "demo" && n(HELD) > 0 && n("demo") - n(HELD) + needed <= cfg.demoCeiling ? busyBody() : pausedBody(kind === "demo" ? "demo_cap" : kind === "check" ? "check_reserve" : "harness_ceiling");
+      };
       let others = 0;
       if (kind !== "demo") {
-        try { others = await (deps.pool ?? createPoolMeter(env as unknown as Record<string, unknown>)).othersUsedToday(day, own); } catch {
-          return json({ message: MESSAGES.paused(now), paused: true, reason: "pool_unknown" }, 503); // the meter fails closed
-        }
+        try { others = await (deps.pool ?? createPoolMeter(env as unknown as Record<string, unknown>)).othersUsedToday(day, own); } catch { return pausedBody("pool_unknown"); } // the meter fails closed
       }
-      let chat = deps.chat;
-      /** The gate for one more attempt, given what this request has already been charged. Null means go ahead. */
-      const refuse = (estimate: number, charged: number): { reason: string } | null => {
-        if (kind === "demo") return used("demo") + charged + estimate > cfg.demoCeiling ? { reason: "demo_cap" } : null;
+      // The backup model answers for a while after the main one failed, so a slow spell does not make every visitor wait for the same failure (finding 20). A scoring run always asks for the main one.
+      const resting = kind !== "harness" && deps.standbyChat !== undefined && (st.get("main_down_until") ?? "") > now.toISOString();
+      let chat = resting ? deps.standbyChat! : deps.chat;
+      /** The gate for one more call, given what this request has already been charged. Null means go ahead. */
+      const refuse = (estimate: number, charged: number): string | null => {
+        if (kind === "demo") return used("demo") + charged + estimate > cfg.demoCeiling ? "demo_cap" : null;
         const g = harnessGate(kind === "check" ? "daily_check" : "run", estimate, cfg, { ownUsedToday: own + charged, harnessUsedToday: used("harness") + (kind === "harness" ? charged : 0), checkUsedToday: used("check") + (kind === "check" ? charged : 0), othersUsedToday: others });
-        return g.ok ? null : { reason: g.reason };
+        return g.ok ? null : g.reason;
       };
-      const pausedBody = (reason: string) => json({ message: MESSAGES.paused(now), paused: true, reason }, 503);
-      // Before any embedding is paid for: would a typical question fit under the cap? (The exact estimate is checked again once the prompt is built.)
-      const early = refuse(estimateNeurons(priceModel(chat.id), TYPICAL_PROMPT_CHARS, maxOut, PRICES), 0);
-      if (early) return pausedBody(early.reason);
+      const full = estimateNeurons(priceModel(chat.id), FULL_PROMPT_CHARS, maxOut, PRICES);
+      const early = refuse(full, 0);
+      if (early) return early === "demo_cap" ? fullBody(full) : pausedBody(early);
 
-      // 2. Find (embedding, keyword list, fusion, re-ranking) and build the prompt.
-      let chunks: Chunk[];
-      try { chunks = await retrieve(question, db); } catch (e) {
-        if (e instanceof QuotaExceeded) return pausedBody("account_quota"); // the model call that follows would fail the same way; nothing written
-        return json({ message: MESSAGES.error }, 502);
+      // 2. Set aside the most a first answer can cost and take one of the visitor's questions, before anything is spent. The reads above can be out of date when many
+      // questions come at once; these two statements cannot. If the write fails, nothing is asked (finding 4). What was not spent is given back in step 4.
+      const bucketCap = kind === "demo" ? cfg.demoCeiling : kind === "check" ? cfg.checkReserve : cfg.harnessCeiling - cfg.checkReserve;
+      let held = 0, charged = 0, modelCost = 0;
+      const giveBack = (neurons: number) => db.prepare("UPDATE daily_counters SET neurons = MAX(0, neurons - ?) WHERE day_utc = ? AND bucket = ?").bind(neurons, day, kind);
+      const returnQuestion = () => db.prepare("UPDATE visitor_days SET questions = questions - 1 WHERE day_utc = ? AND visitor_hash = ? AND questions > 0").bind(day, vkey);
+      const [aside, slot] = await db.batch([setAside(db, day, kind, full, bucketCap), ...(harness ? [] : [take(db, day, vkey, perVisitor), holding(db, day, hold, full)])]);
+      if (!took(aside) || (!harness && !took(slot))) {
+        const undo = [...(took(aside) ? [giveBack(full)] : []), ...(!harness && took(slot) ? [returnQuestion()] : []), ...(harness ? [] : [holding(db, day, hold, -full)])];
+        if (undo.length > 0) await db.batch(undo);
+        return took(aside) ? limitBody() : fullBody(full);
       }
-      const { system, user } = buildPrompt(question, chunks);
-      const promptChars = system.length + user.length;
-      let retrieved = chunks.map((c) => ({ chunk_id: c.id, doc_id: c.doc_id, page: c.page }));
-      const estimate = () => estimateNeurons(priceModel(chat.id), promptChars, maxOut, PRICES);
+      held = full;
 
-      // 3. Answer: one retry for a failed call or an unusable reply; each attempt is gated and charged (SPEC 9).
-      let charged = 0;
-      let usedStandby = false;
-      let result: { raw: ReturnType<typeof parseModelAnswer>; usage: { inputTokens: number; outputTokens: number }; model: string } | null = null;
-      let failure: { reason: string } | "error" | null = null;
-      let quota = false;
-      for (let attempt = 1; attempt <= 2 && !result && !failure; attempt++) {
-        const blocked = refuse(estimate(), charged);
-        if (blocked) { failure = blocked; break; }
-        let reply;
-        try {
-          reply = await chat.chat({ system, messages: [{ role: "user", content: user }], maxOutputTokens: maxOut, temperature: 0, jsonSchema: ANSWER_SCHEMA });
-        } catch (e) {
-          charged += failedCallNeurons(e, priceModel(chat.id), promptChars, maxOut, PRICES);
-          if (e instanceof QuotaExceeded) { quota = true; failure = { reason: "account_quota" }; break; }
-          if (e instanceof ModelGone && deps.standbyChat && !usedStandby) { chat = deps.standbyChat; usedStandby = true; attempt--; continue; }
-          if (e instanceof ModelGone) { failure = "error"; break; }
-          continue;
-        }
-        charged += chatNeurons(priceModel(chat.id), reply.usage, PRICES);
-        try { result = { raw: parseModelAnswer(reply.text), usage: reply.usage, model: chat.id }; } catch (e) {
-          if (!(e instanceof BadOutput)) throw e; // an unusable reply: tried once more
-        }
-      }
-
-      // 3b. Second search (SPEC 3.1 step 5b, p4): the model named a fact the excerpts refer to but do not show (H15: the price page never came up).
-      // Search once more for that phrase and ask once more with the new excerpts added. One extra round at most, gated and charged like the first;
-      // any failure here keeps the first answer, which is a complete answer in itself.
-      let secondSearch: { query: string; added: string[]; kept_first?: string } | null = null;
-      if (result && result.raw.missing && result.raw.status !== "handoff") {
-        const query = result.raw.missing;
-        const keepFirst = (why: string) => { secondSearch = { query, added: [], kept_first: why }; };
-        let more: Chunk[] = [];
-        try { more = await retrieveMore(query, chunks, db); } catch (e) { if (e instanceof QuotaExceeded) quota = true; keepFirst("the second search failed"); }
-        if (more.length > 0 && more.length === chunks.length && !secondSearch) keepFirst("the search found nothing new");
-        if (more.length > chunks.length && !quota) {
-          const next = buildPrompt(question, more, { final: true });
-          const nextChars = next.system.length + next.user.length;
-          if (refuse(estimateNeurons(priceModel(chat.id), nextChars, maxOut, PRICES), charged)) keepFirst("the cap left no room for a second call");
-          else {
-            let reply: Awaited<ReturnType<ChatModel["chat"]>> | undefined;
-            try {
-              reply = await chat.chat({ system: next.system, messages: [{ role: "user", content: next.user }], maxOutputTokens: maxOut, temperature: 0, jsonSchema: ANSWER_SCHEMA });
-            } catch (e) {
-              charged += failedCallNeurons(e, priceModel(chat.id), nextChars, maxOut, PRICES);
-              if (e instanceof QuotaExceeded) quota = true;
-              keepFirst("the second model call failed");
-            }
-            if (reply) {
-              charged += chatNeurons(priceModel(chat.id), reply.usage, PRICES);
-              result.usage = { inputTokens: result.usage.inputTokens + reply.usage.inputTokens, outputTokens: result.usage.outputTokens + reply.usage.outputTokens };
-              try {
-                result.raw = parseModelAnswer(reply.text);
-                secondSearch = { query, added: more.slice(chunks.length).map((c) => c.id) };
-                chunks = more;
-                retrieved = chunks.map((c) => ({ chunk_id: c.id, doc_id: c.doc_id, page: c.page }));
-              } catch (e) { if (!(e instanceof BadOutput)) throw e; keepFirst("the second reply was unusable"); } // the first answer stands
-            }
+      // 3. Find (embedding, keyword list, fusion, re-ranking), then the answer flow. Every model call is gated first and charged after (SPEC 9).
+      const usage = { inputTokens: 0, outputTokens: 0 };
+      let model = chat.id, quota = false, standbyAnswered = false, mainFailed: "gone" | "failed" | null = null;
+      const find = finder(env, (use) => { charged += searchNeurons({ embedder: deps.embedder.id, reranker: deps.reranker.id, ...use }, PRICES); });
+      const call = async ({ system, user }: Prompt, maxTokens = maxOut, schema = ANSWER_SCHEMA, writes = true): Promise<{ text: string }> => {
+        for (;;) {
+          const estimate = estimateNeurons(priceModel(chat.id), system.length + user.length, maxTokens, PRICES);
+          const blocked = refuse(estimate, charged);
+          if (blocked) throw new Refused(blocked);
+          const more = charged + estimate - held;
+          if (more > 0) {
+            if (!took(await setAside(db, day, kind, more, bucketCap).run())) throw new Refused(kind === "demo" ? "demo_cap" : "harness_ceiling");
+            held += more;
+            if (!harness) await holding(db, day, hold, more).run();
+          }
+          try {
+            const reply = await chat.chat({ system, messages: [{ role: "user", content: user }], maxOutputTokens: maxTokens, temperature: 0, jsonSchema: schema });
+            const cost = chatNeurons(priceModel(chat.id), reply.usage, PRICES);
+            charged += cost; modelCost += cost;
+            usage.inputTokens += reply.usage.inputTokens; usage.outputTokens += reply.usage.outputTokens;
+            if (writes) model = chat.id; // the one that wrote the answer, not the one that checked it
+            standbyAnswered = chat === deps.standbyChat;
+            return reply;
+          } catch (e) {
+            const cost = failedCallNeurons(e, priceModel(chat.id), system.length + user.length, maxTokens, PRICES);
+            charged += cost; modelCost += cost;
+            if (e instanceof QuotaExceeded) { quota = true; throw e; }
+            if (e instanceof BadOutput) throw e; // an empty reply: the flow tries once more
+            const gone = e instanceof ModelGone;
+            // The main model is switched off, or it failed or was too slow: the next try goes to the backup. A scoring run changes model only when its own is gone.
+            if (deps.standbyChat && chat !== deps.standbyChat && (gone || kind !== "harness")) { mainFailed = gone ? "gone" : "failed"; chat = deps.standbyChat; if (gone) continue; }
+            throw gone ? e : new CallFailed(e instanceof Error ? e.message : String(e));
           }
         }
+      };
+      let result: FlowResult | null = null, refusedFor: string | null = null;
+      try {
+        const all = await passages(env, question);
+        result = await answerFlow(question, await findChunks(question, all, find), { call: (p) => call(p), ...(env.SECOND_CHECK === "on" ? { check: (p: Prompt) => call(p, CHECK_MAX_TOKENS, CHECK_SCHEMA, false) } : {}), today: now, more: (phrase, have) => findMore(phrase, have, all, find), pages: (c) => pagesFor(db, c), contacts: [...company.contacts, ...(env.COMPANY_CONTACTS ?? "").split(",").map((x) => x.trim()).filter(Boolean)] });
+      } catch (e) {
+        if (e instanceof QuotaExceeded) { quota = true; refusedFor = "account_quota"; }
+        else if (e instanceof Refused) refusedFor = e.reason;
+        else console.error("the question got no answer", e);
       }
 
-      // 4. Write once, after the call: counters, the visitor's count (a call that spent Neurons counts, answered or not), the log, the state.
-      const writes: D1PreparedStatement[] = [];
-      if (charged > 0 || result) writes.push(db.prepare("INSERT INTO daily_counters (day_utc, bucket, neurons, questions) VALUES (?, ?, ?, ?) ON CONFLICT(day_utc, bucket) DO UPDATE SET neurons = neurons + excluded.neurons, questions = questions + excluded.questions").bind(day, kind, charged, result ? 1 : 0));
-      if (!harness && (charged > 0 || result)) writes.push(db.prepare("INSERT INTO visitor_days (day_utc, visitor_hash, questions) VALUES (?, ?, 1) ON CONFLICT(day_utc, visitor_hash) DO UPDATE SET questions = questions + 1").bind(day, vkey));
+      // 4. Write once: settle the counter to what was spent, the log, the state. A question that cost nothing and got no answer goes back to the visitor.
+      const writes: D1PreparedStatement[] = [db.prepare("UPDATE daily_counters SET neurons = MAX(0, neurons + ?), questions = questions + ? WHERE day_utc = ? AND bucket = ?").bind(charged - held, result ? 1 : 0, day, kind), ...(harness ? [] : [holding(db, day, hold, -held)])];
+      // No answer, no question used: a model that never replied is our fault, not the visitor's (retest row 44). The day's total still counts what it may have cost.
+      if (!harness && !result && (refusedFor !== null || modelCost === 0 || took(await take(db, day, `failed:${vkey}`, MAX_FAILED_FREE).run()))) writes.push(returnQuestion());
       if (quota) writes.push(setState(db, "paused_day", day, now));
-      if (usedStandby && !st.has("standby_since")) writes.push(setState(db, "standby_since", day, now));
-      if (!usedStandby && result && st.has("standby_since")) writes.push(db.prepare("DELETE FROM service_state WHERE key = 'standby_since'"));
+      if (standbyAnswered && !st.has("standby_since")) writes.push(setState(db, "standby_since", day, now));
+      if (standbyAnswered && mainFailed) writes.push(setState(db, "main_down_until", new Date(now.getTime() + (mainFailed === "gone" ? MAIN_GONE_MS : MAIN_FAILED_MS)).toISOString(), now));
+      if (result && !standbyAnswered && st.has("standby_since")) writes.push(db.prepare("DELETE FROM service_state WHERE key IN ('standby_since', 'main_down_until')"));
       if (!result) {
-        if (writes.length > 0) await db.batch(writes);
-        if (failure && failure !== "error") return pausedBody(failure.reason);
-        return json({ message: MESSAGES.error }, 502);
+        await db.batch(writes);
+        return refusedFor ? (refusedFor === "demo_cap" ? fullBody(full) : pausedBody(refusedFor)) : json({ message: MESSAGES.error }, 502);
       }
 
-      const verified = verifyAnswer(result.raw, chunks, await pagesFor(db, chunks));
+      const { answer: verified, chunks, second: secondSearch, retry } = result;
       const requestId = crypto.randomUUID();
       const sources = [...new Map(verified.parts.flatMap((p) => p.citations).map((c) => [`${c.doc_id}:${c.page}`, { doc_id: c.doc_id, page: c.page }])).values()];
       const latency = Date.now() - started;
       writes.push(db.prepare("INSERT INTO answer_log (request_id, time_utc, caller, question, status, sources, retrieved_chunk_ids, input_tokens, output_tokens, neurons, model, latency_ms) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
-        .bind(requestId, now.toISOString(), kind === "demo" ? "visitor" : kind, question, verified.status, JSON.stringify(sources), JSON.stringify(chunks.map((c) => c.id)), result.usage.inputTokens, result.usage.outputTokens, charged, result.model, latency));
+        .bind(requestId, now.toISOString(), kind === "demo" ? "visitor" : kind, question, verified.status, JSON.stringify(sources), JSON.stringify(chunks.map((c) => c.id)), usage.inputTokens, usage.outputTokens, charged, model, latency));
 
       // Two misses in a row offer a person (3.2): the session's counter is kept in service_state, for visitors only.
       const missKey = `miss:${session}`;
       const miss: Miss | null = session && st.has(missKey) ? JSON.parse(st.get(missKey)!) : null;
       let message: string | undefined;
-      let card: HandOffCard | null = null;
-      if (verified.status === "not_in_documents") {
+      let card: NewCard | null = null, safety: ReturnType<typeof safetyLine> | null = null;
+      if (verified.status === "not_in_documents" || verified.status === "unchecked") {
+        message = verified.status === "unchecked" ? MESSAGES.unchecked : MESSAGES.notInDocuments;
         if (session) {
-          const next: Miss = { count: (miss?.count ?? 0) + 1, conversation: [...(miss?.conversation ?? []), { role: "user", text: question }, { role: "assistant", text: MESSAGES.notInDocuments }], pages: [...new Set([...(miss?.pages ?? []), ...chunks.map(pageRef)])] };
+          const next: Miss = { count: (miss?.count ?? 0) + 1, conversation: [...(miss?.conversation ?? []), { role: "user", text: question }, { role: "assistant", text: message }], pages: [...new Set([...(miss?.pages ?? []), ...chunks.map(pageRef)])] };
           writes.push(setState(db, missKey, JSON.stringify(next), now));
         }
-        message = MESSAGES.notInDocuments;
       } else if (miss) writes.push(db.prepare("DELETE FROM service_state WHERE key = ?").bind(missKey));
       if (verified.status === "handoff") {
-        const asked = /\b(talk|speak|chat|connect)\b.*\b(person|human|someone|somebody|agent|staff|representative|manager)\b|\b(real|live) (person|human|agent)\b|\bhuman\b/i.test(question);
-        card = { id: crypto.randomUUID(), session_id: session ?? "", time_utc: now.toISOString(), reason: asked ? "asked" : "listed_topic", conversation: [{ role: "user", text: question }, { role: "assistant", text: MESSAGES.handoff }], pages_consulted: [...new Set(chunks.map(pageRef))] };
-        message = MESSAGES.handoff;
+        const reason: CardReason = verified.reason === "flood" ? "danger" : verified.reason && verified.reason !== "other" ? verified.reason : WANTS_PERSON.test(question) ? "asked" : "listed_topic";
+        message = HANDOFF_LINES[reason];
+        if (reason === "danger") safety = safetyLine(verified.reason === "flood" ? "flood" : "danger", question);
+        card = { session_id: session ?? "", time_utc: now.toISOString(), reason, conversation: [{ role: "user", text: question }, { role: "assistant", text: safety ? `${safety.text} ${message}` : message }], pages_consulted: [...new Set([...(safety ? [pageRef(safety)] : []), ...chunks.map(pageRef)])] };
       }
+      // The last exchange of this browser session, one row each, so "Talk to a person" can send the answer with the question (finding 13). Deleted with the rest after 30 days.
+      if (session && !card) writes.push(setState(db, `last:${session}`, JSON.stringify({ request_id: requestId, conversation: [{ role: "user", text: question }, { role: "assistant", text: message ?? verified.parts.map((p) => p.text).join("\n") }], pages: sources.map(pageRef) } satisfies Last), now));
       await db.batch(writes);
       // A card is kept and delivered only for a visitor's own session. A harness run or the daily check must never page a real helpdesk.
-      if (card && session) await deliver(env, db, card);
+      const passed = card && session ? (await deliver(env, db, card, ctx)) !== null : false;
+      if (card && session && !passed && !safety) return json({ message: MESSAGES.error }, 502); // nothing may say "passed on" when it was not
 
       return json({
-        request_id: requestId, status: verified.status, parts: verified.parts, message, model: result.model,
-        usage: result.usage, neurons: charged, latency_ms: latency, dropped: verified.dropped,
-        ...(harness ? { retrieved, ...(secondSearch ? { second_search: secondSearch } : {}) } : { live_left: Math.max(0, perVisitor - visitorQuestions - 1) }),
+        request_id: requestId, status: verified.status, parts: verified.parts, message: (safety || (card && !session && !harness)) && !passed ? undefined : message, model,
+        usage, neurons: charged, latency_ms: latency, dropped: verified.dropped,
+        ...(verified.partial ? { partial: true } : {}),
+        ...(verified.status === "not_in_documents" || verified.status === "unchecked" ? { nearest: nearestPages(chunks) } : {}),
+        ...(card ? { reason: card.reason } : {}),
+        ...(safety ? { safety } : maybe ? { safety: safetyLine(maybe, question) } : restsOnDanger(verified.parts) ? { safety: safetyLine("danger", question) } : {}), ...(safety || (card && !harness) ? { handed_off: passed } : {}),
+        ...(harness ? { retrieved: chunks.map((c) => ({ chunk_id: c.id, doc_id: c.doc_id, page: c.page })), ...(secondSearch ? { second_search: secondSearch } : {}), ...(retry ? { retry } : {}) } : { live_left: Math.max(0, perVisitor - visitorQuestions - 1) }),
       });
     } finally {
       if (vkey) inFlight.delete(vkey);
     }
+    }
   }
 
-  /** Hands a card to every outlet that is switched on. The inbox is always on; a failing outlet is logged, never shown to the visitor (the answer is already saved). */
-  async function deliver(env: AppEnv, db: D1Database, card: HandOffCard): Promise<void> {
-    for (const o of outlets(env, db)) { try { await o.deliver(card); } catch (e) { console.error(`hand-off outlet ${o.name} failed`, e); } }
+  /** Danger, spotted by plain code: the company's safety line, then an urgent card. The line must reach the visitor whatever else is broken, so nothing after it can fail the reply. */
+  async function dangerReply(req: Request, env: AppEnv, ctx: Later | undefined, q: { question: string; kind: string; session: string | null; danger: Danger; now: Date; started: number }): Promise<Response> {
+    const safety = safetyLine(q.danger, q.question), requestId = crypto.randomUUID(), at = q.now.toISOString();
+    let handedOff = false;
+    // The visitor waits three seconds at most for the card to be stored: the line matters more.
+    try { await withTimeout((async () => {
+      const db = env.DB;
+      // Past the day's card limits nothing is stored, the log included, so this path cannot be used to fill the table.
+      const card: NewCard | null = q.session ? { session_id: q.session, time_utc: at, reason: "danger", conversation: [{ role: "user", text: q.question }, { role: "assistant", text: `${safety.text} ${HANDOFF_LINES.danger}` }], pages_consulted: [pageRef(safety)] } : null;
+      // The same report again: the team has it already, so it is passed on, and it takes nothing from the limit.
+      if (card && await cardKept(db, await cardId(card))) { handedOff = true; return; }
+      const allowed = q.kind !== "demo" || await cardAllowed(req, env, q.session ?? "no-session", q.now, "cards-urgent");
+      if (allowed) {
+        await db.prepare("INSERT INTO answer_log (request_id, time_utc, caller, question, status, sources, retrieved_chunk_ids, input_tokens, output_tokens, neurons, model, latency_ms) VALUES (?,?,?,?,'handoff',?,'[]',0,0,0,'none',?)")
+          .bind(requestId, at, q.kind === "demo" ? "visitor" : q.kind, q.question, JSON.stringify([{ doc_id: safety.doc_id, page: safety.page }]), Date.now() - q.started).run();
+        if (card) handedOff = (await deliver(env, db, card, ctx)) !== null;
+      }
+    })(), DANGER_CARD_TIMEOUT_MS, "storing the danger card"); } catch (e) { console.error("the danger card was not stored", e); }
+    return json({ request_id: requestId, status: "handoff", reason: "danger", safety, handed_off: handedOff, parts: [], message: handedOff ? HANDOFF_LINES.danger : undefined, model: "none", usage: { inputTokens: 0, outputTokens: 0 }, neurons: 0, latency_ms: Date.now() - q.started, dropped: 0, ...(q.kind === "demo" ? {} : { retrieved: [] }) });
   }
 
-  function outlets(env: AppEnv, db: D1Database) {
-    const store = { save: async (c: HandOffCard) => { await db.prepare("INSERT INTO hand_offs (id, session_id, time_utc, reason, conversation, pages_consulted) VALUES (?,?,?,?,?,?)").bind(c.id, c.session_id, c.time_utc, c.reason, JSON.stringify(c.conversation), JSON.stringify(c.pages_consulted)).run(); } };
+  /** May this visitor leave one more card? Three counters, each one atomic statement: per session, per visitor and for everyone together, per day (finding 4). Urgent cards and the saved examples have totals of their own, so neither can be crowded out by the other (retest row 42). An urgent card also has its own two smaller counters: ten ordinary hand-offs must not use up a visitor's danger report. */
+  async function cardAllowed(req: Request, env: AppEnv, session: string, now: Date, total: "cards-all" | "cards-urgent" | "cards-example" = "cards-all"): Promise<boolean> {
+    const day = dayUtc(now);
+    const own = total === "cards-urgent" ? total : "cards";
+    for (const [key, cap] of [[`${own}-s:${session}`, MAX_CARDS_PER_SESSION], [`${own}-v:${await visitorOf(req, day, env)}`, MAX_CARDS_PER_VISITOR_DAY], [total, optionalNumber(env, "HANDOFF_DAILY_CAP", MAX_CARDS_PER_DAY)]] as const) {
+      if (!took(await take(env.DB, day, key, cap).run())) return false;
+    }
+    return true;
+  }
+
+  /**
+   * Hands a card to every outlet that is switched on, and says whether the inbox has it: that is what "passed on" rests on. The email and the webhook go out after the reply,
+   * so a slow one never holds back a safety line; one that fails is logged, and the card is still in the inbox.
+   */
+  async function deliver(env: AppEnv, db: D1Database, fields: NewCard, ctx?: Later): Promise<HandOffCard | null> {
+    const card: HandOffCard = { id: await cardId(fields), ...fields };
+    if (await cardKept(db, card.id)) return card; // the same hand-off sent twice is one card, and the team hears of it once
+    let again = false; // two taps at the same moment: the second finds the first one's card
+    const send = async (o: HandOffOutlet) => { try { await withTimeout(o.deliver(card), OUTLET_TIMEOUT_MS, o.name); return true; } catch (e) { console.error(`hand-off outlet ${o.name} failed`, e); return false; } };
+    const [inbox, ...others] = outlets(env, db, () => { again = true; }), stored = await send(inbox!), rest = Promise.all(again ? [] : others.map(send));
+    if (ctx) ctx.waitUntil(rest); else await rest;
+    return stored ? card : null;
+  }
+  const cardKept = async (db: D1Database, id: string): Promise<boolean> => (await db.prepare("SELECT id FROM hand_offs WHERE id = ?").bind(id).first()) !== null;
+
+  function outlets(env: AppEnv, db: D1Database, onSecond: () => void) {
+    const store = { save: async (c: HandOffCard) => { const r = await db.prepare("INSERT INTO hand_offs (id, session_id, time_utc, reason, conversation, pages_consulted) VALUES (?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING").bind(c.id, c.session_id, c.time_utc, c.reason, JSON.stringify(c.conversation), JSON.stringify(c.pages_consulted)).run(); if (!took(r)) onSecond(); } };
     const wanted = ["inbox", ...(env.HANDOFF_OUTLETS ?? "inbox").split(",").map((s) => s.trim()).filter((s) => s && s !== "inbox")];
+    const mail = env.EMAIL, to = env.HANDOFF_EMAIL_TO, from = env.HANDOFF_EMAIL_FROM;
+    const email = mail && to && from ? { send: async (m: unknown) => { await mail.send(m); }, to, from } : undefined;
     const made: ReturnType<typeof createOutlets> = [];
     for (const name of wanted) {
-      try { made.push(...createOutlets({ outlets: [name], webhookUrl: env.HANDOFF_WEBHOOK_URL }, { store })); } catch (e) { console.error(`hand-off outlet ${name} is switched on but not set up`, e); }
+      try { made.push(...createOutlets({ outlets: [name], webhookUrl: env.HANDOFF_WEBHOOK_URL, email }, { store })); } catch (e) { console.error(`hand-off outlet ${name} is switched on but not set up`, e); }
     }
     return made;
   }
 
-  async function route(req: Request, env: AppEnv): Promise<Response> {
+  /** The saved answers were written for one set of documents. When a quote is no longer on its page, the saved answers go, and the ones that found nothing with them; asking for a person stays. */
+  async function examplesThatHold(db: D1Database): Promise<ExampleGroup[]> {
+    const cites = EXAMPLE_GROUPS.flatMap((g) => g.items).flatMap((i) => i.saved.parts).flatMap((p) => p.citations);
+    try {
+      const pages = new Map((await pagesFor(db, cites as unknown as Chunk[])).map((p) => [`${p.doc_id}:${p.page}`, p.text]));
+      if (cites.every((c) => quoteAppearsOnPage(c.quote, pages.get(`${c.doc_id}:${c.page}`) ?? ""))) return EXAMPLE_GROUPS;
+    } catch (e) { console.error("the examples could not be checked", e); return EXAMPLE_GROUPS; }
+    return EXAMPLE_GROUPS.filter((g) => g.items.every((i) => i.saved.status === "handoff"));
+  }
+
+  async function route(req: Request, env: AppEnv, ctx?: Later): Promise<Response> {
     const url = new URL(req.url);
     const path = url.pathname;
     const db = env.DB;
@@ -312,7 +459,15 @@ export function createApp(deps: Deps): { fetch(req: Request, env: AppEnv): Promi
     const harness = authorised(req, env);
     const needKey = () => (harness ? null : json({ message: "This needs the harness key." }, 401));
 
-    if (req.method === "POST" && path === "/api/ask") return ask(req, env);
+    if (req.method === "POST" && (path === "/api/ask" || path === "/api/handoff" || path === "/api/safety") && !harness && !fromOwnPage(req)) return json({ message: "Questions come from the demo's own page." }, 403);
+    if (req.method === "POST" && path === "/api/ask") return ask(req, env, ctx);
+
+    // The page asks this beside every question, so the safety line shows at once and does not wait for the answer. No model, no database, nothing counted or stored.
+    if (req.method === "POST" && path === "/api/safety") {
+      const { question } = (await readJson<{ question?: unknown }>(req)) ?? {};
+      const danger = typeof question === "string" && question.length <= 300 ? maybeDanger(question) : null;
+      return json({ safety: danger ? safetyLine(danger, question as string) : null });
+    }
 
     if (req.method === "POST" && path === "/api/retrieve") {
       const no = needKey(); if (no) return no;
@@ -322,17 +477,18 @@ export function createApp(deps: Deps): { fetch(req: Request, env: AppEnv): Promi
       let second = false, chunks: Chunk[];
       if (more !== undefined) {
         if (typeof more !== "string" || more.trim() === "" || !Array.isArray(have) || have.some((x) => typeof x !== "string")) return json({ message: "A second search needs a phrase (more) and the first chunk ids (have)." }, 400);
-        const all = await allChunks(db);
+        const all = await passages(env, question);
         const byId = new Map(all.map((c) => [c.id, c]));
         const first = (have as string[]).map((id) => byId.get(id)).filter((c): c is Chunk => c !== undefined);
-        chunks = await findMore(more.replace(/\s+/g, " ").trim().slice(0, 120), first, all, deps);
+        chunks = await findMore(more.replace(/\s+/g, " ").trim().slice(0, 200), first, all, finder(env));
         second = true;
-      } else chunks = await retrieve(question, db);
+      } else chunks = await findChunks(question, await passages(env, question), finder(env));
       // The same 6 chunks and the same prompt the answer path builds, plus the page text the verify step reads: a working-model run (SPEC 7.4)
       // sends this prompt to its own model on the Mac and checks the reply with the same verify module. Harness key only; nothing is written.
       return json({
         retrieved: chunks.map((c) => ({ chunk_id: c.id, doc_id: c.doc_id, page: c.page })),
-        prompt: { version: PROMPT_VERSION, ...buildPrompt(question, chunks, { final: second }) },
+        prompt: { version: PROMPT_VERSION, ...buildPrompt(question, chunks, { final: second, today: now }) },
+        today: now.toISOString(), second_check: env.SECOND_CHECK === "on",
         chunks,
         pages: await pagesFor(db, chunks),
       });
@@ -346,18 +502,19 @@ export function createApp(deps: Deps): { fetch(req: Request, env: AppEnv): Promi
       return json({ ...r, sources: JSON.parse(r.sources as string), retrieved_chunk_ids: JSON.parse(r.retrieved_chunk_ids as string) });
     }
 
-    if (req.method === "GET" && path === "/api/examples") return json({ groups: EXAMPLE_GROUPS });
+    if (req.method === "GET" && path === "/api/examples") return json({ groups: await examplesThatHold(db) });
 
     if (req.method === "GET" && path === "/api/status") {
       const day = dayUtc(now);
       const st = await state(db, ["standby_since", "paused_day", "checked_at", "check_ok"]);
-      const demoUsed = (await db.prepare("SELECT neurons FROM daily_counters WHERE day_utc = ? AND bucket = 'demo'").bind(day).first<{ neurons: number }>())?.neurons ?? 0;
-      // The same rule as the ask path: paused when the next typical question would not fit under the demo's ceiling.
-      const paused = st.get("paused_day") === day || demoUsed + estimateNeurons(priceModel(deps.chat.id), TYPICAL_PROMPT_CHARS, optionalNumber(env, "CHAT_MAX_OUTPUT_TOKENS", 700), PRICES) > needNumber(env, "DEMO_DAILY_NEURON_CAP");
+      // What is set aside for questions being answered now is not used up.
+      const demoUsed = (await db.prepare("SELECT COALESCE(SUM(CASE bucket WHEN 'demo' THEN neurons ELSE -neurons END), 0) AS neurons FROM daily_counters WHERE day_utc = ? AND (bucket = 'demo' OR bucket LIKE 'held:%')").bind(day).first<{ neurons: number }>())?.neurons ?? 0;
+      // The same rule as the ask path: paused when the next question would not fit under the demo's ceiling.
+      const paused = st.get("paused_day") === day || demoUsed + estimateNeurons(priceModel(deps.chat.id), FULL_PROMPT_CHARS, optionalNumber(env, "CHAT_MAX_OUTPUT_TOKENS", 700), PRICES) > needNumber(env, "DEMO_DAILY_NEURON_CAP");
       // This visitor's live questions left today (read only: nothing is written, and the visitor's key is the same keyed hash as on the ask path).
-      const vkey = await visitorKey(req.headers.get("cf-connecting-ip") ?? "0.0.0.0", req.headers.get("user-agent") ?? "", day, env.VISITOR_SECRET);
+      const vkey = await visitorOf(req, day, env);
       const asked = (await db.prepare("SELECT questions FROM visitor_days WHERE day_utc = ? AND visitor_hash = ?").bind(day, vkey).first<{ questions: number }>())?.questions ?? 0;
-      return json({ state: paused ? "paused" : st.has("standby_since") ? "standby" : "ok", standby_since: st.get("standby_since") ?? null, checked_at: st.get("checked_at") ?? null, check_ok: st.has("check_ok") ? st.get("check_ok") === "true" : null, live_left: Math.max(0, needNumber(env, "VISITOR_DAILY_QUESTIONS") - asked) });
+      return json({ state: paused ? "paused" : st.has("standby_since") ? "standby" : "ok", back_at: nextReset(now), standby_since: st.get("standby_since") ?? null, checked_at: st.get("checked_at") ?? null, check_ok: st.has("check_ok") ? st.get("check_ok") === "true" : null, live_left: Math.max(0, needNumber(env, "VISITOR_DAILY_QUESTIONS") - asked) });
     }
 
     if (req.method === "POST" && path === "/api/check-result") {
@@ -369,34 +526,41 @@ export function createApp(deps: Deps): { fetch(req: Request, env: AppEnv): Promi
     }
 
     if (req.method === "POST" && path === "/api/handoff") {
-      const b = await readJson<{ session_id?: unknown; example_id?: unknown; question?: unknown }>(req);
+      const b = await readJson<{ session_id?: unknown; example_id?: unknown; question?: unknown; request_id?: unknown }>(req);
       if (!b) return json({ message: "The request is not valid JSON." }, 400);
       const session = typeof b.session_id === "string" && SESSION_ID.test(b.session_id) ? b.session_id : "";
       // A saved hand-off example (SPEC 3.1 step 2), or the visitor's own typed question handed to a person ("Talk to a person" after a miss): no model call, no Neurons;
       // the card is the visitor's own. Only the two saved hand-off examples can make an example card; a typed question is kept in the visitor's own words.
-      const example = typeof b.example_id === "string" ? EXAMPLE_GROUPS.flatMap((g) => g.items).find((x) => x.id === b.example_id && x.saved.status === "handoff") : undefined;
+      const known = typeof b.example_id === "string" ? EXAMPLE_GROUPS.flatMap((g) => g.items).find((x) => x.id === b.example_id) : undefined;
+      const example = known?.saved.status === "handoff" ? known : undefined;
       const typed = typeof b.question === "string" ? b.question.trim() : "";
       if (!example && typeof b.question === "string" && (typed === "" || typed.length > 300)) return json({ message: "The question must be between 1 and 300 characters." }, 400);
       if (example || typed) {
         if (!session) return json({ message: "A person is offered after two questions in a row that are not in the documents." }, 409);
-        // Two counters, each one atomic statement (a count-then-insert let parallel requests and fresh session ids through): per session, and per visitor per day.
-        const day = dayUtc(now);
-        const vkey = await visitorKey(req.headers.get("cf-connecting-ip") ?? "0.0.0.0", req.headers.get("user-agent") ?? "", day, env.VISITOR_SECRET);
-        const take = async (key: string, cap: number) => ((await db.prepare("INSERT INTO visitor_days (day_utc, visitor_hash, questions) VALUES (?, ?, 1) ON CONFLICT(day_utc, visitor_hash) DO UPDATE SET questions = questions + 1 WHERE questions < ?").bind(day, key, cap).run()).meta.changes ?? 0) > 0;
-        if (!(await take(`cards-s:${session}`, MAX_CARDS_PER_SESSION)) || !(await take(`cards-v:${vkey}`, MAX_CARDS_PER_VISITOR_DAY))) return json({ message: "That is enough hand-offs for today. Questions still work." }, 429);
-        const asked = example ? example.id === "ex-talk-person" : true;
-        const conversation: HandOffCard["conversation"] = [{ role: "user", text: example ? example.question : typed }, { role: "assistant", text: MESSAGES.handoff }];
-        const saved: HandOffCard = { id: crypto.randomUUID(), session_id: session, time_utc: now.toISOString(), reason: asked ? "asked" : "listed_topic", conversation, pages_consulted: [] };
-        await deliver(env, db, saved);
-        return json({ card: saved });
+        // Only a question that was really asked here, or an example, can be handed over: the log knows it by its number (retest row 42).
+        const asked = example || known || (typeof b.request_id === "string" && (await db.prepare("SELECT question FROM answer_log WHERE request_id = ? AND caller = 'visitor'").bind(b.request_id).first<{ question: string }>())?.question === typed);
+        if (!asked) return json({ message: "Ask your question first. Then you can pass it to a person." }, 409);
+        const reason: CardReason = example?.saved.reason ?? "asked", message = HANDOFF_LINES[reason];
+        // What the assistant had answered goes with the question, always in the server's own copy: the text is never taken from the browser.
+        const last = !example && typeof b.request_id === "string" ? (JSON.parse((await state(db, [`last:${session}`])).get(`last:${session}`) ?? "null") as Last | null) : null;
+        const before: Omit<Last, "request_id"> | null = last && last.request_id === b.request_id ? last
+          : !example && known ? { conversation: [{ role: "user", text: known.question }, { role: "assistant", text: known.saved.message ?? known.saved.parts.map((p) => p.text).join("\n") }], pages: [...new Set(known.saved.parts.flatMap((p) => p.citations).map(pageRef))] } : null;
+        const conversation: HandOffCard["conversation"] = [...(before?.conversation ?? [{ role: "user", text: example ? example.question : typed }]), { role: "assistant", text: message }];
+        const fresh: NewCard = { session_id: session, time_utc: now.toISOString(), reason, conversation, pages_consulted: before?.pages ?? [] };
+        if (!(await cardKept(db, await cardId(fresh))) && !(await cardAllowed(req, env, session, now, known ? "cards-example" : "cards-all"))) return json({ message: "That is enough hand-offs for today. Questions still work." }, 429);
+        const saved = await deliver(env, db, fresh, ctx);
+        if (!saved) return json({ message: MESSAGES.error }, 502);
+        return json({ message, card: saved });
       }
       const raw = session ? (await state(db, [`miss:${session}`])).get(`miss:${session}`) : undefined;
       const miss: Miss | null = raw ? JSON.parse(raw) : null;
       if (!miss || miss.count < 2) return json({ message: "A person is offered after two questions in a row that are not in the documents." }, 409);
-      const card: HandOffCard = { id: crypto.randomUUID(), session_id: session, time_utc: now.toISOString(), reason: "repeated_not_found", conversation: miss.conversation, pages_consulted: miss.pages };
-      await deliver(env, db, card);
+      if (!(await cardAllowed(req, env, session, now))) return json({ message: "That is enough hand-offs for today. Questions still work." }, 429);
+      const fresh: NewCard = { session_id: session, time_utc: now.toISOString(), reason: "repeated_not_found", conversation: miss.conversation, pages_consulted: miss.pages };
+      const card = await deliver(env, db, fresh, ctx);
+      if (!card) return json({ message: MESSAGES.error }, 502); // the offer stays open
       await db.prepare("DELETE FROM service_state WHERE key = ?").bind(`miss:${session}`).run();
-      return json({ card });
+      return json({ message: HANDOFF_LINES.repeated_not_found, card });
     }
 
     if (req.method === "GET" && path === "/api/handoffs") {
@@ -412,18 +576,33 @@ export function createApp(deps: Deps): { fetch(req: Request, env: AppEnv): Promi
       return json(await purgeExpired(db, now));
     }
 
+    const doc = /^\/api\/admin\/documents(?:\/(\d{1,6}))?$/.exec(path);
+    if (doc && env.LOAD_DOCUMENTS === "on") {
+      const no = needKey(); if (no) return no;
+      const id = Number(doc[1]), stores = { db, embedder: deps.embedder, store: deps.store };
+      if (req.method === "GET" && !doc[1]) return json({ documents: await loadedDocuments(db) });
+      if (req.method === "DELETE" && id > 0) return json(await removeDocument(id, stores));
+      if (req.method === "PUT" && id > 0) {
+        const { pages } = ((await req.json().catch(() => null)) ?? {}) as { pages?: unknown };
+        if (!Array.isArray(pages) || pages.length === 0 || pages.some((p) => typeof p !== "string") || !pages.some((p) => p.trim())) return json({ message: "The text of its pages is needed, in order." }, 400);
+        if (tooLarge(pages)) return json({ message: "This document has too much text for one. Split it in two." }, 413);
+        return json(await putDocument(id, pages, stores));
+      }
+    }
+
     if (path.startsWith("/api/")) return json({ message: "No such route." }, 404);
     if (/^\/case-study\/?$/.test(path)) return new Response(null, { status: 301, headers: { location: CASE_STUDY_URL } });
     if (!env.ASSETS) return new Response("Not found", { status: 404 });
     // A path with a file extension is a file: the asset store answers, and a missing one is a plain 404. Any other path is a page of the app.
     if ((req.method === "GET" || req.method === "HEAD") && !/\.[A-Za-z0-9]+$/.test(path)) {
       const shell = await env.ASSETS.fetch(new Request(new URL("/", req.url), { headers: req.headers }));
-      return new Response(shell.body, { status: PAGE_ROUTE.test(path) ? shell.status : 404, headers: shell.headers });
+      const headers = new Headers(shell.headers);
+      headers.set("cache-control", PAGE_CACHE);
+      return new Response(shell.body, { status: PAGE_ROUTE.test(path) ? shell.status : 404, headers });
     }
     return env.ASSETS.fetch(req);
   }
 
-  return { fetch: (req, env) => route(req, env).catch((e) => { console.error(e); return json({ message: MESSAGES.error }, 500); }) };
+  return { fetch: async (req, env, ctx) => withSecurityHeaders(await route(req, env, ctx).catch((e) => { console.error(e); return json({ message: MESSAGES.error }, 500); })) };
 }
 
-export type { Status };

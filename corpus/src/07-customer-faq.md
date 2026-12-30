@@ -1,6 +1,8 @@
 ---
 id: 7
 title: Customer FAQ
+applies_to: visits and repairs from 1 January 2026
+applies_from: 2026-01-01
 audience: customers
 version: 1
 pages: 2

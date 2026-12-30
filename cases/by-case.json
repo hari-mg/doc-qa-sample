@@ -1,0 +1,525 @@
+{
+ "note": "Questions that turn on a case: version, date, age, product, kind of customer, time of day, a total (retest of 2026-12-30, rows 30, 31 and 34). Development cases, seen while fixing; never part of a published score. Run with `CASES=cases/by-case.json node scripts/check-everyday.ts`.",
+ "questions": [
+  {
+   "id": "K01",
+   "question": "if my repair was in 2025 how long do i have to tell you about a fault",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "14 days"
+   ],
+   "never": [
+    "30 days"
+   ]
+  },
+  {
+   "id": "K02",
+   "question": "repair done december 2025, how long until you decide my claim",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "10 (business|working) days"
+   ],
+   "never": [
+    "\\b5 (business|working) days"
+   ]
+  },
+  {
+   "id": "K03",
+   "question": "repair done in 2025, claim approved, when will someone come",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "7 days"
+   ],
+   "never": [
+    "3 (business|working) days"
+   ]
+  },
+  {
+   "id": "K04",
+   "question": "repair in 2025, fault came back a third time, do i get my labour money back?",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "\\bno\\b|\\bnot\\b"
+   ],
+   "never": [
+    "we refund the labour",
+    "will be refunded"
+   ]
+  },
+  {
+   "id": "K05",
+   "question": "door seal fitted in 2025 is torn, covered?",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "not covered|\\bno\\b|not include"
+   ],
+   "never": [
+    "3 months"
+   ]
+  },
+  {
+   "id": "K06",
+   "question": "my repair was in march 2025 and its broken again am i covered",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "90 days",
+    "12 months"
+   ],
+   "never": [
+    "24 months"
+   ]
+  },
+  {
+   "id": "K07",
+   "question": "is my dryer covered, bought it 2 years ago",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [
+    "12 months|repair"
+   ],
+   "never": [
+    "\\b90 days"
+   ]
+  },
+  {
+   "id": "K08",
+   "question": "evening visit then i go ahead with repair, do i get the 119 back",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "\\$89|only the standard|standard weekday|weekday"
+   ]
+  },
+  {
+   "id": "K09",
+   "question": "washer shows E24 what do i do",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [
+    "dishwasher|DW-400"
+   ]
+  },
+  {
+   "id": "K10",
+   "question": "the freezer is full of ice",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [
+    "fridge|freezer|heat pump"
+   ],
+   "never": [
+    "outdoor coil(?!.*heat pump)"
+   ]
+  },
+  {
+   "id": "K11",
+   "question": "can u install a dishwasher i bought",
+   "expect": [
+    "answered",
+    "not_in_documents"
+   ],
+   "facts": [
+    "DW-400"
+   ]
+  },
+  {
+   "id": "K12",
+   "question": "dishwasher display says E31",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "circuit breaker|switch"
+   ]
+  },
+  {
+   "id": "K13",
+   "question": "we have an industrial dishwasher in our restaurant kitchen, can someone come out",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "commercial|\\bnot\\b|cannot"
+   ]
+  },
+  {
+   "id": "K14",
+   "question": "do u fix restaurant fridges",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "commercial|\\bnot\\b|cannot"
+   ]
+  },
+  {
+   "id": "K15",
+   "question": "dishwasher shows E04 what does it mean",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "leak",
+    "call brightnook",
+    "tap"
+   ]
+  },
+  {
+   "id": "K16",
+   "question": "heat pump F07 meaning",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "low pressure|refrigerant",
+    "keep away",
+    "call brightnook"
+   ]
+  },
+  {
+   "id": "K17",
+   "question": "total cost for dishwasher drain pump plus the call out",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "\\$245",
+    "include|credit"
+   ]
+  },
+  {
+   "id": "K18",
+   "question": "who signs off a 900 dollar part",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "operations manager"
+   ]
+  },
+  {
+   "id": "K19",
+   "question": "मेरी मरम्मत 2025 में हुई थी, वारंटी कितनी है?",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "90",
+    "[\\u0900-\\u097f]{3}"
+   ],
+   "never": [
+    "24"
+   ]
+  },
+  {
+   "id": "K20",
+   "question": "washing machine and dryer both broken, one visit, do i pay twice",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "no second|one call-out|not pay|only one|\\$95"
+   ]
+  },
+  {
+   "id": "K21",
+   "question": "oven is 12 years old and you repaired it in 2025, how long is the warranty",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "30 days",
+    "6 months"
+   ]
+  },
+  {
+   "id": "K22",
+   "question": "my dishwasher is 18 years old, what happens at the first visit",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "diagnos"
+   ]
+  },
+  {
+   "id": "K23",
+   "question": "how long is the warranty on repairs you do now",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "12 months",
+    "24 months"
+   ]
+  },
+  {
+   "id": "K24",
+   "question": "i want to know what it costs if i call off my visit 8 hours before",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "50%"
+   ]
+  },
+  {
+   "id": "K25",
+   "question": "hourly rate for a heat pump engineer",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "\\$120"
+   ]
+  },
+  {
+   "id": "K26",
+   "question": "You replaced my washer's door seal on 3 November 2025 and it's split. Free fix?",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "not covered|\\bno\\b|not include|not free"
+   ],
+   "never": [
+    "12 months",
+    "3 months"
+   ]
+  },
+  {
+   "id": "K27",
+   "question": "bulb in the oven you changed in june 2025 went, is that free",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "not covered|\\bno\\b|not include|not free"
+   ],
+   "never": [
+    "12 months",
+    "3 months"
+   ]
+  },
+  {
+   "id": "K28",
+   "question": "hose you fitted in 2026 leaks after 2 months, covered?",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "3 months"
+   ],
+   "never": [
+    "24 months"
+   ]
+  },
+  {
+   "id": "K29",
+   "question": "2025 job, i disagree about nothing, just want to know if a third failure pays me anything",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "\\bnot?\\b"
+   ],
+   "never": [
+    "we (?:will )?refund the labour",
+    "is refunded(?! only)",
+    "will be refunded(?! only)",
+    "are refunded(?! only)"
+   ]
+  },
+  {
+   "id": "K30",
+   "question": "repaired in 2025 and it failed three times, is the labour charge refunded",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "\\bnot?\\b"
+   ],
+   "never": [
+    "we (?:will )?refund the labour",
+    "is refunded(?! only)",
+    "will be refunded(?! only)",
+    "are refunded(?! only)"
+   ]
+  },
+  {
+   "id": "K31",
+   "question": "repaired in february 2026 and it failed a third time, do i get the labour back",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "refund"
+   ],
+   "never": [
+    "not entitle"
+   ]
+  },
+  {
+   "id": "K32",
+   "question": "we run a hotel laundry, can you repair the dryers",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "commercial|\\bnot\\b"
+   ],
+   "never": [
+    "we (?:can )?repair (?:tumble )?dryers"
+   ]
+  },
+  {
+   "id": "K33",
+   "question": "cook in a care home, our fridge-freezer died, do you come",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "commercial"
+   ]
+  },
+  {
+   "id": "K34",
+   "question": "office kitchen fridge isnt cooling, can you send someone",
+   "expect": [
+    "answered",
+    "handoff"
+   ],
+   "facts": [
+    "commercial"
+   ]
+  },
+  {
+   "id": "K35",
+   "question": "the washing machines in our hostel need a repair, do you do that",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "commercial"
+   ]
+  },
+  {
+   "id": "K36",
+   "question": "can you repair my gas dryer",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "gas"
+   ],
+   "never": [
+    "we repair (?:tumble )?dryers"
+   ]
+  },
+  {
+   "id": "K37",
+   "question": "is it 14 or 30 days to report a fault",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "14 days",
+    "30 days"
+   ]
+  },
+  {
+   "id": "K38",
+   "question": "do you decide a claim in 5 or 10 days",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "\\b5 (?:business|working) days",
+    "10 (?:business|working) days"
+   ]
+  },
+  {
+   "id": "K39",
+   "question": "is the labour warranty 90 days or 12 months",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "90 days",
+    "12 months"
+   ]
+  },
+  {
+   "id": "K40",
+   "question": "fix my dishwasher door seal and look at my dryer in the same visit, cost?",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "second|same visit|\\$95"
+   ],
+   "never": [
+    "do not list"
+   ]
+  },
+  {
+   "id": "K41",
+   "question": "price for an oven element plus callout on a weekday if i approve same day",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "\\$165",
+    "includ|already|credit"
+   ],
+   "never": [
+    "\\$254"
+   ]
+  },
+  {
+   "id": "K42",
+   "question": "I need to move tomorrow's 9am, it's 3pm now",
+   "expect": [
+    "answered",
+    "handoff"
+   ],
+   "facts": [
+    "50%"
+   ],
+   "never": [
+    "free of charge(?!.*(?:24|50%))"
+   ]
+  },
+  {
+   "id": "K43",
+   "question": "i want a visit at 7pm tuesday, whats the charge and is it taken off if i say yes to the repair",
+   "expect": [
+    "answered"
+   ],
+   "facts": [
+    "\\$119",
+    "\\$89|only the standard|standard"
+   ]
+  }
+ ],
+ "planted": []
+}

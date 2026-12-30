@@ -24,11 +24,11 @@ test.describe("fresh reviewer's findings on the built screens (DESIGN.md)", () =
     expect(await page.getByTestId("question-input").getAttribute("placeholder")).toBe("Ask another question");
   });
 
-  test("a replaced document is tagged in brick in the Documents list, as it is on its slip", async ({ page }) => {
+  test("a version that still holds for some repairs says so in the Documents list, as it does on its slip, on butter and not in brick", async ({ page }) => {
     await page.goto("/documents");
     const tag = page.locator(".doc-row .tag").first();
-    await expect(tag).toHaveText("Replaced");
-    expect(await tag.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgb(179, 50, 31)");
+    await expect(tag).toHaveText("For 2025 repairs");
+    expect(await tag.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgb(255, 241, 176)");
   });
 
   test("laptop: with the page view open, the Documents column keeps the header's left edge", async ({ page, isMobile }) => {

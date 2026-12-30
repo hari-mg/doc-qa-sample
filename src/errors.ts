@@ -7,6 +7,13 @@ export class Timeout extends Error { override name = "Timeout"; usage?: Usage; c
 /** The model's reply is not the JSON asked for (including an empty reply). `usage` is the reported usage of that reply, when there was one: it was billed. */
 export class BadOutput extends Error { override name = "BadOutput"; usage?: Usage; constructor(message: string, usage?: Usage) { super(message); this.usage = usage; } }
 
+/** Waits at most `ms` for the work; after that it fails with Timeout (the work itself is not stopped). */
+export function withTimeout<T>(work: Promise<T>, ms: number, what: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  const clock = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Timeout(`${what} did not answer in ${ms} ms`)), ms); });
+  return Promise.race([work, clock]).finally(() => clearTimeout(timer));
+}
+
 /** Thrown by every stub. The status script counts failures with this name as "failing for the right reason". */
 export class NotBuilt extends Error {
   override name = "NotBuilt";

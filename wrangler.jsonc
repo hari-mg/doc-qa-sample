@@ -22,6 +22,7 @@
   ],
   "vars": {
     "CHAT_PROVIDER": "fake",
+    "LOAD_DOCUMENTS": "on", // `npm run ingest` may change this local copy's documents; not set in production, so the live demo's cannot be changed
     "EMBED_PROVIDER": "fake",
     "RERANK_PROVIDER": "passthrough",
     "DEMO_DAILY_NEURON_CAP": "1500",
@@ -34,6 +35,8 @@
     "VISITOR_DAILY_QUESTIONS": "5",
     "CHAT_MAX_OUTPUT_TOKENS": "700"
   },
+  // To send hand-offs by email (Cloudflare Email Sending; off in this demo): add "send_email": [{ "name": "EMAIL" }] beside the bindings, and to the vars
+  // "HANDOFF_OUTLETS": "inbox,email", "HANDOFF_EMAIL_FROM" (an address on your domain) and "HANDOFF_EMAIL_TO" (your team's).
   // The one deploy target (`npm run deploy` = `wrangler deploy --env production`). Bindings and vars are not inherited by an environment, so
   // everything live is here and the top-level config stays local-only. Added 2026-12-16 (D1 database and Vectorize index exist, migration applied).
   // - CHAT_PROVIDER stays "fake" until the model choice run (SPEC 7.4); set the winning model here with CHAT_MODEL then, before any deploy.

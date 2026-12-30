@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findMore, keywordRank, reciprocalRankFusion } from "../../src/retrieval.ts";
+import { findChunks, findMore, keywordRank, reciprocalRankFusion } from "../../src/retrieval.ts";
 
 describe("reciprocal rank fusion (SPEC 3.1 step 4)", () => {
   it("ranks an item found by both lists above items found by one", () => {
@@ -47,7 +47,7 @@ describe("the second search (SPEC 3.1 step 5b): findMore adds what the first six
   const all = ["C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8", "C9"].map((id, i) => ({ id, doc_id: 1, page: i + 1, heading: "h", text: `text about topic ${id}` }));
   const deps = (order: string[]) => ({
     embedder: { id: "e", dimensions: 2, embed: async () => ({ vectors: [[1, 0]], usage: { inputTokens: 1 } }) },
-    store: { upsert: async () => {}, query: async () => order.map((id) => ({ id, score: 1 })) },
+    store: { remove: async () => {}, upsert: async () => {}, query: async () => order.map((id) => ({ id, score: 1 })) },
     reranker: { id: "r", rerank: async (_q: string, p: { id: string }[], k: number) => p.slice(0, k).map((x) => ({ id: x.id, score: 1 })) },
   });
   it("keeps the first chunks in their order and appends new ones after them", async () => {
@@ -64,4 +64,14 @@ describe("the second search (SPEC 3.1 step 5b): findMore adds what the first six
     const have = all.slice(0, 2);
     expect((await findMore("q", have, all, deps(["C1", "C2"]))).map((c) => c.id)).toEqual(["C1", "C2"]);
   });
+});
+
+// Retest row 34; finding 14 of the independent review (2026-12-30): no test noticed when this was gone.
+it("the first find by words, and by meaning, is always among the passages the model gets, in the second search too", async () => {
+  const all = Array.from({ length: 30 }, (_, i) => ({ id: `C${i + 1}`, doc_id: 1, page: i + 1, heading: "", text: i === 29 ? "industrial restaurant kitchens" : `appliance repair number ${i + 1}` }));
+  const deps = { embedder: { id: "fake:e", dims: 1, embed: async () => ({ vectors: [[1]], usage: { inputTokens: 1 } }) }, store: { query: async () => all.slice(0, 20).map((c, i) => ({ id: c.id, score: 1 - i / 100 })) }, reranker: { id: "fake:r", rerank: async (_q: string, d: { id: string }[], k: number) => [...d].sort((a, b) => Number(b.id === "C15") - Number(a.id === "C15")).filter((x) => x.id !== "C30" && x.id !== "C1").slice(0, k).map((x, i) => ({ id: x.id, score: -i })) } } as unknown as Parameters<typeof findChunks>[2];
+  const ids = (await findChunks("industrial restaurant repair", all, deps)).map((c) => c.id);
+  expect(ids).toHaveLength(6); expect(ids).toContain("C30"); expect(ids).toContain("C1");
+  const have = all.slice(20, 26), more = (await findMore("industrial restaurant repair", have, all, deps)).slice(have.length).map((c) => c.id);
+  expect(more).toHaveLength(4); expect(more).toContain("C30"); expect(more).toContain("C1");
 });

@@ -20,7 +20,9 @@ describe("deploy guard", () => {
   });
   it("the config has no cron trigger (SPEC 10.1: no cron), and the top level has no route (local only)", () => {
     const text = stripJsoncComments(readFileSync("wrangler.jsonc", "utf8"));
-    expect(text).not.toMatch(/"triggers"|"crons"/);
+    // Only the demo's own settings: a client's copy has another address, and the README tells it to add a daily timer (independent review of 2026-12-30, finding 11).
+    const demos = JSON.stringify(JSON.parse(text).env?.production?.routes ?? []).includes("doc-qa.hariharanmohan.com");
+    if (demos) expect(text).not.toMatch(/"triggers"|"crons"/);
     expect(JSON.parse(text).routes).toBeUndefined();
   });
   it("production serves only at doc-qa.hariharanmohan.com (agreed 2026-12-13): one custom-domain route, no workers.dev address, no preview URLs", () => {

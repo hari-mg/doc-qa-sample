@@ -1,6 +1,8 @@
 ---
 id: 2
 title: Warranty policy, version 3 (2026)
+applies_to: repairs completed on or after 1 January 2026
+applies_from: 2026-01-01
 audience: customers
 version: 3
 pages: 4

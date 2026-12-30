@@ -7,7 +7,7 @@ test.describe("hand-off (SPEC 3.3)", () => {
     await tapExample(page, "Talk to a person");
     const card = page.getByTestId("handoff-card");
     await expect(card).toContainText("I'll pass this to the support team.");
-    await expect(card).toContainText("In a real deployment this goes to your team's inbox or helpdesk, with the conversation. This demo sends nothing.");
+    await expect(card).toContainText("This is a demo, so it stops at the Staff inbox here. For a real company it reaches the team's helpdesk, with the conversation.");
     await card.getByRole("link", { name: /staff inbox \(demo\)/i }).click();
     await expect(page).toHaveURL(/\/inbox/);
     await expect(page.getByTestId("inbox-card").filter({ hasNot: page.getByTestId("example-label") })).toHaveCount(1);

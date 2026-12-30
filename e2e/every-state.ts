@@ -1,8 +1,9 @@
 import type { Page } from "@playwright/test";
+import company from "../config/company.json" with { type: "json" };
 
 /** Every state a visitor can meet, so a check of how things look can be run on all of them (lesson room-inside-controls). `on` limits a state to one layout. */
 export type State = { name: string; on?: "phone" | "laptop"; go: (page: Page) => Promise<void> };
-type Group = "Answered with a source" | "Not in the documents" | "Talk to a person";
+type Group = "Answered with a source" | "Not found in the documents" | "Talk to a person";
 const id = (p: Page, t: string) => p.getByTestId(t).first();
 const ask = async (p: Page) => { await p.goto("/"); await p.locator('[data-testid=example][data-group="Talk to a person"]').first().waitFor(); };
 const tap = async (p: Page, g: Group) => { await ask(p); await p.locator(`[data-testid=example][data-group="${g}"]`).first().click(); await id(p, "answer").waitFor(); };
@@ -14,7 +15,9 @@ const report = async (p: Page, path = "/report") => { await p.goto(path); await 
 const inbox = async (p: Page) => { await p.goto("/inbox"); await id(p, "inbox-card").waitFor(); };
 const drawer = async (p: Page) => { await p.getByRole("button", { name: /menu/i }).click(); await id(p, "drawer-close").waitFor(); await p.waitForTimeout(250); };
 const marked = async (p: Page) => { await tap(p, "Answered with a source"); await id(p, "source-link").click(); await p.getByTestId("page-hit").first().waitFor({ state: "attached" }); };
-const missed = { request_id: "r", status: "not_in_documents", parts: [], model: "m", usage: { inputTokens: 1, outputTokens: 1 }, neurons: 1, latency_ms: 5 };
+const missed = { request_id: "r", status: "not_in_documents", nearest: [{ doc_id: 1, page: 3 }, { doc_id: 13, page: 1 }, { doc_id: 9, page: 8 }], parts: [], model: "m", usage: { inputTokens: 1, outputTokens: 1 }, neurons: 1, latency_ms: 5 };
+const answers = (p: Page, json: object) => p.route("**/api/ask", (r) => r.fulfill({ json: { ...missed, nearest: [], ...json } }));
+const rest = async (p: Page, json: object) => { await p.clock.setFixedTime(new Date("2026-12-30T04:00:00Z")); await p.route("**/api/status", (r) => r.fulfill({ json: { back_at: "2026-12-31T00:00:00.000Z", checked_at: ago(3), check_ok: true, ...json } })); };
 
 export const STATES: State[] = [
   { name: "ask", go: ask },
@@ -23,12 +26,22 @@ export const STATES: State[] = [
   { name: "answer", go: (p) => tap(p, "Answered with a source") },
   { name: "answer-examples-open", go: async (p) => { await tap(p, "Answered with a source"); await p.locator("details.examples summary").click(); await p.locator("details.examples").scrollIntoViewIfNeeded(); } },
   { name: "answer-second", go: async (p) => { await ask(p); await p.locator('[data-testid=example][data-group="Answered with a source"]').nth(1).click(); await id(p, "answer").waitFor(); } },
-  { name: "not-found", go: (p) => tap(p, "Not in the documents") },
+  { name: "not-found", go: (p) => tap(p, "Not found in the documents") },
   { name: "not-found-live", go: async (p) => { await p.route("**/api/ask", (r) => r.fulfill({ json: missed })); await ask(p); await type(p, "Do you repair garden sheds?"); await id(p, "not-in-docs").waitFor(); } },
   { name: "two-misses", go: async (p) => { await p.route("**/api/ask", (r) => r.fulfill({ json: missed })); await ask(p); await type(p, "Do you repair garden sheds?"); await id(p, "not-in-docs").waitFor(); await type(p, "Do you repair fences?"); await id(p, "offer-accept").waitFor(); } },
+  { name: "first-view", go: async (p) => { await p.route("**/app.js", (r) => r.fulfill({ contentType: "text/javascript", body: "" })); await p.goto("/"); await p.locator("#first-q").waitFor(); } },
+  { name: "answer-live", go: async (p) => { await p.route("**/api/ask", (r) => r.fulfill({ json: { ...missed, status: "answered", model: "workers-ai:@cf/google/gemma-4-26b-a4b-it", parts: [{ text: "Labour is covered for 12 months.", citations: [{ chunk_id: "C1", doc_id: 2, page: 1, quote: "Labour (our work) 12 months", verified: true }] }] } })); await ask(p); await type(p, "How long is the labour warranty?"); await id(p, "live-note").waitFor(); } },
+  { name: "unchecked", go: async (p) => { await p.route("**/api/ask", (r) => r.fulfill({ json: { ...missed, status: "unchecked", message: "x", nearest: [{ doc_id: 2, page: 1 }, { doc_id: 2, page: 3 }] } })); await ask(p); await type(p, "How long is the labour warranty?"); await id(p, "answer").waitFor(); } },
+  { name: "reloaded", go: async (p) => { await p.route("**/api/ask", () => {}); await ask(p); await type(p, "What is the call-out fee?"); await id(p, "step-text").waitFor(); await p.reload(); await id(p, "reload-note").waitFor(); } },
   { name: "hand-off", go: async (p) => { await tap(p, "Talk to a person"); await id(p, "handoff-card").waitFor(); } },
-  { name: "limit", go: refuse(429, "You've used today's 5 live questions. They reset in 5 hours (00:00 UTC). The examples still work.", "limit-message") },
-  { name: "paused", go: refuse(503, "Live questions are paused for today. They restart in 5 hours (00:00 UTC). The examples still work.", "limit-message") },
+  { name: "limit", go: refuse(429, "That is enough hand-offs for today. Questions still work.", "limit-message") },
+  { name: "paused", go: async (p) => { await rest(p, { state: "paused", live_left: 5 }); await ask(p); await p.locator(".composer.resting").waitFor(); } },
+  { name: "paused-answer", go: async (p) => { await rest(p, { state: "paused", live_left: 5 }); await tap(p, "Answered with a source"); await p.locator(".composer.resting").waitFor(); } },
+  { name: "used", go: async (p) => { await rest(p, { state: "ok", live_left: 0 }); await ask(p); await p.locator(".composer.resting").waitFor(); } },
+  { name: "danger", go: async (p) => { await answers(p, { status: "handoff", reason: "danger", handed_off: true, message: "If this is happening now, get safe first, then call your local emergency number.", safety: { ...company.safety.danger, also: { lang: "de", text: "Wenn Sie in Gefahr sind, verlassen Sie das Gebäude und rufen Sie den Notruf." } } }); await ask(p); await type(p, "Es riecht nach Gas"); await id(p, "safety").waitFor(); } },
+  { name: "danger-not-passed", go: async (p) => { await answers(p, { status: "handoff", reason: "danger", handed_off: false, message: "x", safety: company.safety.flood }); await ask(p); await type(p, "water everywhere"); await id(p, "safety").waitFor(); } },
+  { name: "left-out", go: async (p) => { await answers(p, { status: "answered", dropped: 2, parts: [{ text: "Labour is covered for 12 months.", citations: [{ chunk_id: "C1", doc_id: 2, page: 1, quote: "Labour (our work) 12 months", verified: true }] }] }); await ask(p); await type(p, "How long is the labour warranty?"); await id(p, "left-out").waitFor(); } },
+  { name: "complaint", go: async (p) => { await ask(p); await p.locator('[data-testid=example][data-group="Talk to a person"]').nth(1).click(); await id(p, "handoff-card").waitFor(); } },
   { name: "error", go: refuse(502, "Something went wrong on our side. Try again, or try an example.", "error-message") },
   { name: "offline", go: async (p) => { await ask(p); await p.context().setOffline(true); await type(p, "What is the call-out fee?"); await id(p, "offline-message").waitFor(); await p.context().setOffline(false); } },
   { name: "standby", go: status({ state: "standby", standby_since: "2026-12-14" }) },

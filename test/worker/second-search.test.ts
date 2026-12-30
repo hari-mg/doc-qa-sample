@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { Timeout } from "../../src/errors.ts";
 import { ask, call, expectBuilt, makeDeps, resetDb, scriptedChat } from "./helpers.ts";
+import type { Chunk } from "../../src/types.ts";
 
 // SPEC 3.1 step 5b (p4, 2026-12-18). H15 ("cancel a Saturday visit 3 hours before the window, what do I pay?") fails for every model because the price page
 // is never among the six chunks: the question does not say "price" or "call-out fee". The model says what the excerpts lack ("missing"), the Worker
@@ -15,7 +16,7 @@ const chunkText = (text: string, id: string) => new RegExp(`\\[${id}\\][^\\n]*\\
 /** The first reply: cites its first excerpt and names a missing fact (or none). */
 const first = (missing: string, status = "answered") => (req: { messages: { content: string }[] }) => {
   const text = req.messages[0]!.content, id = idsIn(text)[0]!;
-  return JSON.stringify({ status, parts: status === "answered" ? [{ text: "The 50% rule applies; the amount is not shown.", citations: [{ chunk_id: id, quote: chunkText(text, id) }] }] : [], missing });
+  return JSON.stringify({ status, parts: status === "answered" ? [{ text: "The rule applies; the amount is not shown.", citations: [{ chunk_id: id, quote: chunkText(text, id) }] }] : [], missing });
 };
 /** A model that answers the first call as above, and the second call from a chunk the first call did not have. */
 function twoStage(secondMissing = "") {
@@ -24,7 +25,7 @@ function twoStage(secondMissing = "") {
     const text = req.messages[0]!.content; prompts.push(text);
     if (prompts.length === 1) return first(MORE)(req);
     const fresh = idsIn(text).find((id) => !idsIn(prompts[0]!).includes(id))!;
-    return JSON.stringify({ status: "answered", parts: [{ text: "Half of the call-out fee.", citations: [{ chunk_id: fresh, quote: chunkText(text, fresh) }] }], missing: secondMissing });
+    return JSON.stringify({ status: "answered", parts: [{ text: "The call-out fee applies.", citations: [{ chunk_id: fresh, quote: chunkText(text, fresh) }] }], missing: secondMissing });
   });
   return { chat, prompts };
 }
@@ -112,20 +113,22 @@ describe("the second search", () => {
     expect(b.second_search).toEqual({ query: MORE, added: [], kept_first: "the second reply was unusable" });
   });
   it("makes no second call when the search finds nothing the model did not already have", async () => {
-    let ids: string[] | undefined;
-    const reranker = { id: "same", rerank: async (_q: string, p: { id: string }[], k: number) => { ids ??= p.slice(0, k).map((x) => x.id); return ids.map((id) => ({ id, score: 1 })); } };
+    const { findMore } = await import("../../src/retrieval.ts");
+    const deps = await makeDeps();
+    // Six passages in all, and the first search returned them: the second one is made among the passages the model does not have (2026-12-30), so nothing is left to find.
+    await env.DB.prepare("DELETE FROM chunks WHERE id NOT IN (SELECT id FROM chunks WHERE text LIKE '%labour%' LIMIT 6)").run();
+    const six = (await env.DB.prepare("SELECT id, doc_id, page, heading, text FROM chunks").all<Chunk>()).results;
+    expect(six).toHaveLength(6);
+    expect(await findMore(MORE, six, six, deps)).toEqual(six);
     const chat = scriptedChat("fake:main", first(MORE));
-    const b = await (await ask(await makeDeps({ chat, reranker }), QUESTION, { harness: true })).json() as Body;
+    const b = await (await ask({ ...deps, chat }, QUESTION, { harness: true })).json() as Body;
+    expect(b.retrieved!.length).toBeLessThanOrEqual(6);
     expect(chat.calls).toBe(1);
     expect(b.second_search).toEqual({ query: MORE, added: [], kept_first: "the search found nothing new" });
-    expect(b.retrieved).toHaveLength(6);
   });
   it("does not make the second call when the daily cap leaves no room for it: the first answer stands", async () => {
-    await ask(await makeDeps({ chat: twoStage().chat }), QUESTION); // measures what both calls cost
-    const both = await demoNeurons();
-    await resetDb();
     const { chat } = twoStage();
-    const r = await ask(await makeDeps({ chat }), QUESTION, { env: { DEMO_DAILY_NEURON_CAP: String(both - 1) } });
+    const r = await ask(await makeDeps({ chat }), QUESTION, { env: { DEMO_DAILY_NEURON_CAP: "80" } });
     expect(r.status).toBe(200); // the first call fits under the cap; both together do not
     expect(chat.calls).toBe(1);
     expect((await r.json() as Body).status).toBe("answered");
@@ -142,7 +145,7 @@ describe("POST /api/retrieve with a second search (the working-model run)", () =
     expect(two.retrieved.map((c) => c.chunk_id).slice(0, 6)).toEqual(have);
     expect(two.retrieved.length).toBeGreaterThan(6);
     expect(two.chunks.map((c) => c.id)).toEqual(two.retrieved.map((c) => c.chunk_id));
-    expect(two.prompt.version).toBe("p4");
+    expect(two.prompt.version).toBe("p7");
     expect(two.prompt.user).toMatch(/more excerpts/i);
     expect(one.prompt.user).not.toMatch(/more excerpts/i);
     expect(two.pages.length).toBeGreaterThanOrEqual(1);

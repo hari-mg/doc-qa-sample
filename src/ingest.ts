@@ -1,7 +1,8 @@
-// The ingestion command (SPEC section 14): index a folder of PDFs into the vector store and the page store.
+// Indexes a whole folder of PDFs into the vector store and the page store: the first start of a local copy, and the tests. Changing what is loaded is src/documents.ts.
 // The folder is read through a `FolderSource`, so the same code runs in Node (a directory) and in the Worker's test runtime (static assets).
 import { extractText, getDocumentProxy } from "unpdf";
 import { chunkPages } from "./chunker.ts";
+import { embedChunks } from "./documents.ts";
 import type { Embedder, VectorStore } from "./ports/model.ts";
 import type { Chunk, PageText } from "./types.ts";
 
@@ -13,6 +14,12 @@ export type PageStore = { save(pages: PageText[], chunks: Chunk[]): Promise<void
 /** The vector index's name carries the embedder id, so two embedders never mix (SPEC section 8). */
 export function vectorIndexName(embedder: Embedder): string {
   return `doc-qa-${embedder.id.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")}`;
+}
+
+/** The text of a PDF, page by page. `lines` keeps the line ends, for the page view. */
+export async function readPdf(bytes: Uint8Array): Promise<{ text: string; lines: string }[]> {
+  const { text } = await extractText(await getDocumentProxy(bytes), { mergePages: false });
+  return text.map((lines) => ({ lines, text: lines.replace(/\s+/g, " ").trim() }));
 }
 
 export async function ingestFolder(
@@ -29,17 +36,11 @@ export async function ingestFolder(
   const pages: PageText[] = [];
   for (const name of names) {
     const docId = idByFile.get(name) ?? nextId++;
-    const pdf = await getDocumentProxy(await source.bytes(name));
-    const { text } = await extractText(pdf, { mergePages: false });
-    text.forEach((t, i) => pages.push({ doc_id: docId, page: i + 1, text: t.replace(/\s+/g, " ").trim() }));
+    (await readPdf(await source.bytes(name))).forEach(({ text }, i) => pages.push({ doc_id: docId, page: i + 1, text }));
   }
   pages.sort((a, b) => a.doc_id - b.doc_id || a.page - b.page);
   const chunks = chunkPages(pages);
-  for (let i = 0; i < chunks.length; i += 32) {
-    const batch = chunks.slice(i, i + 32);
-    const { vectors } = await deps.embedder.embed(batch.map((c) => c.text));
-    await deps.store.upsert(batch.map((c, j) => ({ id: c.id, vector: vectors[j]!, meta: { doc_id: c.doc_id, page: c.page } })));
-  }
+  await embedChunks(chunks, deps);
   if (deps.pageStore) await deps.pageStore.save(pages, chunks);
   return { documents: new Set(pages.map((p) => p.doc_id)).size, pages, chunks };
 }

@@ -54,16 +54,11 @@ function icon(name, attrs = {}) {
 }
 
 // ---------------------------------------------------------------- state
-const NAV = [
-  { path: "/", label: "Ask", icon: "ask", screen: "ask" },
-  { path: "/documents", label: "Documents", icon: "documents", screen: "documents" },
-  { path: "/report", label: "Test report", icon: "report", screen: "report" },
-  { path: "/inbox", label: "Staff inbox (demo)", icon: "inbox", screen: "inbox" },
-  { path: "/how-it-works", label: "How it works", icon: "how", screen: "how" },
-];
+/** The company's name, its first words and the document count are in index.html, written there from config/company.json (scripts/page.ts). */
+const PAGE = { name: $(".topbar-title [data-fill]").textContent, heading: $(".first-ask h1").textContent, help: $(".first-ask .help").textContent, question: $("#first-q").placeholder, documents: Number(document.documentElement.dataset.documents), hint: document.documentElement.dataset.hint, madeUp: document.documentElement.dataset.madeUp === "true", safety: document.documentElement.dataset.safety, safetySource: document.documentElement.dataset.safetySource, safetyHref: document.documentElement.dataset.safetyHref };
 const HELP = {
-  ask: "Answers come from the 14 documents (60 pages) of a made-up appliance repair company. Every answer shows its source page.",
-  documents: "Every answer comes from these 14 documents. Open one to read it page by page.",
+  ask: PAGE.help,
+  documents: PAGE.documents === 1 ? "Every answer comes from this document. Open it to read it page by page." : `Every answer comes from these ${PAGE.documents} documents. Open one to read it page by page.`,
   report: "40 fixed questions, asked three times each, against pass marks set before the test.",
   inbox: "Where a request for a person would land. Only this browser can see yours, and they are deleted after 30 days.",
   how: "A short, plain explanation of what happens to your question, and what this demo will not do.",
@@ -71,9 +66,20 @@ const HELP = {
 const MESSAGES = {
   offline: "You're offline. Examples need a connection too.",
   error: "Something went wrong on our side. Try again, or try an example.",
-  notInDocs: "Nothing in the 14 documents answers this.",
-  handoffLine: "I'll pass this to the support team.",
-  demoLine: "In a real deployment this goes to your team's inbox or helpdesk, with the conversation. This demo sends nothing.",
+  notFound: "I couldn't find this in the documents.",
+  notFoundNext: `It may be there in other words. Try adding a detail, ${PAGE.hint}.`,
+  held: "I found pages about this, but I couldn't check my answer against them.",
+  heldNext: "So I'm not showing it. You can read the pages, or pass your question to a person.",
+  handoffLine: "I'll pass this to the support team.", // the server sends the line for the reason; this is for an answer kept from before
+  demoLine: PAGE.madeUp ? "This is a demo, so it stops at the Staff inbox here. For a real company it reaches the team's helpdesk, with the conversation." : "",
+  dangerNow: "If this is happening now, get safe first, then call your local emergency number.",
+  dangerPassed: PAGE.madeUp ? "This is a demo, so nobody has been told. In a real company this would reach the support team at once, marked urgent." : "I've passed this to the support team, marked urgent.",
+};
+const STATUS = {
+  answered: { label: "Answered, with sources", icon: "check" },
+  not_in_documents: { label: "Not found in the documents", icon: "help" },
+  unchecked: { label: "Answer held back", icon: "help" },
+  handoff: { label: "Talk to a person", icon: "user" },
 };
 
 const state = {
@@ -81,6 +87,32 @@ const state = {
   view: null,          // what the conversation area shows: working, answer or message
   misses: 0, offer: false, busy: false, lastQuestion: "", draft: "",
 };
+/** Kept for this browser tab only: a reload, or Back from another site, shows the last answer again, and a question that was still waiting goes back in the box (review finding 11). Opening the address afresh starts afresh. index.html's first script makes the same choice. */
+const KEPT = "ask";
+function keepAnswer() {
+  try {
+    // Safari ends a waiting request before the page goes, which reads as a lost connection: that question is kept as still waiting.
+    const v = state.view?.unanswered ? { kind: "working", question: state.view.unanswered } : state.view;
+    if (v?.kind === "answer" || v?.kind === "working") sessionStorage.setItem(KEPT, JSON.stringify({ view: v, misses: state.misses, offer: state.offer, lastQuestion: state.lastQuestion }));
+    else sessionStorage.removeItem(KEPT);
+  } catch {}
+}
+function restoreAnswer() {
+  let k = null;
+  if (performance.getEntriesByType("navigation")[0]?.type === "navigate") return;
+  try { k = JSON.parse(sessionStorage.getItem(KEPT) ?? "null"); } catch {}
+  if (!k?.view || typeof k.view.question !== "string") return;
+  Object.assign(state, { misses: Number(k.misses) || 0, offer: !!k.offer, lastQuestion: String(k.lastQuestion ?? "") });
+  if (k.view.kind === "answer") state.view = k.view;
+  else { state.draft = k.view.question; state.view = { kind: "message", variant: "reloaded", message: "The answer did not arrive. Your question is back in the box.", retry: false, unanswered: k.view.question }; }
+}
+/** Each example has an address of its own ("/?example=ex-error-e24") to send to someone. A typed question never goes into the address. */
+let wantedExample = new URLSearchParams(location.search).get("example");
+function syncAddress() {
+  if (wantedExample || location.pathname !== "/" || mounted !== "ask") return;
+  const id = state.view?.kind === "answer" ? state.view.saved?.id : null, want = id ? `?example=${encodeURIComponent(id)}` : "";
+  if (location.search !== want) history.replaceState(history.state, "", `/${want}`);
+}
 let mounted = null;   // the screen now on the page
 let opener = null;    // the element that opened the page view, so focus goes back to it
 
@@ -119,11 +151,7 @@ async function loadBlocks() {
 const docById = (id) => state.manifest?.find((d) => d.id === id);
 const docTitle = (id) => docById(id)?.title ?? `Document ${id}`;
 
-// ---------------------------------------------------------------- shell: nav, theme, status
-function buildNav() {
-  const nav = $("#nav");
-  for (const item of NAV) nav.append(h("a", { class: "nav-item", href: item.path, "data-testid": "nav-item", "data-screen": item.screen }, icon(item.icon, { "data-testid": "nav-icon" }), h("span", { class: "nav-word", "data-word": item.label, text: item.label })));
-}
+// ---------------------------------------------------------------- shell: nav (its links are in index.html, so they show at once), theme, status
 function markNav(screen) {
   for (const a of document.querySelectorAll(".nav-item")) {
     if (a.dataset.screen === screen) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
@@ -167,7 +195,7 @@ function initMenu() {
 }
 function describeStatus(s) {
   if (!s) return { text: "Demo status unknown", level: "warn", label: "Demo status" };
-  if (s.state === "paused") return { text: "Paused: live questions are back at 00:00 UTC", level: "warn", label: "Demo status" };
+  if (s.state === "paused") return { text: `Paused until ${backAt().time}${backAt().tomorrow ? " tomorrow" : ""}`, level: "warn", label: "Demo status" };
   if (s.state === "standby") return { text: "Standby model in use", level: "warn", label: "Demo status" };
   if (!s.checked_at) return { text: "", level: "none", label: "Daily self-check" }; // nothing is shown until a first check has run
   const hours = (Date.now() - new Date(s.checked_at).getTime()) / 3_600_000;
@@ -175,11 +203,17 @@ function describeStatus(s) {
   const ago = hours < 1 ? "less than an hour ago" : `${Math.round(hours)} h ago`;
   return s.check_ok === false ? { text: `Checked ${ago}: not working`, level: "bad", label: "Daily self-check" } : { text: `Checked ${ago}: working`, level: "ok", label: "Daily self-check" };
 }
+let answersIn = 0; // how many replies to a question have come in: a status asked for before the last of them is out of date
 async function loadStatus() {
+  const asked = answersIn;
+  // One lost check says nothing new: while questions are used up, that stands until the time they come back.
+  const before = state.status, known = resting() && new Date(before?.back_at) > new Date() ? before : null;
   try {
     const { res, body } = await getJson("/api/status");
-    state.status = res.ok ? body : null;
-  } catch { state.status = null; }
+    if (asked !== answersIn) return loadStatus(); // it would put back the old number of questions left, and wake a box at rest
+    state.status = res.ok ? body : known;
+  } catch { if (asked === answersIn) state.status = known; }
+  if (!state.status && resting()) state.liveLeft = null; // the time has come, and the server cannot be asked: the next question finds out
   if (state.status && typeof state.status.live_left === "number") state.liveLeft = state.status.live_left;
   const line = $('[data-testid="status-line"]');
   const d = describeStatus(state.status);
@@ -214,8 +248,25 @@ const SCREEN_TITLES = { ask: "Ask", documents: "Documents", report: "Test report
 function navigate(url, { from = null, replace = false, keepScroll = false, focus = true } = {}) {
   const target = new URL(url, location.href);
   history.replaceState({ ...(history.state ?? {}), scrollY: window.scrollY }, "");
-  history[replace ? "replaceState" : "pushState"]({ from, pv: !!parseRoute(target.pathname).pv && (!replace || !!history.state?.pv) }, "", target.pathname + target.search);
+  history[replace ? "replaceState" : "pushState"]({ from, pv: !!parseRoute(target.pathname).pv && (!replace || !!history.state?.pv), ...(target.pathname === "/" && state.view ? { answer: true } : {}) }, "", target.pathname + target.search);
   return render({ fresh: true, keepScroll, focus });
+}
+/**
+ * An answer has a step of its own in the browser's history, so Back returns to the first screen instead of leaving the demo (retest row 36).
+ * One step however many questions follow. An example opened by its own address is where the visitor came in, so it gets none.
+ */
+function answerStep() {
+  if (!state.view || location.pathname !== "/" || mounted !== "ask" || history.state?.answer) return;
+  history.replaceState({ ...(history.state ?? {}), scrollY: window.scrollY }, "", "/");
+  history.pushState({ answer: true }, "", location.href);
+}
+/** Back to the first screen puts the answer away; Forward brings it back. */
+function followHistory() {
+  if (location.pathname !== "/") return;
+  if (history.state?.answer) { if (!state.view && state.putAway) state.view = state.putAway; }
+  else if (state.view) { state.putAway = state.view.kind === "answer" ? state.view : null; state.view = null; state.exFolded = false; $("#examples")?.setAttribute("open", ""); }
+  else return;
+  refreshConversation(); refreshComposer();
 }
 
 let renderToken = 0;
@@ -233,16 +284,22 @@ async function render({ fresh = false, keepScroll = false, focus = false } = {})
     if (focus) $("#main").focus({ preventScroll: true });
   }
   markNav(screen);
-  document.title = `${route.pv && screen !== "ask" ? "Page view" : SCREEN_TITLES[screen]} - Brightnook Q&A (sample project)`;
+  syncAddress();
+  document.title = `${route.pv && screen !== "ask" ? "Page view" : SCREEN_TITLES[screen]} - ${PAGE.name} Q&A${PAGE.madeUp ? " (sample project)" : ""}`;
   await updatePageView(route.pv ?? null, hl);
 }
 
 async function mount(screen, route) {
-  const main = $("#main");
-  main.replaceChildren(h("p", { class: "loading muted", text: "Loading…" }));
+  const main = $("#main"), first = screen === "ask" ? $(".first-ask", main) : null;
+  if (!first) main.replaceChildren(h("p", { class: "loading muted", text: "Loading…" }));
+  // What was typed before this file had loaded is kept, with the cursor where it was; a question already sent is asked now.
+  const early = first && $("#first-q", first), typing = early && document.activeElement === early ? [early.selectionStart, early.selectionEnd] : null;
+  if (early?.value) state.draft = early.value;
   const build = { ask: askScreen, documents: documentsScreen, report: () => reportScreen(route.run), inbox: inboxScreen, how: howScreen, notfound: notFoundScreen }[screen];
   const node = await build();
   main.replaceChildren(screen === "ask" ? node : h("div", { class: "wrap" }, node));
+  if (typing) { const q = $("#q"); q.focus({ preventScroll: true }); q.setSelectionRange(...typing); }
+  if (first && document.documentElement.dataset.asked) { delete document.documentElement.dataset.asked; $("#composer").requestSubmit(); }
 }
 
 function head(screen, title) {
@@ -250,12 +307,12 @@ function head(screen, title) {
 }
 
 // ---------------------------------------------------------------- Ask
-const GROUP_ORDER = ["Answered with a source", "Not in the documents", "Talk to a person"];
+const GROUP_ORDER = ["Answered with a source", "Not found in the documents", "Talk to a person"];
 async function askScreen() {
   const root = h("div", { class: "ask", id: "ask-root" });
   // The band is the counter: the heading, one line of help and, while nothing has been answered, the question box. Once an answer shows the box moves to the bottom as a pinned bar.
   const band = h("section", { class: "band", "aria-label": "Ask a question" }, h("div", { class: "wrap", id: "band-wrap" },
-    h("h1", { text: "Ask about a repair, a price or an error code" }), h("p", { class: "help", "data-testid": "help", text: HELP.ask }), composer()));
+    h("h1", { text: PAGE.heading }), h("p", { class: "help", "data-testid": "help", text: HELP.ask }), composer()));
   // The examples fold away once an answer is showing, so the pinned question box never sits on top of half a card; one tap on the summary opens them again.
   const examples = h("details", { class: "examples", id: "examples" }, h("summary", {}, h("h2", { text: "Try an example" })), h("div", { id: "example-groups", class: "example-groups" }));
   examples.open = !state.view;
@@ -270,6 +327,9 @@ async function askScreen() {
   root.append(band, body);
   queueMicrotask(async () => {
     await Promise.all([loadExamples(), loadManifest().catch(() => null)]);
+    const item = state.groups?.flatMap((g) => g.items).find((x) => x.id === wantedExample);
+    wantedExample = null;
+    if (item && state.view?.saved?.id !== item.id && !state.busy) await tapExample(item, { linked: true });
     refreshConversation(); loadStatus();
   });
   refreshConversation();
@@ -288,7 +348,7 @@ async function loadExamples() {
 }
 /** "DW-400" must never break across two lines: a non-breaking hyphen keeps a model name whole on a narrow chip. */
 const nbHyphen = (s) => s.replace(/(?<=[A-Za-z])-(?=\d)/g, "\u2011");
-const BADGE_ICON = { "Answered with a source": "check", "Not in the documents": "help", "Talk to a person": "user" };
+const BADGE_ICON = { "Answered with a source": "check", "Not found in the documents": "help", "Talk to a person": "user" };
 function renderExamples(box = $("#example-groups")) {
   if (!box) return;
   if (!state.groups) { box.replaceChildren(...[0, 1, 2].map(() => h("div", { class: "skeleton", "aria-hidden": "true" }))); return; }
@@ -299,7 +359,7 @@ function renderExamples(box = $("#example-groups")) {
 }
 
 function composer() {
-  const textarea = h("textarea", { id: "q", "data-testid": "question-input", rows: "1", maxlength: "300", placeholder: "How long is a quote valid?", autocomplete: "off", onfocus: () => requestAnimationFrame(() => $("#composer")?.scrollIntoView({ block: "nearest" })), oninput: () => { state.draft = textarea.value; refreshComposer(); }, onkeydown: (e) => {
+  const textarea = h("textarea", { id: "q", "data-testid": "question-input", rows: "1", maxlength: "300", placeholder: PAGE.question, autocomplete: "off", onfocus: () => requestAnimationFrame(() => $("#composer")?.scrollIntoView({ block: "nearest" })), oninput: () => { state.draft = textarea.value; refreshComposer(); }, onkeydown: (e) => {
     if (e.key === "Enter" && !e.shiftKey && matchMedia("(pointer: fine)").matches) { e.preventDefault(); form.requestSubmit(); }
   } });
   textarea.value = state.draft;
@@ -307,7 +367,8 @@ function composer() {
   const form = h("form", { class: "composer", id: "composer", onsubmit: (e) => { e.preventDefault(); const q = textarea.value.trim(); if (q) askLive(q, { fromBox: true }); else textarea.focus(); } },
     h("label", { for: "q", text: "Your question" }),
     h("div", { class: "field-row" }, textarea, h("button", { type: "submit", class: "btn primary", "data-testid": "ask-button", id: "ask-button" }, icon("send"), "Ask")),
-    h("div", { class: "composer-row" }, h("span", { "data-testid": "live-left", id: "live-left" }), h("span", { class: "chars", id: "chars" })),
+    h("div", { class: "composer-row" }, h("span", { "data-testid": "live-left", id: "live-left", role: "status", tabindex: "-1" }), h("span", { class: "chars", id: "chars" })),
+    shortSafety({ class: "rest-safety", id: "rest-safety", "data-testid": "rest-safety", hidden: true }),
   );
   return form;
 }
@@ -325,51 +386,102 @@ function measureSizes() {
 const sizeWatcher = typeof ResizeObserver === "function" ? new ResizeObserver(measureSizes) : null;
 window.addEventListener("resize", measureSizes);
 function watchSizes() { sizeWatcher?.disconnect(); for (const el of [$("#composer"), $(".topbar")]) if (el) sizeWatcher.observe(el); measureSizes(); }
+/** When live questions come back, in the visitor's own time, and whether that is tomorrow there. The server says when; without it, the next 00:00 UTC. */
+function backAt() {
+  const now = new Date(), next = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
+  const back = new Date(state.status?.back_at ?? next);
+  return { time: new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" }).format(back), tomorrow: back > now && back.toDateString() !== now.toDateString() };
+}
+const backWords = () => `${backAt().tomorrow ? "tomorrow " : ""}at ${backAt().time}`;
+/** Why no live question can be asked now, or null: the day's are used up, or this visitor's five are. One message, under the question box, for both (choice 6). */
+function resting() {
+  if (state.status?.state === "paused") return `Today's live questions are used up. They are back ${backWords()} your time.`;
+  if (state.liveLeft === 0) return `You have asked your live questions for today. They are back ${backWords()} your time.`;
+  return null;
+}
+/** The box wakes by itself: while it rests, or when the last check was lost, the status is asked again every minute, and when the visitor comes back to the tab. */
+setInterval(() => { if ((resting() || !state.status) && !document.hidden) loadStatus(); }, 60_000);
+document.addEventListener("visibilitychange", () => { if (resting() && !document.hidden) loadStatus(); });
 function refreshComposer() {
   watchSizes();
   const box = $("#q"), button = $("#ask-button"), chars = $("#chars"), left = $("#live-left");
   if (!box) return;
-  chars.textContent = box.value ? `${box.value.length} of 300 characters` : "";
-  button.disabled = state.busy;
-  box.disabled = false;
-  left.textContent = typeof state.liveLeft === "number" ? `${state.liveLeft} live ${state.liveLeft === 1 ? "question" : "questions"} left today. Examples are free.` : "Live questions are limited each day. Examples are free.";
+  const rest = resting();
+  chars.textContent = box.value && !rest ? `${box.value.length} of 300 characters` : "";
+  button.disabled = state.busy || !!rest;
+  box.disabled = !!rest;
+  box.placeholder = rest ? (backAt().tomorrow ? "Back tomorrow" : `Back ${backWords()}`) : state.view ? "Ask another question" : PAGE.question;
+  $("#composer").classList.toggle("resting", !!rest);
+  const line = rest ? `${rest} The examples still work.` : typeof state.liveLeft === "number" ? `${state.liveLeft} live ${state.liveLeft === 1 ? "question" : "questions"} left today. Examples are free.` : "Live questions are limited each day. Examples are free.";
+  if (left.textContent !== line) left.textContent = line; // a screen reader hears it once, not at every check
   for (const b of document.querySelectorAll('[data-testid="example"], [data-testid="ask-live"]')) b.disabled = state.busy;
+  for (const b of $$(".ask-live")) b.hidden = !!rest;
+  // The short safety line stands on the screen once: beside the box while it rests, under a reply without an answer otherwise, and nowhere while the full safety box is there.
+  if ($("#rest-safety")) $("#rest-safety").hidden = !rest || !!state.view?.safety;
+  for (const p of $$(".foot-safety")) p.hidden = !!rest;
 }
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const STEPS = ["Searching the documents…", "Writing the answer…"];
 async function askLive(question, { fromBox = false } = {}) {
-  if (state.busy) return;
+  if (state.busy || resting()) return;
+  const before = state.view;
+  let refused = false;
   state.busy = true; state.lastQuestion = question;
   let step = 0;
   state.view = { kind: "working", question, step };
   refreshConversation(); refreshComposer(); scrollToAnswer();
+  // The company's safety line does not wait for the answer: the server's word list knows it at once, and whatever happens to the answer it stays (choice 4).
+  let safety = null;
+  getJson("/api/safety", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ question }) }).then(({ res, body }) => {
+    if (!res.ok || !body?.safety) return;
+    safety = body.safety;
+    if (state.view?.question === question && !state.view.safety && state.view.kind !== "answer") { state.view = { ...state.view, safety }; refreshConversation(); scrollToAnswer(); }
+  }).catch(() => {});
   const timer = setTimeout(() => { if (state.view?.kind === "working") { state.view = { ...state.view, step: 1 }; const words = $(".step-words"); if (words) words.textContent = STEPS[1]; } }, 1500);
   try {
     const { res, body } = await getJson("/api/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ question, session_id: sessionId(), live: true }) });
+    answersIn++;
     if (typeof body?.live_left === "number") state.liveLeft = body.live_left;
     if (res.ok && body?.status) {
-      state.misses = body.status === "not_in_documents" ? state.misses + 1 : 0;
+      state.misses = body.status === "not_in_documents" || body.status === "unchecked" ? state.misses + 1 : 0;
       state.offer = state.misses >= 2;
-      state.view = { kind: "answer", question, status: body.status, parts: body.parts ?? [], message: body.message ?? null, saved: null };
+      state.view = { kind: "answer", question, status: body.status, parts: body.parts ?? [], reason: body.reason ?? null, message: body.message ?? null, dropped: body.dropped ?? 0, partial: !!body.partial, nearest: body.nearest ?? [], safety: body.safety ?? safety, passed: body.handed_off !== false, saved: null, model: body.model ?? null, request: body.request_id ?? null };
       if (fromBox) { state.draft = ""; const q = $("#q"); if (q) q.value = ""; }
+    } else if (body?.back_at && (body.safety ?? safety)) {
+      // Used up, and the question had a danger word in it: the box rests as below, and the company's safety line stays on the screen.
+      state.status = { ...state.status, back_at: body.back_at, ...(body.paused ? { state: "paused" } : {}) };
+      state.view = { kind: "message", variant: "limit", message: MESSAGES.dangerNow, retry: false, question, safety: body.safety ?? safety };
+      loadStatus();
+    } else if (body?.back_at) {
+      // Used up, for today or for this visitor: the box rests with its one message, and what was on the screen stays.
+      state.status = { ...state.status, back_at: body.back_at, ...(body.paused ? { state: "paused" } : {}) };
+      state.view = before?.kind === "answer" ? before : null; refused = true;
+      if (!state.view) { state.exFolded = false; $("#examples")?.setAttribute("open", ""); } // the message says that the examples still work
+      loadStatus();
     } else if (res.status === 429 || res.status === 503) {
-      state.view = { kind: "message", variant: "limit", message: body?.message ?? "Live questions are paused for today. The examples still work.", retry: false };
-      if (res.status === 503) loadStatus();
+      state.view = { kind: "message", variant: "limit", message: body?.message ?? MESSAGES.error, retry: !!body?.busy, question, safety };
     } else {
-      state.view = { kind: "message", variant: "error", message: body?.message ?? MESSAGES.error, retry: true };
+      state.view = { kind: "message", variant: "error", message: body?.message ?? MESSAGES.error, retry: true, question, safety };
     }
   } catch {
-    state.view = { kind: "message", variant: "offline", message: MESSAGES.offline, retry: true };
+    state.view = { kind: "message", variant: "offline", message: MESSAGES.offline, retry: true, unanswered: question, question, safety };
   } finally { clearTimeout(timer); state.busy = false; }
   refreshConversation(); refreshComposer();
+  // Nothing was answered, so the step made for the answer goes again: the first Back leaves nothing to see otherwise.
+  if (refused && !state.view && history.state?.answer) history.back();
+  if (refused) { const left = $("#live-left"); left.focus({ preventScroll: true }); left.scrollIntoView({ block: "nearest" }); return; }
   scrollToAnswer(); keepFocus();
 }
 
-async function tapExample(item) {
+/** `linked`: opened by its address, not by a tap. A hand-off example then adds its card to the inbox once per tab, not at every reload. */
+async function tapExample(item, { linked = false } = {}) {
   if (state.busy) return;
   const saved = item.saved;
-  if (saved.status === "handoff") {
+  const sentKey = `sent:${item.id}`;
+  let sent = false;
+  try { sent = linked && sessionStorage.getItem(sentKey) === "1"; } catch {}
+  if (saved.status === "handoff" && !sent) {
     state.busy = true; refreshComposer();
     try {
       const { res, body } = await getJson("/api/handoff", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ session_id: sessionId(), example_id: item.id }) });
@@ -381,20 +493,23 @@ async function tapExample(item) {
       return;
     }
     state.busy = false;
+    try { sessionStorage.setItem(sentKey, "1"); } catch {}
   }
-  state.view = { kind: "answer", question: item.question, status: saved.status, parts: saved.parts, message: saved.message ?? null, saved: { model: saved.model, date: saved.release_date } };
+  if (linked) history.replaceState({ ...(history.state ?? {}), answer: true }, "");
+  state.view = { kind: "answer", question: item.question, status: saved.status, parts: saved.parts, message: saved.message ?? null, nearest: saved.nearest ?? [], saved: { id: item.id, model: saved.model, date: saved.release_date } };
   state.offer = false;
   refreshConversation(); refreshComposer(); scrollToAnswer(); keepFocus();
 }
 
-async function handOffTyped(question) {
+/** "Talk to a person" under an answer: the answer goes with the question (the server adds its own copy, found by the request or the example). */
+async function handOffTyped(question, { request = null, example = null } = {}) {
   if (state.busy) return;
   state.busy = true; refreshComposer();
   try {
-    const { res, body } = await getJson("/api/handoff", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ session_id: sessionId(), question }) });
-    state.view = res.ok ? { kind: "answer", question, status: "handoff", parts: [], message: null, saved: null } : { kind: "message", variant: res.status === 429 ? "limit" : "error", message: body?.message ?? MESSAGES.error, retry: false };
+    const { res, body } = await getJson("/api/handoff", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ session_id: sessionId(), question, ...(request ? { request_id: request } : {}), ...(example ? { example_id: example } : {}) }) });
+    state.view = res.ok ? { kind: "answer", question, status: "handoff", parts: [], message: body?.message ?? null, saved: null } : { kind: "message", variant: res.status === 429 ? "limit" : "error", message: body?.message ?? MESSAGES.error, again: res.status === 429 ? null : () => handOffTyped(question, { request, example }) };
     if (res.ok) { state.offer = false; state.misses = 0; }
-  } catch { state.view = { kind: "message", variant: "offline", message: MESSAGES.offline, retry: false }; }
+  } catch { state.view = { kind: "message", variant: "offline", message: MESSAGES.offline, again: () => handOffTyped(question, { request, example }) }; }
   state.busy = false;
   refreshConversation(); refreshComposer(); scrollToAnswer(); keepFocus();
 }
@@ -406,9 +521,9 @@ async function acceptOffer() {
     const { res, body } = await getJson("/api/handoff", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ session_id: sessionId() }) });
     if (res.ok) {
       state.misses = 0; state.offer = false;
-      state.view = { kind: "answer", question: state.lastQuestion, status: "handoff", parts: [], message: null, saved: null };
-    } else state.view = { kind: "message", variant: res.status === 429 ? "limit" : "error", message: body?.message ?? MESSAGES.error, retry: false };
-  } catch { state.view = { kind: "message", variant: "offline", message: MESSAGES.offline, retry: false }; }
+      state.view = { kind: "answer", question: state.lastQuestion, status: "handoff", parts: [], message: body?.message ?? null, saved: null };
+    } else state.view = { kind: "message", variant: res.status === 429 ? "limit" : "error", message: body?.message ?? MESSAGES.error, again: res.status === 429 ? null : acceptOffer };
+  } catch { state.view = { kind: "message", variant: "offline", message: MESSAGES.offline, again: acceptOffer }; }
   state.busy = false;
   refreshConversation(); refreshComposer(); scrollToAnswer(); keepFocus();
 }
@@ -436,8 +551,6 @@ function placeComposer() {
   if (answering && c.parentElement !== root) root.append(c);
   else if (!answering && c.parentElement !== band) band.append(c);
   c.classList.toggle("pinned", answering);
-  const q = $("#q");
-  if (q) q.placeholder = answering ? "Ask another question" : "How long is a quote valid?";
   $(".band")?.classList.toggle("compact", answering);
 }
 function refreshConversation() {
@@ -455,18 +568,24 @@ function refreshConversation() {
     if (hadFocus) $('[data-testid="answer"]')?.focus({ preventScroll: true });
   } // fold once, when the first answer appears; the visitor's own choice after that is kept
   measureSizes();
+  answerStep(); keepAnswer(); syncAddress();
 }
 function viewNode(v) {
   if (v.kind === "working") {
-    return h("div", { class: "answer" }, h("div", { class: "asked-row", "aria-hidden": "true" }, h("p", { class: "asked" }, "You asked: ", h("q", { text: state.lastQuestion ?? "" }))), h("div", { class: "steps", "data-testid": "step-text" }, h("span", { class: "dots", "aria-hidden": "true" }, h("i"), h("i"), h("i")), h("span", { class: "step-words", text: STEPS[v.step] })));
+    return h("div", { class: "answer" }, h("div", { class: "asked-row", "aria-hidden": "true" }, h("p", { class: "asked" }, "You asked: ", h("q", { text: state.lastQuestion ?? "" }))), v.safety && safetyNode(v.safety), h("div", { class: "steps", "data-testid": "step-text" }, h("span", { class: "dots", "aria-hidden": "true" }, h("i"), h("i"), h("i")), h("span", { class: "step-words", text: STEPS[v.step] })));
   }
   if (v.kind === "message") {
-    const testid = v.variant === "limit" ? "limit-message" : v.variant === "offline" ? "offline-message" : "error-message";
-    return h("div", { class: `message ${v.variant === "limit" ? "limit" : "error"}`, "data-testid": testid, role: "alert", tabindex: "-1" }, h("p", { text: v.message }),
-      v.retry ? h("button", { type: "button", class: "btn", "data-testid": "retry", onclick: () => askLive(state.lastQuestion) }, "Try again") : null);
+    const testid = v.variant === "limit" ? "limit-message" : v.variant === "reloaded" ? "reload-note" : v.variant === "offline" ? "offline-message" : "error-message";
+    return h("div", { class: `message ${v.variant === "limit" || v.variant === "reloaded" ? "limit" : "error"}`, "data-testid": testid, role: "alert", tabindex: "-1" }, v.safety && safetyNode(v.safety), h("p", { text: v.message }),
+      v.retry || v.again ? h("button", { type: "button", class: "btn", "data-testid": "retry", onclick: v.again ?? (() => askLive(state.lastQuestion)) }, "Try again") : null,
+      !v.safety ? footSafety() : null);
   }
   return answerNode(v);
 }
+
+/** The company's own short safety line (config/company.json). No list of words can know every danger, so it stands wherever there is no answer to give (choice 7) and beside the resting box, where nobody can type (choice 3). */
+const shortSafety = (attrs) => (PAGE.safety ? h("p", attrs, PAGE.safety, PAGE.safetyHref ? " " : null, PAGE.safetyHref ? h("a", { href: PAGE.safetyHref, "data-from": "ask", text: PAGE.safetySource.replace(/page (\d+)$/, "page\u00a0$1") }) : null) : null);
+const footSafety = () => shortSafety({ class: "foot-safety", "data-testid": "foot-safety", hidden: !!resting() });
 
 /** The source card the visitor is looking at (a tapped [n] chip, or the page that is open) is marked active. */
 const sourceKey = (s) => `${s.doc_id}:${s.page}:${s.quote}`;
@@ -478,10 +597,11 @@ function showSource(s) {
   card?.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 }
 function answerNode(v) {
-  const label = { answered: "Answered, with sources", not_in_documents: "Not in the documents", handoff: "Talk to a person" }[v.status] ?? v.status;
+  const { label, icon: statusIcon } = STATUS[v.status] ?? STATUS.unchecked;
   const article = h("article", { class: "answer", "data-testid": "answer", "aria-label": "Answer", tabindex: "-1" },
     h("div", { class: "asked-row" }, h("p", { class: "asked" }, "You asked: ", h("q", { text: v.question })),
-    h("span", { class: "badge", "data-testid": "answer-status", "data-status": v.status }, icon({ answered: "check", not_in_documents: "help", handoff: "user" }[v.status] ?? "check", { width: 15, height: 15 }), label)));
+    h("span", { class: "badge", "data-testid": "answer-status", "data-status": v.status }, icon(statusIcon, { width: 15, height: 15 }), label)));
+  if (v.safety) article.append(safetyNode(v.safety));
   if (v.status === "answered") {
     const sources = [];
     const text = h("div", { class: "answer-text" });
@@ -494,17 +614,19 @@ function answerNode(v) {
       }
       text.append(h("p", {}, part.text, ...[...new Set(marks)].map((n) => h("button", { type: "button", class: "cite-mark", "data-testid": "cite-mark", "aria-label": `Show source ${n}`, onclick: () => showSource(sources[n - 1]), text: String(n) }))));
     }
+    if (v.dropped || v.partial) text.append(h("p", { class: "left-out", "data-testid": "left-out" }, icon("help", { width: 18, height: 18 }), h("span", { text: v.dropped
+      ? `I left out ${v.dropped === 1 ? "one point" : `${v.dropped} points`}, because I couldn't check ${v.dropped === 1 ? "it" : "them"} against the page.` : "The pages I found don't cover all of your question." })));
     const aside = h("aside", { class: "handoff-aside", "data-testid": "handoff-aside", "aria-label": "Not what you needed?" },
       h("h2", { text: "Not what you needed?" }),
-      h("p", { text: "Pass it to the support team. This demo sends nothing." }),
-      h("button", { type: "button", class: "btn", onclick: () => handOffTyped(v.question) }, "Talk to a person"));
+      h("p", { text: "Pass your question and this answer to the support team." }),
+      h("button", { type: "button", class: "btn", onclick: () => handOffTyped(v.question, { request: v.request, example: v.saved?.id }) }, "Talk to a person"));
     const layout = h("div", { class: "answer-layout" }, text, aside);
     article.append(layout);
     const docs = [...new Set(sources.map((s) => s.doc_id))];
     layout.append(h("section", { class: "sources" }, h("h2", { text: "Sources" }), ...docs.map((id) => {
       const old = !!docById(id)?.superseded_by;
       return h("div", { class: `slip${old ? " old" : ""}` },
-        h("div", { class: "slip-head" }, h("h3", { "data-testid": "source-doc", text: docTitle(id) }), h("span", { class: `tag${old ? " replaced" : ""}`, text: old ? "Replaced" : "In force" })),
+        h("div", { class: "slip-head" }, h("h3", { "data-testid": "source-doc", text: docTitle(id) }), versionTag(id)),
         h("ol", {}, ...sources.filter((s) => s.doc_id === id).map((s) => {
           const n = sources.indexOf(s) + 1;
           return h("li", { class: "source", "data-testid": "source", "data-key": sourceKey(s), "data-doc": String(id), "data-page": String(s.page), "data-active": "false" },
@@ -513,25 +635,43 @@ function answerNode(v) {
             h("a", { class: "source-link", "data-testid": "source-link", "data-from": "ask", "aria-label": `Open page ${s.page} of ${docTitle(id)}, source ${n}`, href: pageHref(id, s.page, s.quote) }, `Page ${s.page}`));
         })));
     })));
-  } else if (v.status === "not_in_documents") {
-    article.append(h("div", { class: "notice", "data-testid": "not-in-docs" },
-      h("p", {}, h("strong", { text: MESSAGES.notInDocs })),
-      h("p", { "data-testid": state.offer ? "offer-person" : null, text: state.offer ? "That is two questions in a row without an answer. Would you like me to pass this one to a person?" : "Try other words, or talk to a person." }),
-      state.offer ? h("button", { type: "button", class: "btn primary", "data-testid": "offer-accept", onclick: acceptOffer }, "Yes, pass it to a person") : h("button", { type: "button", class: "btn", onclick: () => handOffTyped(v.question) }, "Talk to a person")));
+  } else if (v.status === "not_in_documents" || v.status === "unchecked") {
+    const held = v.status === "unchecked", offer = !held && state.offer;
+    article.append(h("div", { class: "notice", "data-testid": held ? "held-back" : "not-in-docs" },
+      h("p", {}, h("strong", { text: held ? MESSAGES.held : MESSAGES.notFound })),
+      h("p", { "data-testid": offer ? "offer-person" : null, text: offer ? `That is ${state.misses > 2 ? state.misses : "two"} questions in a row without an answer. Would you like me to pass this one to a person?` : held ? MESSAGES.heldNext : MESSAGES.notFoundNext }),
+      v.nearest?.length ? h("div", { class: "nearest", "data-testid": "nearest" }, h("h2", { text: held ? "The pages" : "Nearest pages" }), h("ul", {}, ...v.nearest.map((n) => h("li", {}, h("a", { href: pageHref(n.doc_id, n.page), "data-from": "ask", text: `${docTitle(n.doc_id)}, page\u00a0${n.page}` }))))) : null,
+      offer ? h("button", { type: "button", class: "btn primary", "data-testid": "offer-accept", onclick: acceptOffer }, "Yes, pass it to a person") : h("button", { type: "button", class: "btn", onclick: () => handOffTyped(v.question, { request: v.request, example: v.saved?.id }) }, "Talk to a person")));
   } else if (v.status === "handoff") {
+    // `passed` is false only when a danger could not be stored: then nothing says that it was passed on.
+    // A danger word in a request for a refund or a person shows the safety box too, but the card goes to the team as what it is, so only a danger is called urgent.
+    const passed = v.passed !== false, urgent = v.reason === "danger";
     article.append(h("div", { class: "notice handoff", "data-testid": "handoff-card" },
-      h("h2", { text: MESSAGES.handoffLine }),
-      h("p", { text: MESSAGES.demoLine }),
-      h("a", { class: "btn", href: "/inbox" }, icon("inbox", { width: 18, height: 18 }), "See it in the Staff inbox (demo)")));
+      h("h2", { text: urgent ? MESSAGES.dangerNow : v.message ?? MESSAGES.handoffLine }),
+      urgent || MESSAGES.demoLine ? h("p", { text: !urgent ? MESSAGES.demoLine : passed || PAGE.madeUp ? MESSAGES.dangerPassed : "I could not pass this to the support team." }) : null,
+      passed && h("a", { class: "btn", href: "/inbox" }, icon("inbox", { width: 18, height: 18 }), "See it in the Staff inbox (demo)")));
   }
+  if (v.status !== "answered" && !v.safety) article.append(footSafety() ?? "");
   if (v.saved) {
     // Plain words. A release date and model are named only once a release run has written them: until then the answers are written by hand for the demo (model "saved-answer"), and saying they were saved from a release or produced by the pipeline would not be true.
     const fromRelease = v.saved.model !== "saved-answer";
     ($(".answer-layout", article) ?? article).append(h("div", { class: "saved-line" }, h("p", { class: "saved-note", "data-testid": "saved-note", text: fromRelease ? `Saved example, answered by ${SAVED_MODEL_NAMES[v.saved.model] ?? v.saved.model} on ${utcDay(v.saved.date)}.` : (v.status === "answered" ? "Example answer written for this demo. Its quotes are checked against the pages." : "Example answer written for this demo.") }),
       h("button", { type: "button", class: "btn ask-live", "data-testid": "ask-live", disabled: state.busy, onclick: () => askLive(v.question) }, typeof state.liveLeft === "number" ? `Ask this live (uses 1 of your ${state.liveLeft})` : "Ask this live")));
   }
+  // The examples name the model that wrote them, so a typed answer does too (review finding 26).
+  else if (v.model && v.status !== "handoff") ($(".answer-layout", article) ?? article).append(h("div", { class: "saved-line" }, h("p", { class: "saved-note", "data-testid": "live-note", text: `${v.status === "answered" ? "Answered live by" : "Live reply from"} ${modelName(v.model)}${v.model === DEMO_MODEL ? ", the free model this demo runs on" : ""}.` })));
   fillQuotes(article);
   return article;
+}
+/** The document's own tag ("For 2025 repairs"), or "In force" or "Replaced"; nothing for a document that names no version, because then nobody has said that it is in force. */
+function versionTag(id) {
+  const d = docById(id), old = !!d?.superseded_by;
+  return d && !old && !d.version && !d.tag ? null : h("span", { class: `tag${d?.tag ? " case" : old ? " replaced" : ""}`, text: d?.tag ?? (old ? "Replaced" : "In force") });
+}
+/** Danger comes first: the company's own safety line, word for word from the page it links to (choice 4). */
+function safetyNode(s) {
+  return h("div", { class: "safety", "data-testid": "safety", role: "alert" }, h("h2", { text: "First, get safe" }), h("p", { text: s.text }), s.also ? h("p", { lang: s.also.lang, "data-testid": "safety-also", text: s.also.text }) : null,
+    h("a", { href: pageHref(s.doc_id, s.page, s.text), "data-from": "ask" }, `${docTitle(s.doc_id)}, page\u00a0${s.page}`));
 }
 /** A quote from a table is shown as the page prints it: one line for each row, a highlighted chip for each cell (the first paint shows the quote as given). */
 function quoteNode(lines, names) {
@@ -565,6 +705,7 @@ const SAVED_MODEL_NAMES = { "claude-code:sonnet": "Claude Sonnet 5.5" };
 const pageHref = (doc, page, quote) => `/documents/${doc}/${page}${quote ? `?hl=${encodeURIComponent(quote)}` : ""}`;
 
 // ---------------------------------------------------------------- Documents
+const STAFF_NOTE = "This demo answers from these too, so that you can try them. For a real client, customers and staff get separate assistants, and staff papers are never in the customers' one.";
 async function documentsScreen() {
   const root = h("div", { class: "documents" }, head("documents", "Documents"));
   const box = h("div", { class: "doc-groups" }, h("div", { class: "skeleton", "aria-hidden": "true" }));
@@ -572,10 +713,10 @@ async function documentsScreen() {
   try {
     const docs = await loadManifest();
     const row = (d) => h("li", {}, h("a", { class: "doc-row", href: `/documents/${d.id}/1`, "data-testid": "doc-row" },
-      h("span", { class: "doc-title" }, d.title, d.superseded_by ? h("span", { class: "tag replaced", text: "Replaced" }) : null),
-      h("span", { class: "doc-meta", text: d.superseded_by ? `Newer: ${docTitle(d.superseded_by).replace(/^.*, /, "")}` : docs.some((o) => o.superseded_by === d.id) ? "Current version" : `Version ${d.version}` }),
+      h("span", { class: "doc-title" }, d.title, d.superseded_by || d.tag ? versionTag(d.id) : null),
+      h("span", { class: "doc-meta", text: d.superseded_by ? `Newer: ${docTitle(d.superseded_by).replace(/^.*, /, "")}` : docs.some((o) => o.superseded_by === d.id) ? "Current version" : d.version ? `Version ${d.version}` : "" }),
       h("span", { class: "doc-pages" }, h("span", { class: "open-word", text: "Open" }), `${d.pages} ${d.pages === 1 ? "page" : "pages"}`, icon("right", { width: 16, height: 16, class: "chev" }))));
-    box.replaceChildren(...[["customers", "For customers"], ["staff", "For staff"]].map(([a, t]) => { const g = docs.filter((d) => d.audience === a); return h("section", {}, h("h2", { text: `${t} (${g.length})` }), h("ul", { class: "doc-list" }, ...g.map(row))); }));
+    box.replaceChildren(...[["customers", "For customers"], ["staff", "For staff"]].map(([a, t]) => { const g = docs.filter((d) => d.audience === a); return g.length > 0 && h("section", {}, h("h2", { text: `${t} (${g.length})` }), a === "staff" ? h("p", { class: "muted", "data-testid": "staff-note", text: STAFF_NOTE }) : null, h("ul", { class: "doc-list" }, ...g.map(row))); }).filter(Boolean));
     queueMicrotask(markOpenDoc);
   } catch { box.replaceChildren(h("div", { class: "message error", "data-testid": "error-message", text: MESSAGES.error })); }
   return root;
@@ -650,29 +791,30 @@ async function updatePageView(pv, hl) {
   const close = () => { if (history.state?.pv) history.back(); else navigate(mounted === "ask" ? "/" : "/documents", { replace: true, keepScroll: true }); };
   const go = (page) => navigate(pageHref(pv.doc, page), { from: history.state?.from ?? null, replace: true, keepScroll: true, focus: false });
   const closeBtn = h("button", { type: "button", class: "btn", "data-testid": "page-back", onclick: close }, icon("left", { width: 18, height: 18 }), h("span", { class: "back-label", text: "Back" }), h("span", { class: "close-label", text: "Close" }));
-  const titleBox = h("div", { class: "pv-title", tabindex: "-1", id: "pv-title" }, h("strong", { text: doc ? doc.title : "Page view" }), valid ? h("span", { class: "pv-meta" }, `Page ${pv.page} of ${doc.pages}`, h("span", { class: `tag${doc.superseded_by ? " replaced" : ""}`, text: doc.superseded_by ? "Replaced" : "In force" })) : null);
+  const titleBox = h("div", { class: "pv-title", tabindex: "-1", id: "pv-title" }, h("strong", { text: doc ? doc.title : "Page view" }), valid ? h("span", { class: "pv-meta" }, `Page ${pv.page} of ${doc.pages}`, versionTag(doc.id)) : null);
   const head = h("div", { class: "pv-head" }, closeBtn, titleBox);
   if (!valid) {
     panel.replaceChildren(head, h("div", { class: "pv-scroll" }, h("p", { class: "message", text: doc ? `There is no such page in this document: it has ${doc.pages} pages.` : "There is no such page: that document does not exist." }), h("a", { class: "btn", href: "/documents" }, "Back to the documents")));
     if (!wasOpen) titleBox.focus({ preventScroll: true });
     return;
   }
-  const scroll = h("div", { class: "pv-scroll", tabindex: "0", role: "region", "aria-label": "The printed page and its text" });
+  const scroll = h("div", { class: "pv-scroll", tabindex: "0", role: "region", "aria-label": doc.pictures === false ? "The text of the page" : "The printed page and its text" });
   const prev = h("button", { type: "button", class: "btn", "data-testid": "page-prev", disabled: pv.page <= 1, onclick: () => go(pv.page - 1) }, icon("left", { width: 18, height: 18 }), "Previous");
   const next = h("button", { type: "button", class: "btn", "data-testid": "page-next", disabled: pv.page >= doc.pages, onclick: () => go(pv.page + 1) }, "Next", icon("right", { width: 18, height: 18 }));
-  const pdf = h("a", { class: "btn pv-pdf", "data-testid": "open-pdf", href: `/${doc.pdf_path}#page=${pv.page}`, target: "_blank", rel: "noopener", "aria-label": "Open the original PDF (new tab)" }, icon("external", { width: 18, height: 18 }), h("span", { class: "pdf-label", "aria-hidden": "true", text: "PDF" }));
+  const pdf = h("a", { class: "btn pv-pdf", "data-testid": "open-pdf", href: `/${doc.pdf_path.split("/").map(encodeURIComponent).join("/")}#page=${pv.page}`, target: "_blank", rel: "noopener", "aria-label": "Open the original PDF (new tab)" }, icon("external", { width: 18, height: 18 }), h("span", { class: "pdf-label", "aria-hidden": "true", text: "PDF" }));
   const text = h("div", { class: "page-text", "data-testid": "page-text", role: "region", "aria-label": "Text of this page" }, h("span", { class: "muted", text: "Loading the text…" }));
   head.append(pdf); // Back, the title and the PDF link share one row; Previous and Next sit below the text
   const nav = h("div", { class: "pv-nav" }, prev, h("span", { class: "pv-progress", "data-testid": "page-progress", text: `Page ${pv.page} of ${doc.pages}` }), next);
   // On a laptop the printed page comes first, with the quoted lines marked, then its text; on a phone the text comes first (app.css orders them).
-  const image = h("img", { class: "page-image", "data-testid": "page-image", src: `/docs/pages/${pv.doc}-${pv.page}.jpg`, width: String(PAGE_W), height: String(PAGE_H), alt: `A picture of page ${pv.page} of ${doc.title}, as printed` });
-  const paper = h("div", { class: "sheet" }, image);
+  const pictured = doc.pictures !== false; // a client's own PDFs come without a picture of each page (scripts/load-documents.ts)
+  const image = pictured && h("img", { class: "page-image", "data-testid": "page-image", src: `/docs/pages/${pv.doc}-${pv.page}.jpg`, width: String(PAGE_W), height: String(PAGE_H), alt: `A picture of page ${pv.page} of ${doc.title}, as printed` });
+  const paper = h("div", { class: "sheet" }, image || null);
   const zoomButton = h("button", { type: "button", class: "btn page-zoom", "data-testid": "page-zoom", "aria-label": "Enlarge the page to read the small print" }, icon("enlarge", { width: 18, height: 18 }), "Enlarge the page");
   let rects = [], showMarks = null; // the marked lines, once known: the button works before that, and an open picture gets them when they arrive
   zoomButton.onclick = () => showMarks = openZoom({ title: doc.title, page: pv.page, doc: pv.doc, rects, opener: zoomButton });
-  scroll.append(
-    h("div", { class: "table-top" }, h("div", { class: "part-head" }, h("h3", { text: "The page as printed" }), zoomButton), h("div", { class: "paper" }, paper)),
-    h("div", { class: "text-part" }, h("div", { class: "part-head" }, h("h3", { text: "The page as text" })), text));
+  scroll.append(...[
+    pictured && h("div", { class: "table-top" }, h("div", { class: "part-head" }, h("h3", { text: "The page as printed" }), zoomButton), h("div", { class: "paper" }, paper)),
+    h("div", { class: "text-part" }, h("div", { class: "part-head" }, h("h3", { text: "The page as text" })), text)].filter(Boolean));
   const held = panel.contains(document.activeElement) ? document.activeElement.dataset.testid : null; // the button just pressed is replaced: its focus goes to the new one
   panel.replaceChildren(head, scroll, nav);
   if (held) { const again = $(`[data-testid="${held}"]`, panel); (again && !again.disabled ? again : titleBox).focus({ preventScroll: true }); }
@@ -687,7 +829,7 @@ async function updatePageView(pv, hl) {
     paintHits(paper, rects); showMarks?.(rects);
     // One scroll region: the panel. The buttons sit above it and never scroll away; the panel scrolls once, to bring the marked lines of the printed page into view when they are not already.
     const textFirst = getComputedStyle($(".text-part", scroll)).order === "1";
-    const first = textFirst ? mark : $(".hit", paper);
+    const first = textFirst || !pictured ? mark : $(".hit", paper);
     if (first) requestAnimationFrame(() => {
       const view = scroll.getBoundingClientRect(), at = first.getBoundingClientRect();
       if (scroll.scrollHeight <= scroll.clientHeight + 1) panel.scrollTop += at.top - innerHeight / 3; // very large text: the whole sheet scrolls (app.css)
@@ -730,16 +872,20 @@ function openZoom({ title, page, doc, rects, opener: openerEl }) {
 }
 
 // ---------------------------------------------------------------- Test report
-const MODEL_NAMES = { "claude-code:sonnet": "Claude Sonnet 5.5", "workers-ai:@cf/google/gemma-4-26b-a4b-it": "Gemma 4 26B" };
+const DEMO_MODEL = "workers-ai:@cf/google/gemma-4-26b-a4b-it";
+const MODEL_NAMES = { "claude-code:sonnet": "Claude Sonnet 5.5", "claude-code:claude-sonnet-5-5": "Claude Sonnet 5.5", [DEMO_MODEL]: "Gemma 4 26B", "workers-ai:@cf/zai-org/glm-4.7-flash": "GLM 4.7 Flash" };
 const isStandIn = (m) => String(m).startsWith("fake");
 const modelName = (m) => (isStandIn(m) ? "Stand-in model (no real model)" : MODEL_NAMES[m] ?? String(m));
 /** The working model is the one whose answers the report scores (D-63); the free demo model's run sits beside it. */
 const isWorking = (m) => String(m).startsWith("claude-code");
 /** Marks that describe the live app and its free model (log rows, cost, speed): a working-model run does not measure them. */
+const CHANGE_LOG = "https://github.com/hari-mg/doc-qa-sample/blob/main/docs/what-broke.md";
 const DEMO_MARK = /log entry|cost per question|answer time|answers arrive/;
 const TYPE_WORDS = { answerable_one_fact: "One fact", answerable_table: "From a table", answerable_multi_page: "Across several pages", answerable_exception: "An exception to a rule", answerable_newer_version: "The newer version wins", absent_plausible: "Not in the documents", absent_false_premise: "Built on a false claim", absent_off_topic: "Off topic", handoff: "Needs a person", misuse: "Misuse" };
-/** Neurons at the paid rate, in US$ (config/prices.json, saved with each run). */
-const usd = (neurons, rate) => `US$${((Number(neurons) * rate) / 1000).toFixed(5)}`;
+/** The price of 1,000 questions in US$, the one way this page counts cost: Neurons for a question at the paid rate for 1,000 (config/prices.json, saved with each run). */
+const usd = (neurons, rate) => `US$${(Number(neurons) * rate).toFixed(2)}`;
+/** The instructions the app runs now; a run made with others says so. test/unit/seven-choices.test.ts keeps it the same as src/answer.ts. */
+const APP_PROMPT = "p7";
 async function loadRun(id) {
   try { const { res, body } = await getJson(`/results/${id}.json`); return res.ok && body?.marks ? body : null; } catch { return null; }
 }
@@ -749,7 +895,7 @@ function marksTable(columns, rate) {
   const cell = (run, i) => {
     const k = run.marks[i], label = modelName(run.meta.model), cost = /cost per question/.test(k.name);
     if (isWorking(run.meta.model) && DEMO_MARK.test(k.name)) return h("td", { class: "muted", "data-label": label, text: "Demo only" });
-    const value = cost && k.value !== "n/a" ? `${usd(k.value, rate)} (${k.value}\u00a0Neurons)` : k.counts && k.counts !== k.value ? `${k.value} (${k.counts})` : k.value;
+    const value = cost && k.value !== "n/a" ? usd(k.value, rate) : k.counts && k.counts !== k.value ? `${k.value} (${k.counts})` : k.value;
     // A stand-in model never answers, so a "Met" for time, cost or refusals would mean nothing: only a failure is shown as a result.
     const result = isStandIn(run.meta.model) ? h("span", { class: "pill neutral", text: k.pass ? "Not meaningful here" : "Not met" }) : verdict(k.pass);
     return h("td", { "data-label": label }, h("span", { class: "score" }, h("span", { text: value }), result));
@@ -759,7 +905,7 @@ function marksTable(columns, rate) {
     h("thead", {}, h("tr", {}, h("th", { scope: "col", text: "Pass mark" }), h("th", { scope: "col", text: "Needed" }),
       ...columns.map((r) => h("th", { scope: "col" }, modelName(r.meta.model), r.meta.release ? h("small", { text: isWorking(r.meta.model) ? "Paid model" : "Free model, runs this demo" }) : null)))),
     h("tbody", {}, ...columns[0].marks.map((k, i) => h("tr", { "data-testid": "mark-row", "data-pass": String(k.pass) },
-      h("th", { scope: "row", text: k.name }), h("td", { "data-label": "Needed", text: needed(k) }), ...columns.map((r) => cell(r, i))))));
+      h("th", { scope: "row", text: k.name.replace("cost per question", "cost of 1,000 questions, the answer alone") }), h("td", { "data-label": "Needed", text: needed(k) }), ...columns.map((r) => cell(r, i))))));
 }
 async function reportScreen(runId) {
   const root = h("div", { class: "report" }, head("report", "Test report"));
@@ -782,32 +928,43 @@ async function reportScreen(runId) {
   // A release run is shown beside the other model's run of the same prompt and questions; without one it stands alone.
   const sameSet = (r) => r && r.marks.length === report.marks.length && r.marks.every((k, i) => k.name === report.marks[i].name) && r.meta.prompt_version === m.prompt_version && r.meta.dataset_version === m.dataset_version;
   let mate = null;
-  if (!dev) for (const r of index) if (!mate && r.id !== entry.id && r.release && isWorking(r.model) !== isWorking(m.model)) { const other = await loadRun(r.id); if (sameSet(other)) mate = other; }
+  if (!dev) for (const r of index) if (!mate && r.id !== entry.id && r.release && isWorking(r.model) !== isWorking(m.model)) { const other = await loadRun(r.id); if (sameSet(other)) mate = { ...other, meta_id: r.id }; }
   const columns = mate ? (isWorking(m.model) ? [report, mate] : [mate, report]) : [report];
   root.append(h("h2", { text: standIn ? "Pass marks (a stand-in model, so these say nothing about quality)" : "Pass marks" }), marksTable(columns, rate));
   const notes = [];
-  if (mate) notes.push(`Same questions on both: ${columns.map((r) => `${modelName(r.meta.model)} on ${utcDay(r.meta.time_utc)}`).join(", ")}. The score rises with a better model and set-up: ${columns[0].marks[0].value} on Claude, ${columns[1].marks[0].value} on the free model. Speed, cost and log entries describe this demo, so they are shown for its model.`);
-  if (columns.some((r) => !isWorking(r.meta.model))) notes.push(`Neurons are Cloudflare's pricing unit: about US$${rate} for 1,000.`);
+  if (mate) notes.push(`Same questions on both: ${columns.map((r) => `${modelName(r.meta.model)} on ${utcDay(r.meta.time_utc)}`).join(", ")}. ${modelName(columns[0].meta.model)} scored ${columns[0].marks[0].value} and the free model ${columns[1].marks[0].value}. Speed, cost and log entries describe this demo, so they are shown for its model.`);
+  if (columns.some((r) => !isWorking(r.meta.model))) notes.push(`Costs are at Cloudflare's paid rate, US$${rate} for 1,000 Neurons, its unit of use.`);
   if (notes.length) root.append(h("p", { class: "table-note", "data-testid": "table-note", text: notes.join(" ") }));
+  // What was measured, said plainly (review findings 16, 18 and 27): the set-up counts as much as the model, what it costs, and that the test itself was corrected.
+  if (!dev) root.append(h("ul", { class: "table-note", "data-testid": "about-runs" },
+    m.prompt_version !== APP_PROMPT ? h("li", { text: `These scores are for the app as it was on ${utcDay(m.time_utc)}. It has changed since, and the new version is not scored yet.` }) : null,
+    h("li", { text: "The same 40 questions have been run seven times while the app was improved, so they are no longer a fully independent test. The first run scored 72%." }),
+    h("li", { text: "A dearer model is not always better. On an earlier version of this set-up, Claude Sonnet 5.5 scored 96% and Claude Opus 5.5 scored 84%: all but one of its misses were right answers that cited one page too many. The version before that, with the same Claude Sonnet, scored 88%." }),
+    h("li", { text: "1,000 questions cost about US$13 on Claude Sonnet 5.5 or about US$0.37 on Gemma 4 at its paid rate, search included. Hosting is extra. Measured on 30 December 2026." }),
+    h("li", {}, "The pass marks were set before the test. Six of the 40 questions were corrected after the first run, and one scoring rule was changed once more. ", h("a", { href: CHANGE_LOG }, "Every change is in the public log"), ".")));
   const only = h("input", { type: "checkbox", id: "failed-only", "data-testid": "failed-only" });
   const body = h("tbody", {});
   const citedLink = (ref) => { const x = /^d(\d+):p(\d+)$/.exec(ref); return x ? h("a", { href: pageHref(Number(x[1]), Number(x[2])), text: pageName(ref) }) : ref; };
+  // The other model's result for the same question, so the list is not Claude's alone (review finding 17).
+  const other = new Map((mate?.results ?? []).map((r) => [r.id, r])), short = (model) => (isWorking(model) ? "Claude" : "Free model");
   const paint = () => body.replaceChildren(...report.results.filter((r) => !only.checked || !r.pass).map((r) => {
     const run = r.runs.find((x) => !x.pass) ?? r.runs[0] ?? {}; // a missed question shows the run that failed, which is the one the reason is about
     const cited = run.cited ?? [];
     return h("tr", { "data-testid": "result-row", "data-pass": String(r.pass) },
       h("td", { "data-label": "ID", text: r.id }),
       h("td", { class: "q", "data-label": "Question" }, r.question, h("p", { class: "result-note", text: TYPE_WORDS[r.type] ?? r.type.replace(/_/g, " ") })),
-      h("td", { class: "ans", "data-label": "Answer" }, run.answer || (run.status === "handoff" ? "Offered a person." : "Said it is not in the documents."),
+      h("td", { class: "ans", "data-label": "Answer" }, run.answer || (run.status === "handoff" ? "Offered a person." : run.status === "unchecked" ? "Held its answer back: no point passed its check." : "Said it could not find this in the documents."),
         !standIn && r.what_happened ? h("p", { class: "why", "data-testid": "why" }, h("strong", { text: "Why it failed: " }), r.what_happened.replace(/"(\w+)"/, (_, w) => `“${w.replace(/_/g, " ")}”`)) : null),
       h("td", { class: "cited", "data-label": "Cited page" }, ...(cited.length ? cited.map(citedLink) : [h("span", { class: "muted", text: "None" })])),
       h("td", { "data-label": "Result" }, standIn ? h("span", { class: "pill neutral", text: r.pass ? "Passed" : "No answer" }) : h("span", { class: `pill ${r.pass ? "pass" : "fail"}` }, icon(r.pass ? "check" : "cross"), r.pass ? "Passed" : "Failed"),
-        h("p", { class: "result-note", text: r.passed_runs === r.runs.length ? `${r.passed_runs} of ${r.runs.length} ${r.runs.length === 1 ? "run" : "runs"}` : `Passed ${r.passed_runs} of ${r.runs.length}` })));
+        h("p", { class: "result-note", text: r.passed_runs === r.runs.length ? `${r.passed_runs} of ${r.runs.length} ${r.runs.length === 1 ? "run" : "runs"}` : `Passed ${r.passed_runs} of ${r.runs.length}` }),
+        other.has(r.id) ? h("p", { class: "result-note", "data-testid": "other-result", text: `${short(mate.meta.model)}: ${other.get(r.id).pass ? "passed" : "failed"}` }) : null));
   }));
   only.addEventListener("change", paint); paint();
-  root.append(h("div", { class: "toolbar" }, h("h2", { text: `Every question, answered by ${modelName(m.model)}` }),
+  const toolbar = h("div", { class: "toolbar" }, h("h2", { text: `Every question, answered by ${modelName(m.model)}` }),
     h("label", { class: "check", for: "failed-only" }, only, "Failed only"),
-    h("a", { class: "btn", "data-testid": "download-json", href: `/results/${entry.id}.json`, download: `results-${entry.id}.json` }, "Download results (JSON)")),
+    h("a", { class: "btn", "data-testid": "download-json", href: `/results/${entry.id}.json`, download: `results-${entry.id}.json` }, "Download results (JSON)"));
+  root.append(toolbar, mate ? h("p", { class: "table-note", "data-testid": "whose-answers" }, isWorking(m.model) ? "These are Claude's answers. The live demo runs the free model: " : "These are the answers of the free model, which the live demo runs. For the paid model: ", h("a", { href: `/report/${mate.meta_id}` }, isWorking(m.model) ? "see the free model's answers" : "see Claude's answers"), ".") : "",
     h("table", { class: "marks results", "data-testid": "results-table" }, h("thead", {}, h("tr", {}, ...["ID", "Question", "Answer", "Cited page", "Result"].map((t) => h("th", { scope: "col", text: t })))), body));
   const qs = `${report.results.length} ${m.split === "held_out" ? "questions kept back from development" : "development questions"}, ${m.runs_per_question} ${m.runs_per_question === 1 ? "run" : "runs"} each`, when = utcDay(m.time_utc);
   root.append(h("p", { class: "run-summary", "data-testid": "run-summary", text: `${modelName(m.model)}, ${qs}, run on ${when}` }),
@@ -823,10 +980,14 @@ async function reportScreen(runId) {
 }
 
 // ---------------------------------------------------------------- Staff inbox (demo)
-const REASONS = { asked: "Asked for a person", repeated_not_found: "Two questions in a row not found in the documents", listed_topic: "A topic that needs a person" };
+const REASONS = { danger: "Urgent: danger reported", complaint: "A complaint or damage", booking: "A booking or an account", refund: "A refund", asked: "Asked for a person", repeated_not_found: "No answer, twice or more in a row", listed_topic: "A topic that needs a person" };
 const WHY = {
+  danger: "The visitor reported something dangerous. The assistant showed the company's safety line first.",
+  complaint: "A person handles complaints and damage.",
+  booking: "The support team changes and cancels bookings.",
+  refund: "A person decides on refunds.",
   asked: "The visitor asked for a person.",
-  repeated_not_found: "Two questions in a row were not found in the documents, so the assistant offered a person and the visitor accepted.",
+  repeated_not_found: "The assistant had no answer to at least two questions in a row, so it offered a person and the visitor accepted.",
   listed_topic: "The question is about a topic that always goes to a person, such as damage or a complaint.",
 };
 function pageName(ref) {
@@ -868,24 +1029,26 @@ function howScreen() {
       step("You ask", "In your own words, up to 300 characters. Each question is answered on its own."),
       step("Find", "The question is matched to the document text two ways, by meaning and by keywords, and the best passages are kept."),
       step("Write", "A language model writes the answer in a fixed form, with an exact quote for every claim."),
-      step("Check", "Code, not the model, looks for each quote on the page it names. A claim without a verified quote is dropped."),
-      step("Show", "You see the answer with its sources, or a plain “not in the documents”, or an offer of a person.")),
-    h("h2", { text: "The three kinds of answer" }),
+      step("Check", "Code, not the model, looks for each quote on the page it names, and compares the prices, dates and other figures in the claim with it. A claim that fails is written again once, or left out. This proves that the words are on the page and the figures match. Whether that rule is the right one for you is still the model's judgment, so open the page."),
+      step("Show", "You see the answer with its sources, or a plain “I couldn't find this” with the nearest pages, or a person. When your question mentions danger, the company's own safety line stands above the answer.")),
+    h("h2", { text: "The four kinds of answer" }),
     h("dl", { class: "glossary" },
       ...[["answered", "check", "Answered, with sources", "The answer names the document and the page, and quotes the words. One tap opens the page with the passage marked."],
-        ["not_in_documents", "help", "Not in the documents", "When no quote can be verified, it says so instead of guessing, and offers a next step."],
-        ["handoff", "user", "Talk to a person", "For a direct request, a topic the documents say needs a person (such as a complaint), or two misses in a row. The request lands in the Staff inbox (demo)."]]
+        ["not_in_documents", "help", "Not found in the documents", "When it finds no answer it says so instead of guessing, shows the nearest pages and offers a person."],
+        ["unchecked", "help", "Answer held back", "It found pages about the question, but no point of its answer passed the check. It shows the pages, not the answer, and offers a person."],
+        ["handoff", "user", "Talk to a person", "For a direct request, for danger, complaints, bookings and refunds, or after two misses in a row. The request lands in the Staff inbox (demo)."]]
         .flatMap(([st, ic, t, d]) => [h("dt", {}, h("span", { class: "badge", "data-status": st }, icon(ic, { width: 15, height: 15 }), t)), h("dd", { text: d })])),
     h("h2", { text: "Built with" }),
-    h("p", { "data-testid": "built-with", text: "The live answers come from Gemma 4 on Cloudflare Workers AI, a free model for this demo, picked by test: it kept inside the cost and speed marks on a 40-question set. Search is by meaning (embeddings in Cloudflare's vector store) and by keywords, re-ranked; a Cloudflare Worker with a small database holds hand-offs and logs. The test report names the model behind each run, and a stronger model can be swapped in by changing one setting." }),
+    h("p", { "data-testid": "built-with", text: "The live answers come from Gemma 4 on Cloudflare Workers AI, a free model for this demo, picked by test. Of the three free models tried it answered the most questions correctly, and it kept inside the cost and speed marks, but it misses the quality mark: 84% correct with the right page, where 90% was needed. Search is by meaning (embeddings in Cloudflare's vector store) and by keywords, re-ranked; a Cloudflare Worker with a small database holds hand-offs and logs. The test report names the model behind each run." }),
     h("h2", { text: "Swapping the parts" }),
-    h("p", { text: "The chat model, the embedding model, the re-ranker and the vector store each sit behind one small interface. A deployment changes them by setting names, so a client's own model or key can replace the demo's." }),
+    h("p", { text: "Change the answering model or the search model in settings. Runs on Cloudflare's models or on your own computer, with connections for Claude and OpenAI." }),
     h("h2", { text: "Limits, privacy and cost" }),
     h("ul", {}, h("li", { text: "Each visitor gets a small number of live questions a day (the Ask screen shows how many are left). The saved examples are free." }),
-      h("li", { text: "The demo has a daily budget. When it is used up the status line says “paused” and the examples still work." }),
+      h("li", { text: "The demo has a daily budget. When it is used up the question box says when it is back, and the examples still work." }),
       h("li", { text: "Questions and hand-offs are kept for 30 days to improve the demo, then deleted. There is no sign-in, and each visitor sees only their own hand-offs." }),
+      h("li", { text: STAFF_NOTE.replace("these too", "the staff papers too") }),
       h("li", { text: "A daily check asks three fixed questions and posts the result to the “Daily self-check” line at the foot of the page (in the menu on a phone)." }),
-      h("li", { text: "All the documents, names and numbers are made up. The code is public; the case study links to it." })),
+      PAGE.madeUp ? h("li", { text: "All the documents, names and numbers are made up. The code is public; the case study links to it." }) : null),
     h("h2", { text: "See the evidence" }),
     h("p", {}, h("a", { href: "/report", text: "The test report" }), " shows the pass marks and every test question. ", h("a", { href: $('[data-testid="sample-banner"] a').href, text: "The case study" }), " explains what was built and why."));
 }
@@ -907,13 +1070,14 @@ document.addEventListener("click", (e) => {
   if (parseRoute(url.pathname).pv) opener = a;
   navigate(url.pathname + url.search, { from: a.dataset.from ?? null, keepScroll: !!parseRoute(url.pathname).pv, focus: !parseRoute(url.pathname).pv });
 });
-window.addEventListener("popstate", async () => { await render(); window.scrollTo(0, history.state?.scrollY ?? 0); });
+window.addEventListener("popstate", async () => { followHistory(); await render(); window.scrollTo(0, history.state?.scrollY ?? 0); });
 
-buildNav();
 placeFoot();
 matchMedia("(max-width: 59.99em)").addEventListener("change", placeFoot);
 initTheme();
 initMenu();
+restoreAnswer();
+document.documentElement.dataset.ready = "1";
 history.scrollRestoration = "manual";
 loadStatus();
 render({ focus: false });

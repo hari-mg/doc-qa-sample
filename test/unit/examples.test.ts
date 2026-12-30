@@ -11,13 +11,16 @@ beforeAll(async () => { corpus = await loadCorpus(); });
 
 describe("saved examples", () => {
   it("are six, in the three labelled groups, two each", () => {
-    expect(EXAMPLE_GROUPS.map((g) => g.label)).toEqual(["Answered with a source", "Not in the documents", "Talk to a person"]);
+    expect(EXAMPLE_GROUPS.map((g) => g.label)).toEqual(["Answered with a source", "Not found in the documents", "Talk to a person"]);
     expect(EXAMPLE_GROUPS.map((g) => g.items.length)).toEqual([2, 2, 2]);
   });
   it("every saved citation's quote is on its page (the same verify rule as a live answer)", () => {
     for (const item of EXAMPLE_GROUPS.flatMap((g) => g.items)) for (const c of item.saved.parts.flatMap((p) => p.citations)) {
       expect(quoteAppearsOnPage(c.quote, corpus.pages.get(pageRef(c.doc_id, c.page))!), `${item.id} ${c.doc_id}:${c.page}`).toBe(true);
     }
+  });
+  it("the ones that found nothing link nearest pages that exist", () => {
+    for (const i of EXAMPLE_GROUPS[1]!.items) { expect(i.saved.nearest!.length).toBe(3); for (const n of i.saved.nearest!) expect(corpus.pages.has(pageRef(n.doc_id, n.page)), `${i.id} ${n.doc_id}:${n.page}`).toBe(true); }
   });
   it("the featured example (the first one shown) draws on three or more pages, shows version handling, and does not just repeat its quotes", () => {
     // Control room, 2026-12-13: a one-sentence answer with one source whose quote repeats the answer makes citations look trivial.

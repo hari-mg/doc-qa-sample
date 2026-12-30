@@ -20,7 +20,7 @@ test.describe("accessibility (layer J, WCAG 2.2 AA)", () => {
     await tapExample(page, "Answered with a source");
     expect(await axeViolations(page), `answered (${theme})`).toEqual([]);
     await openAsk(page);
-    await tapExample(page, "Not in the documents");
+    await tapExample(page, "Not found in the documents");
     expect(await axeViolations(page), `not in the documents (${theme})`).toEqual([]);
     await openAsk(page);
     await tapExample(page, "Talk to a person");
