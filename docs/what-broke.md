@@ -165,3 +165,11 @@ Two fresh reviewers tried the fixes of item 9 and found a kind of fault that eve
 - **A full score does not mean it never slips.** On 74 other questions the version just before this fix gave no wrong answer, but it passed four on to a person, and once said it found nothing, when the documents had the answer.
 - **H14, protective equipment for drilling,** was the other miss of run 8: right, but one answer also cited the page on asbestos, which is not on the accepted list. Nothing was changed for it, so it can come back.
 - **How they were run:** a local copy of the live code on the live index, with the answers from Claude Code. For run 8, three live questions gave the same passages in the same order. The times are not the demo's. The marks for cost and speed were set for the free model and are missed openly.
+
+### 14. The demo rested although nothing was used up (2026-12-31)
+
+- **What was seen:** the daily check failed the night of a release, and again the next morning, with "today's live questions are used up".
+- **Cause, outside:** Cloudflare went on refusing the account's AI calls after its daily reset at 00:00 UTC, while its own page showed 0 of 10,000 used. Other users report the same (cloudflare/cloudflare-docs, issue 34137).
+- **Cause, ours:** the search passed a used-up allowance on "because the answer model would fail the same way". That was true while the answers came from a Cloudflare model. Claude does not use that allowance, and nobody went back to the line when the model changed.
+- **Fix:** when Cloudflare refuses, the search goes on by words alone and Claude answers. Every question tries the full search first, so it comes back by itself. A scoring run stops instead, so a weaker search is never scored as the real one.
+- **What the weaker search costs:** 181 test questions, once each, through Claude Code: 174 marked right. Of the seven others, three were right as read by the builder, two left out one of two prices, two were passed to a person. None was false. French and Spanish questions still work, because Claude names a search phrase in the documents' own language.

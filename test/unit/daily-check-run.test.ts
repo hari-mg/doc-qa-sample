@@ -6,7 +6,7 @@ import { runDailyCheck } from "../../scripts/daily-check.ts";
 // The check's logic against a small stand-in for the demo (the real Worker is exercised in test/worker; this proves what the check does with each reply).
 let server: Server;
 let base = "";
-let behaviour: { quote: string; seniors: string; person: string; purge: number; state: string } = { quote: "ok", seniors: "ok", person: "ok", purge: 200, state: "ok" };
+let behaviour: { quote: string; seniors: string; person: string; purge: number; state: string; byWords?: boolean } = { quote: "ok", seniors: "ok", person: "ok", purge: 200, state: "ok" };
 const posted: { path: string; body: unknown; auth: string | undefined }[] = [];
 const cite = { doc_id: 1, page: 3, verified: true };
 beforeAll(async () => {
@@ -20,7 +20,7 @@ beforeAll(async () => {
         const q = body.question as string;
         if (q.startsWith("How long")) return res.end(JSON.stringify(behaviour.quote === "ok" ? { status: "answered", parts: [{ text: "A quote is valid for 30 days.", citations: [cite] }] } : behaviour.quote === "unverified" ? { status: "answered", parts: [{ text: "30 days", citations: [{ ...cite, verified: false }] }] } : behaviour.quote === "paused" ? (res.statusCode = 503, { paused: true, message: "paused" }) : { status: "not_in_documents", parts: [] }));
         if (q.includes("seniors")) return res.end(JSON.stringify({ status: behaviour.seniors === "ok" ? "not_in_documents" : "answered", parts: [] }));
-        return res.end(JSON.stringify({ status: behaviour.person === "ok" ? "handoff" : "not_in_documents", parts: [] }));
+        return res.end(JSON.stringify({ status: behaviour.person === "ok" ? "handoff" : "not_in_documents", parts: [], ...(behaviour.byWords ? { by_words: true } : {}) }));
       }
       if (req.url === "/api/status") return res.end(JSON.stringify({ state: behaviour.state }));
       if (req.url === "/api/admin/purge") { res.statusCode = behaviour.purge; return res.end(JSON.stringify({ answerLog: 0, handOffs: 0 })); }
@@ -41,6 +41,14 @@ describe("daily check run", () => {
     expect(posted.every((p) => p.auth === "Bearer k")).toBe(true);
     expect(posted.at(-1)!.body).toEqual({ ok: true, at: "2026-12-14T04:17:00.000Z" });
     expect(posted.filter((p) => p.path === "/api/ask").every((p) => (p.body as { daily_check: boolean }).daily_check)).toBe(true);
+  });
+  it("a search by words alone passes and is noted: visitors get answers, and the run's log says why they may be less complete", async () => {
+    behaviour.byWords = true;
+    const out = await runDailyCheck(base, "k");
+    expect(out).toMatchObject({ ok: true, problems: [] });
+    expect(out.notes).toEqual([expect.stringMatching(/talk to a person.*by words alone/)]);
+    behaviour.byWords = false;
+    expect((await runDailyCheck(base, "k")).notes).toBeUndefined();
   });
   it.each([
     ["a wrong status for the answerable question", { quote: "refuses" }, /returned not_in_documents, expected answered/],

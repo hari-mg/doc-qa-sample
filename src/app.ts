@@ -200,7 +200,9 @@ export function createApp(deps: Deps): { fetch(req: Request, env: AppEnv, ctx?: 
   /** Every passage with its document's name and case, without the versions whose dates do not fit this question. */
   const passages = async (env: AppEnv, question: string): Promise<Chunk[]> => { const [all, docs] = await Promise.all([allChunks(env.DB), documents(env)]); return forTheCase(question, labelled(all, docs), docs, deps.now()); };
   type OnSearch = Parameters<typeof findChunks>[2]["onSearch"];
-  const finder = (env: AppEnv, onSearch?: OnSearch) => ({ embedder: deps.embedder, store: deps.store, reranker: deps.reranker, searchTimeoutMs: optionalNumber(env, "SEARCH_TIMEOUT_MS", 4_000), onSearch });
+  const finder = (env: AppEnv, onSearch?: OnSearch, withoutAllowance = false) => ({ embedder: deps.embedder, store: deps.store, reranker: deps.reranker, searchTimeoutMs: optionalNumber(env, "SEARCH_TIMEOUT_MS", 4_000), onSearch, withoutAllowance });
+  /** Cloudflare's allowance is out for today and the answers need it too. Claude's do not: the search then goes on by words (2026-12-31). */
+  const allowanceOut = (env: AppEnv, st: Map<string, string>, day: string): boolean => st.get("paused_day") === day && !outside(env, deps.chat.id);
 
   async function pagesFor(db: D1Database, chunks: Chunk[]): Promise<PageText[]> {
     const wanted = [...new Map(chunks.map((c) => [`${c.doc_id}:${c.page}`, c])).values()];
@@ -273,7 +275,7 @@ export function createApp(deps: Deps): { fetch(req: Request, env: AppEnv, ctx?: 
       const broke = kind === "check" ? null : moneyOut(st, now);
       if (broke) return moneyBody(broke.back_at);
       if (allCap !== null && countOf(allKey) >= allCap) return pausedBody("all_used");
-      if (st.get("paused_day") === day) return pausedBody("account_quota"); // the account's allowance is out: no call, no write
+      if (allowanceOut(env, st, day)) return pausedBody("account_quota"); // the account's allowance is out: no call, no write
       const own = rows.reduce((s, r) => s + (r.bucket.startsWith(HELD) ? 0 : r.neurons), 0);
       const busyBody = () => json({ message: MESSAGES.busy, busy: true }, 503);
       /** The demo's total is full: used up, or only waiting for the questions that are being answered now? */
@@ -317,7 +319,9 @@ export function createApp(deps: Deps): { fetch(req: Request, env: AppEnv, ctx?: 
       // 3. Find (embedding, keyword list, fusion, re-ranking), then the answer flow. Every model call is gated first and charged after (SPEC 9).
       const usage = { inputTokens: 0, outputTokens: 0 };
       let model = chat.id, quota: QuotaExceeded | null = null, busy = false, refusedByModel = false, standbyAnswered = false, mainFailed: "gone" | "failed" | null = null;
-      const find = finder(env, (use) => { charged += searchNeurons({ embedder: deps.embedder.id, reranker: deps.reranker.id, ...use }, PRICES); });
+      // A scoring run stops instead: a weaker search must never be scored as the real one.
+      let byWords = false;
+      const find = finder(env, (use) => { byWords ||= use.failed.length > 0; charged += searchNeurons({ embedder: deps.embedder.id, reranker: deps.reranker.id, ...use }, PRICES); }, kind !== "harness" && outside(env, deps.chat.id));
       // All model calls of one question together get twice the time of one, from the first call on (row 57: 52 seconds and no answer). A call that starts late gets what is left.
       const perCall = optionalNumber(env, "CHAT_TIMEOUT_MS", CHAT_TIMEOUT_MS);
       let until = 0;
@@ -376,7 +380,7 @@ export function createApp(deps: Deps): { fetch(req: Request, env: AppEnv, ctx?: 
       if (!harness && !result && (refusedFor !== null || !paidFor || took(await take(db, day, `failed:${vkey}`, MAX_FAILED_FREE).run()))) writes.push(returnQuestion());
       const broken: MoneyOut | null = quota?.paid ? { until: quota.backAt ?? nextReset(now), back_at: quota.backAt ?? null } : null;
       if (broken) writes.push(setState(db, "money_out", JSON.stringify(broken), now));
-      else if (quota) writes.push(setState(db, "paused_day", day, now));
+      else if (quota && !outside(env, deps.chat.id)) writes.push(setState(db, "paused_day", day, now));
       else if (result && !standbyAnswered && st.has("money_out")) writes.push(db.prepare("DELETE FROM service_state WHERE key = 'money_out'"));
       if (standbyAnswered && !st.has("standby_since")) writes.push(setState(db, "standby_since", day, now));
       if (standbyAnswered && mainFailed) writes.push(setState(db, "main_down_until", new Date(now.getTime() + (mainFailed === "gone" ? MAIN_GONE_MS : MAIN_FAILED_MS)).toISOString(), now));
@@ -428,7 +432,7 @@ export function createApp(deps: Deps): { fetch(req: Request, env: AppEnv, ctx?: 
         ...(verified.status === "not_in_documents" || verified.status === "unchecked" ? { nearest: nearestPages(chunks) } : {}),
         ...(card ? { reason: card.reason } : {}),
         ...(safety ? { safety } : maybe ? { safety: safetyLine(maybe, question) } : restsOnDanger(verified.parts) ? { safety: safetyLine("danger", question) } : {}), ...(safety || (card && !harness) ? { handed_off: passed } : {}),
-        ...(harness ? { retrieved: chunks.map((c) => ({ chunk_id: c.id, doc_id: c.doc_id, page: c.page })), ...(secondSearch ? { second_search: secondSearch } : {}), ...(retry ? { retry } : {}) } : { live_left: Math.max(0, perVisitor - visitorQuestions - 1) }),
+        ...(harness ? { retrieved: chunks.map((c) => ({ chunk_id: c.id, doc_id: c.doc_id, page: c.page })), ...(secondSearch ? { second_search: secondSearch } : {}), ...(retry ? { retry } : {}), ...(byWords ? { by_words: true } : {}) } : { live_left: Math.max(0, perVisitor - visitorQuestions - 1) }),
       });
     } finally {
       if (vkey) inFlight.delete(vkey);
@@ -567,7 +571,7 @@ export function createApp(deps: Deps): { fetch(req: Request, env: AppEnv, ctx?: 
       const vkey = await visitorOf(req, day, env);
       const counts = (await db.prepare("SELECT visitor_hash, questions FROM visitor_days WHERE day_utc = ? AND visitor_hash IN (?, ?)").bind(day, vkey, everyone("demo")).all<{ visitor_hash: string; questions: number }>()).results;
       const countOf = (key: string) => counts.find((r) => r.visitor_hash === key)?.questions ?? 0, asked = countOf(vkey), broke = moneyOut(st, now);
-      const paused = broke !== null || st.get("paused_day") === day || countOf(everyone("demo")) >= (liveCap(env) ?? Infinity) || demoUsed + firstNeurons(env, deps.chat.id) > needNumber(env, "DEMO_DAILY_NEURON_CAP");
+      const paused = broke !== null || allowanceOut(env, st, day) || countOf(everyone("demo")) >= (liveCap(env) ?? Infinity) || demoUsed + firstNeurons(env, deps.chat.id) > needNumber(env, "DEMO_DAILY_NEURON_CAP");
       return json({ state: !harness && elsewhere(req, deps.chat) ? "elsewhere" : paused ? "paused" : st.has("standby_since") ? "standby" : "ok", back_at: broke ? broke.back_at : nextReset(now), standby_since: st.get("standby_since") ?? null, checked_at: st.get("checked_at") ?? null, check_ok: st.has("check_ok") ? st.get("check_ok") === "true" : null, live_left: Math.max(0, needNumber(env, "VISITOR_DAILY_QUESTIONS") - asked) });
     }
 

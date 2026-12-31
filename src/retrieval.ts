@@ -48,13 +48,14 @@ export function keywordRank(question: string, chunks: { id: string; text: string
 }
 
 type FindDeps = { embedder: Embedder; store: VectorStore; reranker: Reranker; /** How long the search models may take, each. */ searchTimeoutMs?: number;
+  /** Go on by words, or with nothing found, when the search models fail or their daily allowance is used up: the answer model does not draw on it. */ withoutAllowance?: boolean;
   /** Told what a search used, for the cap, and which part failed, for the log. */ onSearch?(use: { embedChars: number; rerankChars: number; failed: ("meaning" | "rerank")[] }): void };
 const SEARCH_TIMEOUT_MS = 4_000;
 
 /**
  * The whole find step: embed the question, match by meaning and by keywords, fuse, take the top 20, re-rank, return the best `topK` chunks.
  * The search models have a time limit, and the search goes on without one that fails: keywords alone, or the fused order (review finding 20).
- * Only a used-up allowance is passed on, because the answer model would fail the same way.
+ * A used-up allowance is passed on when the answer model draws on the same one and would fail the same way (`withoutAllowance` off).
  */
 export async function findChunks(question: string, all: Chunk[], deps: FindDeps, opts: { fuse?: number; topK?: number } = {}): Promise<Chunk[]> {
   const byId = new Map(all.map((c) => [c.id, c]));
@@ -63,7 +64,7 @@ export async function findChunks(question: string, all: Chunk[], deps: FindDeps,
   let embedChars = 0, rerankChars = 0;
   const orElse = async <T>(part: "meaning" | "rerank", work: () => Promise<T>, other: T): Promise<T> => {
     try { return await withTimeout(work(), ms, `search (${part})`); } catch (e) {
-      if (e instanceof QuotaExceeded) throw e;
+      if (e instanceof QuotaExceeded && !deps.withoutAllowance) throw e;
       console.error(`search: ${part} failed, going on without it`, e);
       failed.push(part);
       return other;
@@ -77,7 +78,8 @@ export async function findChunks(question: string, all: Chunk[], deps: FindDeps,
       return (await deps.store.query(vectors[0]!, 20)).map((m) => m.id).filter((id) => byId.has(id));
     }, [] as string[]);
     const fused = reciprocalRankFusion([meaning, keywords], { limit: opts.fuse ?? 20 }).map((f) => byId.get(f.id)).filter((c): c is Chunk => c !== undefined);
-    if (fused.length === 0) { if (failed.length > 0) throw new Error("the search found nothing without its meaning part"); return []; }
+    // Without the allowance the question still goes to the answer model: it names a search phrase in the documents' own words, and that finds the page ("¿Cuánto dura la garantía?").
+    if (fused.length === 0) { if (failed.length > 0 && !deps.withoutAllowance) throw new Error("the search found nothing without its meaning part"); return []; }
     const topK = opts.topK ?? 6;
     const inOrder = fused.slice(0, topK).map((c, i) => ({ id: c.id, score: -i }));
     const ranked = await orElse("rerank", () => {
