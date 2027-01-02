@@ -1,4 +1,4 @@
-// Splits each page into chunks of about 350 tokens that never cross a page (SPEC section 5).
+// Splits each page into chunks of about 350 tokens that never cross a page.
 import company from "../config/company.json" with { type: "json" };
 import type { Chunk, PageText } from "./types.ts";
 

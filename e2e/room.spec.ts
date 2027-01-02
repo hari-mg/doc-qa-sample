@@ -8,7 +8,7 @@ import { cut, nativeArrows, tight, type Least } from "./room.ts";
 /** Least room in px: [sides, top and bottom]. */
 const LEAST: Least = [
   ["select", 12, 6], ["textarea", 10, 6], [".segments span", 8, 6], [".example", 10, 6], [".btn, .menu-button, .drawer-close", 10, 6],
-  [".tag, .badge, .pill.fail, .example-label", 5, 3], [".cite-mark, .source-n", 5, 4], [".message, .notice, .card, .steps, .convo li", 10, 8],
+  [".tag, .badge, .pill.fail, .example-label", 11, 3], [".cite-mark, .source-n", 5, 4], [".message, .notice, .card, .steps, .convo li", 10, 8],
 ];
 test.use({ deviceScaleFactor: 1 }); // one picture pixel to one px
 

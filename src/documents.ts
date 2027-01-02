@@ -7,7 +7,7 @@ import type { Chunk } from "./types.ts";
 type Stores = { db: D1Database; embedder: Embedder; store: VectorStore };
 export type LoadedDocument = { doc_id: number; pages: number; hash: string };
 /** D1 takes at most 2,000,000 bytes in one value (Cloudflare's limits page), and a document goes in as one, once as pages and once as passages with a little more around each. */
-const MAX_DOCUMENT_BYTES = 1_500_000;
+export const MAX_DOCUMENT_BYTES = 1_500_000;
 export const tooLarge = (pages: string[]) => new TextEncoder().encode(JSON.stringify(pages)).length > MAX_DOCUMENT_BYTES;
 
 /** The same text gives the same mark, in the command and in the Worker, so an unchanged document is left alone. */

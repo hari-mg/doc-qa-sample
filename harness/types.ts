@@ -1,4 +1,4 @@
-// Shapes shared by the harness and the tests. They follow SPEC.md sections 5 and 7.
+// Shapes shared by the harness and the tests.
 export type Status = "answered" | "not_in_documents" | "handoff";
 /** What a target may return: "unchecked" means it answered, but no point of the answer passed the checks. */
 export type ShownStatus = Status | "unchecked";
@@ -23,6 +23,8 @@ export type TestCase = {
   gold_pages: PageRef[];
   allowed_pages: PageRef[];
   notes: string;
+  /** Expected facts that no page prints, each with the sum that gives it from figures the gold pages do print ("50% of $119 = $59.50"). */
+  worked_out?: string[];
   /** Correct answers worded differently; the set test requires every one to match all expected_facts. */
   right_answers?: string[];
   /** Wrong answers a lazy pattern might let through; the set test requires every one to fail at least one expected fact. */
@@ -40,19 +42,19 @@ export type AskResponse = {
   parts: AnswerPart[];
   /** Points left out because they failed a check. */
   dropped?: number;
-  /** Harness key only: the 6 chunks the answer model saw. */
+  /** Harness key only: the chunks the answer model saw. */
   retrieved?: RetrievedChunk[];
   model: string;
   usage: { inputTokens: number; outputTokens: number };
   neurons: number;
   latency_ms: number;
-  /** false when the system cites whole files, not pages: score 2 is then "not scored" (SPEC 7.5). Default true. */
+  /** false when the system cites whole files, not pages: score 2 is then "not scored". Default true. */
   pages_reported?: boolean;
   /** The plain sentence shown for "not in the documents" and hand-offs. */
   message?: string;
   /** Working-model run only: what Claude Code reports as the list-price cost of the call(s) for this question (`total_cost_usd`); the plan is used, nothing is billed. */
   api_price_equivalent_usd?: number;
-  /** Set when the model named a missing fact and a second search ran (SPEC 3.1 step 5b): the phrase, the chunk ids it added, and, when the first answer was kept, why. Harness runs only. */
+  /** Set when the model named a missing fact and a second search ran: the phrase, the chunk ids it added, and, when the first answer was kept, why. Harness runs only. */
   /** What the one more try after a failed check did (src/answer-flow.ts). Harness runs only. */
   retry?: "fixed" | "better" | "no_better" | "failed";
   second_search?: { query: string; added: string[]; kept_first?: string };

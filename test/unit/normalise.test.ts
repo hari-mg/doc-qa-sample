@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { factsMatch, normalise, quoteOnPage } from "../../harness/normalise.ts";
 
-describe("normalise (SPEC 7.2: numbers, units and dates)", () => {
+describe("normalise", () => {
   it.each([
     ["The fee is $ 89.", "$89"],
     ["The fee is 89 dollars", "$89"],

@@ -6,7 +6,7 @@ import { stripJsoncComments } from "../../scripts/deploy-guard.ts";
 
 const prices = JSON.parse(readFileSync("config/prices.json", "utf8")) as Prices & { source_url: string; date_read: string };
 
-describe("price table (SPEC section 8: a price change is one file)", () => {
+describe("price table", () => {
   it("carries its source URL and the date it was read", () => {
     expect(prices.source_url).toMatch(/^https:\/\/developers\.cloudflare\.com\//);
     expect(prices.date_read).toMatch(/^\d{4}-\d{2}-\d{2}$/);
@@ -16,7 +16,7 @@ describe("price table (SPEC section 8: a price change is one file)", () => {
   });
 });
 
-describe("chatNeurons: SPEC section 9's arithmetic (2,800 tokens in, 350 out)", () => {
+describe("chatNeurons: the published arithmetic (2,800 tokens in, 350 out)", () => {
   const usage = { inputTokens: 2800, outputTokens: 350 };
   it.each([
     ["@cf/ibm-granite/granite-4.0-h-micro", 7.9],
@@ -35,7 +35,7 @@ describe("daily reset text (layer K: time left plus 00:00 UTC)", () => {
   it("names the UTC day", () => expect(dayUtc(new Date("2026-12-14T23:59:59Z"))).toBe("2026-12-14"));
 });
 
-describe("visitorKey (SPEC section 9: a keyed hash of the address, new each day, the address never stored)", () => {
+describe("visitorKey", () => {
   it("is stable within a day and changes the next day", async () => {
     const a = await visitorKey("203.0.113.5", "2026-12-14", "secret");
     expect(await visitorKey("203.0.113.5", "2026-12-14", "secret")).toBe(a);
@@ -60,7 +60,7 @@ describe("visitorKey (SPEC section 9: a keyed hash of the address, new each day,
   });
 });
 
-// SPEC 9 (revised 2026-12-13): one shared pool of 10,000 Neurons a day; live runs draw only on leftovers.
+// One shared pool of 10,000 Neurons a day; live runs draw only on leftovers.
 const CFG: PoolConfig = { pool: 10_000, poolReserve: 500, harnessCeiling: 3_000, checkReserve: 150, demoCeiling: 1_500 };
 const use = (over: Partial<PoolUse> = {}): PoolUse => ({ ownUsedToday: 0, harnessUsedToday: 0, checkUsedToday: 0, othersUsedToday: 0, ...over });
 describe("the shared pool: poolRemaining and harnessGate", () => {
@@ -84,7 +84,7 @@ describe("the shared pool: poolRemaining and harnessGate", () => {
   });
   it("even the daily check is refused when the pool cannot pay for it at all", () => expect(harnessGate("daily_check", 40, CFG, use({ othersUsedToday: 9_990 }))).toEqual({ ok: false, reason: "pool_low" }));
 });
-describe("pool numbers come from config, never from constants (SPEC 9)", () => {
+describe("pool numbers come from config, never from constants", () => {
   const env = { ACCOUNT_POOL_NEURONS: "10000", POOL_RESERVE_NEURONS: "500", HARNESS_DAILY_NEURON_CAP: "3000", DAILY_CHECK_RESERVE_NEURONS: "150", DEMO_DAILY_NEURON_CAP: "1500" };
   it("reads all five from environment values", () => expect(poolConfigFromEnv(env)).toEqual(CFG));
   it("a different config gives a different decision, so nothing is hard-coded", () => {
@@ -102,7 +102,7 @@ describe("pool numbers come from config, never from constants (SPEC 9)", () => {
   });
 });
 
-// SPEC 9: a failed call is still charged (sample 2's audit: two failed calls charged 0 Neurons and left the pool unseen).
+// A failed call is still charged (sample 2's audit: two failed calls charged 0 Neurons and left the pool unseen).
 describe("failed calls are charged", () => {
   const M = "@cf/google/gemma-4-26b-a4b-it";
   it("estimateNeurons: prompt characters / 3 as input tokens plus the whole maxOutputTokens", () => {

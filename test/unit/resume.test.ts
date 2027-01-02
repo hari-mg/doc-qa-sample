@@ -9,7 +9,7 @@ import { loadCases } from "../../harness/dataset.ts";
 import type { Target } from "../../harness/target.ts";
 import type { TestCase } from "../../harness/types.ts";
 
-// The release run that remembers (SPEC 7.3, 9): finished (question, run) pairs are kept in a ledger, a pause stops the run, and the next
+// The release run that remembers: finished (question, run) pairs are kept in a ledger, a pause stops the run, and the next
 // day asks only what is missing. These tests use a fake runner and an in-memory ledger: no model, no server.
 
 const mk = (id: string, type: TestCase["type"] = "answerable_one_fact"): TestCase => ({ id, split: "held_out", type, question: `Question ${id}?`, expected_status: type === "handoff" ? "handoff" : type.startsWith("answerable") ? "answered" : "not_in_documents", expected_facts: type.startsWith("answerable") ? ["x"] : [], gold_pages: type.startsWith("answerable") ? ["d01:p1"] : [], allowed_pages: type.startsWith("answerable") ? ["d01:p1"] : [], notes: "" });

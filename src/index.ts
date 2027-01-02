@@ -1,4 +1,4 @@
-// The Worker entry: builds the model parts from environment values (SPEC section 8), then hands every request to the app.
+// The Worker entry: builds the model parts from environment values, then hands every request to the app.
 import { createInMemoryVectorStore, createVectorizeStore } from "./adapters/index.ts";
 import { createApp, type AppEnv, type Deps } from "./app.ts";
 import { modelPartsFromEnv } from "./compose.ts";

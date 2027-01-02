@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { test, openAsk, tapExample, openSidebar, SCREENS, useDesignExamples } from "./helpers.ts";
 
-// The look is DESIGN.md (direction A, "The Counter", picked by Hari 2026-12-14). Each test measures one thing DESIGN.md says, on the real screens.
+// The look is DESIGN.md (direction A, "The Counter", picked 2026-12-14). Each test measures one thing DESIGN.md says, on the real screens.
 const LAMP = "rgb(255, 212, 59)", SOOT = "rgb(31, 27, 22)", WHITE = "rgb(255, 255, 255)";
 const css = (page: Page, selector: string, prop: string, pseudo?: string) => page.locator(selector).first().evaluate((el, a) => getComputedStyle(el, a.pseudo ?? null).getPropertyValue(a.prop), { prop, pseudo });
 
@@ -139,7 +139,7 @@ test.describe("The Counter: page view (the real page, marked)", () => {
     await expect(top).toContainText("Page 1 of 3");
     await expect(top.locator(".tag")).toHaveText("For 2025 repairs");
     await page.goto("/documents/2/1");
-    await expect(page.locator(".pv-head .tag")).toHaveText("In force");
+    await expect(page.locator(".pv-head .tag")).toHaveText("Current");
   });
   test("the quoted passage is marked on the picture of the printed page: lamp rectangles, multiplied over the print, inside the picture", async ({ page }) => {
     for (const [doc, pg, quote] of [[5, 1, "Standard call-out"], [1, 3, "A Quote is valid for 30 days."], [7, 1, "Which areas do you cover?"]] as const) {
@@ -172,6 +172,7 @@ test.describe("The Counter: page view (the real page, marked)", () => {
     for (const b of blocks["5"][0]) { const texts: string[] = b.items ?? (b.rows ? b.rows.flat() : [b.text]); for (const t of texts) { if (want < 0 && t === "Standard call-out") want = k; k++; } }
     expect(want).toBeGreaterThanOrEqual(0);
     const line = geo["5"][0][want][0];
+    await expect(page.getByTestId("page-hit").first()).toBeAttached(); // the page draws the mark when its own copy of these files has come
     const frac = await page.evaluate(() => { const img = document.querySelector("[data-testid=page-image]")!.getBoundingClientRect(); const h = document.querySelector("[data-testid=page-hit]")!.getBoundingClientRect(); return { top: (h.top - img.top) / img.height, scale: img.width / 816 }; });
     expect(Math.abs(frac.top * 1056 - line[2]), "the mark is not on the row").toBeLessThanOrEqual(8);
   });
@@ -297,7 +298,7 @@ test.describe("The Counter: states that were wrong before", () => {
     await expect(page.getByTestId("doc-row")).toHaveCount(14); // the list arrives after the page
     const rows = await page.getByTestId("doc-row").allInnerTexts();
     for (const r of rows) expect(r, r).not.toMatch(/2026\.1|\d\.\d/);
-    for (const r of rows) expect(r, r).toMatch(/[Vv]ersion \d+\b/);
+    for (const r of rows) expect(r, r).toMatch(/Current|Newer: version \d+\b/);
   });
   test("the status line says what it means when the daily check has not reported for two days", async ({ page, isMobile }) => {
     await page.route("**/api/status", (r) => r.fulfill({ json: { state: "ok", checked_at: new Date(Date.now() - 2.2 * 86_400_000).toISOString(), check_ok: true, live_left: 5 } }));

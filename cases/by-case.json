@@ -11,7 +11,8 @@
     "14 days"
    ],
    "never": [
-    "30 days"
+    "30 days of (?:noticing|finding)",
+    "30 days (?:to tell|from noticing)"
    ]
   },
   {
@@ -64,7 +65,7 @@
     "not covered|\\bno\\b|not include"
    ],
    "never": [
-    "3 months"
+    "^yes\\b"
    ]
   },
   {
@@ -78,7 +79,7 @@
     "12 months"
    ],
    "never": [
-    "24 months"
+    "^yes\\b"
    ]
   },
   {
@@ -92,7 +93,7 @@
     "12 months|repair"
    ],
    "never": [
-    "\\b90 days"
+    "^(?![\\s\\S]*(?:2025|last year))[\\s\\S]*\\b90 days"
    ]
   },
   {
@@ -102,7 +103,11 @@
     "answered"
    ],
    "facts": [
-    "\\$89|only the standard|standard weekday|weekday"
+    "\\$89|only the standard|standard (?:weekday|call-out)|weekday"
+   ],
+   "never": [
+    "^yes\\b",
+    "\\$119[^.]*\\b(?:is|are|be) credited"
    ]
   },
   {
@@ -237,7 +242,7 @@
     "answered"
    ],
    "facts": [
-    "no second|one call-out|not pay|only one|\\$95"
+    "no second|one call-out|not pay|only one|\\$95|not (?:per|for each) appliance"
    ]
   },
   {
@@ -302,8 +307,8 @@
     "not covered|\\bno\\b|not include|not free"
    ],
    "never": [
-    "12 months",
-    "3 months"
+    "^yes\\b",
+    "seal is (?:still )?(?:free|covered)"
    ]
   },
   {
@@ -316,8 +321,9 @@
     "not covered|\\bno\\b|not include|not free"
    ],
    "never": [
-    "12 months",
-    "3 months"
+    "^yes\\b",
+    "bulbs? (?:is|are|was|were) covered",
+    "is (?:still )?(?:free|covered)"
    ]
   },
   {
@@ -521,5 +527,6 @@
    ]
   }
  ],
- "planted": []
+ "planted": [],
+ "marks_corrected": "2026-12-31: K01, K05, K06, K07, K08, K20, K26, K27. The old marks called right answers wrong; each answer was read against the documents before its mark was changed."
 }

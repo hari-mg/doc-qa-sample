@@ -45,7 +45,8 @@ test.describe("layout (layer B)", () => {
     expect(fade.bg).toContain("gradient");
   });
   test("at rest, the pinned question box never cuts through a line of text: six widths, two themes, every Ask state", async ({ page }) => {
-    // Found by the control room's read of the screenshots: the example cards were sliced through the middle of a line by the pinned box.
+    test.slow(); // 48 screens in one test
+    // Found by a read of the screenshots: the example cards were sliced through the middle of a line by the pinned box.
     for (const w of WIDTHS) for (const theme of THEMES) {
       await page.setViewportSize({ width: w, height: w <= 480 ? 844 : 900 });
       await page.emulateMedia({ colorScheme: theme });

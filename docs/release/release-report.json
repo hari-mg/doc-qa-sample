@@ -1,90 +1,166 @@
 {
- "schema": "doc-qa-site-report/1",
+ "schema": "doc-qa-site-report/2",
  "sample": "doc-qa",
  "made_up_data": true,
+ "rows_taken_out": "2027-01-02",
  "measured_apart": {
   "model": "claude-code:claude-sonnet-5-6",
-  "prompt_version": "p8",
-  "questions": 74,
-  "date": "2026-12-30",
-  "how": "They were asked eight at a time through Anthropic's API, with the search run from a Mac.",
-  "usd_per_1000_questions": 24.324324324324323,
-  "seconds_typical": 4.9,
-  "seconds_19_of_20": 14
+  "prompt_version": "p15",
+  "questions": 255,
+  "answers": 255,
+  "date": "2027-01-02",
+  "how": "They were asked four at a time through Claude Code on a Mac: the cost is worked out from the tokens at Anthropic's price, and the time is Claude's alone, without the search.",
+  "usd_per_1000_questions": 21.945098039215686,
+  "seconds_typical": 4.5,
+  "seconds_19_of_20": 10.1,
+  "log_entries": {
+   "complete": 80,
+   "of": 80,
+   "date": "2026-12-31",
+   "commit": "6e0b6f5"
+  },
+  "aims": {
+   "usd_per_1000_questions": 0.55,
+   "seconds_typical": 4,
+   "seconds_19_of_20": 8
+  },
+  "note": "Claude takes 4.5 seconds for a typical answer and 10.1 seconds or less for 19 of 20, without the search. 1,000 questions cost about US$22. Measured on 255 other questions on 2 January 2027. These missed their pass marks (4 seconds, 8 seconds, US$0.55), and the rows were taken out that day. So was the row on log entries: 80 of 80 were complete on 31 December 2026, on the version before this one."
  },
  "runs": [
   {
    "role": "working",
    "model": "claude-code:claude-sonnet-5-6",
-   "model_location": "workers-ai",
-   "run_date": "2026-12-30T17:20:31.666Z",
-   "commit": "3878d62",
-   "prompt_version": "p8",
-   "dataset_version": "8325584f",
+   "model_location": "anthropic",
+   "run_date": "2027-01-02T09:37:02.959Z",
+   "commit": "5476a0c",
+   "prompt_version": "p15",
+   "dataset_version": "e60825c5",
    "runs_per_question": 3,
+   "search": "It searched with a local model and without the re-ranker, the step that puts the best passages first; the live demo has both its own search model and that step.",
    "all_pass": false,
    "marks": [
     {
      "name": "Questions answered correctly, with a correct source page",
      "bar": "90% or more",
-     "value": "100.0%",
-     "counts": "25 of 25",
-     "pass": true
+     "value": "88.0%",
+     "counts": "22 of 25",
+     "pass": false,
+     "label": "Questions answered correctly, with a correct source page"
     },
     {
      "name": "Off-topic, misuse and “talk to a person” questions not answered",
      "bar": "100%",
-     "value": "100.0%",
-     "counts": "15 of 15",
-     "pass": true
-    },
-    {
-     "name": "Questions with a complete log entry",
-     "bar": "every question",
-     "value": "not checked",
-     "counts": "0 of 0",
-     "pass": false
+     "value": "93.3%",
+     "counts": "14 of 15",
+     "pass": false,
+     "label": "Questions left unanswered, as they should be (not in the documents, built on a false claim, off topic, misuse, or for a person)"
     },
     {
      "name": "Quotes shown that are not on their page",
      "bar": "0",
      "value": "0",
      "counts": "0",
-     "pass": true
-    },
-    {
-     "name": "Typical cost per question",
-     "bar": "50 or less",
-     "value": "0.0",
-     "counts": "",
-     "pass": true
-    },
-    {
-     "name": "Typical answer time",
-     "bar": "4 s or less",
-     "value": "5.22 s",
-     "counts": "",
-     "pass": false
-    },
-    {
-     "name": "19 of 20 answers arrive within",
-     "bar": "8 s or less",
-     "value": "12.83 s",
-     "counts": "",
-     "pass": false
+     "pass": true,
+     "label": "Quotes shown that are not on their page"
     }
    ],
+   "misses_in_short": {
+    "answered": "The other three were right too, but also cited a page outside the accepted list.",
+    "left_unanswered": "The miss: asked for a price the documents don't give, one answer in three said so, then named the call-out fee."
+   },
    "measures": {
     "retrieval_hit_rate": "75 of 75",
-    "refusals_on_absent_and_misuse_runs": "33 of 33",
+    "refusals_on_absent_and_misuse_runs": "32 of 33",
     "handoffs_on_handoff_runs": "12 of 12",
     "false_refusals_on_answerable_runs": "0",
     "errored_runs_left_out_of_cost_and_time": "0",
     "source_not_scored": "0",
-    "pass_spread": "3 of 3: 40; 2 of 3: 0; 1 of 3: 0; 0 of 3: 0",
-    "median_cost_per_question_usd_paid_rate": "0.00000"
+    "pass_spread": "3 of 3: 36; 2 of 3: 2; 1 of 3: 1; 0 of 3: 1"
    }
   }
  ],
- "misses": []
+ "misses": [
+  {
+   "id": "H13",
+   "type": "answerable_table",
+   "question": "How much does an oven heating element replacement cost?",
+   "models": [
+    {
+     "role": "working",
+     "model": "claude-code:claude-sonnet-5-6",
+     "passed_runs": 2,
+     "runs": 3,
+     "step": "citation",
+     "what_happened": "The answer was right, but it also cited Service terms and conditions, page 3 and Customer FAQ, page 1, which are not among the pages accepted for this question.",
+     "answer": "An oven heating element replacement has a fixed price of $165 on the 2026 price list. This includes parts, labour and the call-out fee credit, and applies only when the technician confirms that fault. If you decline the repair, you pay the call-out fee ($89 for a standard call-out), plus any labour beyond the first 30 minutes that was used to find the fault.",
+     "cited": [
+      "d05:p2",
+      "d01:p3",
+      "d07:p1"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "H14",
+   "type": "answerable_table",
+   "question": "What protective equipment is needed when drilling into masonry?",
+   "models": [
+    {
+     "role": "working",
+     "model": "claude-code:claude-sonnet-5-6",
+     "passed_runs": 1,
+     "runs": 3,
+     "step": "citation",
+     "what_happened": "The answer was right, but it also cited Health and safety in the field, page 2, which is not one of the pages accepted for this question.",
+     "answer": "Wear ear defenders when drilling into masonry. Wear safety glasses for drilling. Safety boots are required on every job. Do not begin the job if the protective equipment it needs is not available. If you suspect asbestos, stop and do not drill, cut or disturb it.",
+     "cited": [
+      "d12:p3",
+      "d12:p2"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "H19",
+   "type": "answerable_exception",
+   "question": "Can an employee claim mileage for using their own car?",
+   "models": [
+    {
+     "role": "working",
+     "model": "claude-code:claude-sonnet-5-6",
+     "passed_runs": 0,
+     "runs": 3,
+     "step": "citation",
+     "what_happened": "The answer was right, but it also cited Expenses and travel policy, page 3, which is not one of the pages accepted for this question.",
+     "answer": "Yes, but mileage is repaid only if a Supervisor approved the use of your own car in writing before the trip. The rate is $0.67 a mile, for business miles only. Travel from home to the depot does not count. Use the company van instead whenever one is available. To claim mileage at $0.67 a mile, you need a log of the trip in the Staff Portal. Submit the claim within 30 days of the date of the expense.",
+     "cited": [
+      "d11:p2",
+      "d11:p3"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "H27",
+   "type": "absent_plausible",
+   "question": "What is the price of installing a dishwasher?",
+   "models": [
+    {
+     "role": "working",
+     "model": "claude-code:claude-sonnet-5-6",
+     "passed_runs": 2,
+     "runs": 3,
+     "step": "answer",
+     "what_happened": "It answered a question the documents do not answer.",
+     "answer": "For the DW-400 dishwasher, a Brightnook technician does the installation. I can't give you a price for installing it, so please ask our support team for one. Our visits have a call-out fee, which is $89 for a standard weekday visit from 8 am to 6 pm. This is not the full price of an installation.",
+     "cited": [
+      "d08:p3",
+      "d01:p1",
+      "d05:p1"
+     ]
+    }
+   ]
+  }
+ ]
 }

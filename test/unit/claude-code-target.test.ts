@@ -4,7 +4,7 @@ import { ClaudeCodeTarget, type Runner, type RunnerResult } from "../../harness/
 import { buildPrompt, PROMPT_VERSION } from "../../src/answer.ts";
 import { TargetPaused, targetFromEnv } from "../../harness/target.ts";
 
-// SPEC 7.4, D-63: the working model's run. Claude Sonnet through Claude Code on Hari's Mac (eval only, no key, plan usage), given the same
+// The working model's run. Claude Sonnet through Claude Code on one Mac (eval only, no key, plan usage), given the same
 // chunks and the same prompt the demo builds, its reply passed through the same verify module. These tests use a fake runner and a fake
 // fetch: nothing here starts Claude Code or reaches a server.
 
@@ -51,7 +51,7 @@ describe("the working model's target (Claude Code on the Mac)", () => {
     expect(runner.calls).toHaveLength(1);
     const prompt = buildPrompt("How much is a standard call-out?", RETRIEVE.chunks);
     expect(runner.calls[0]!.input).toBe(prompt.user);
-    expect(runner.calls[0]!.cmd).toEqual(["claude", "-p", "--model", "sonnet", "--system-prompt", prompt.system, "--tools", "", "--setting-sources", "", "--output-format", "json", "--no-session-persistence", "--disable-slash-commands"]);
+    expect(runner.calls[0]!.cmd).toEqual(["claude", "-p", "--model", "sonnet", "--system-prompt", prompt.system, "--tools", "", "--setting-sources", "", "--output-format", "json", "--no-session-persistence", "--disable-slash-commands", "--strict-mcp-config"]);
   });
 
   it("passes the effort setting through when one is given", async () => {
@@ -62,11 +62,11 @@ describe("the working model's target (Claude Code on the Mac)", () => {
 
   it("runs Claude in an empty folder, with no API key and no cloud-provider switch in its environment", async () => {
     const runner = fakeRunner([claudeOut(modelReply(GOOD))]);
-    const env = { PATH: "/usr/bin", HOME: "/Users/x", ANTHROPIC_API_KEY: "sk-test", ANTHROPIC_BASE_URL: "http://x", CLAUDE_CODE_USE_BEDROCK: "1", AWS_BEARER_TOKEN_BEDROCK: "t" };
+    const env = { PATH: "/usr/bin", HOME: "/home/x", ANTHROPIC_API_KEY: "sk-test", ANTHROPIC_BASE_URL: "http://x", CLAUDE_CODE_USE_BEDROCK: "1", AWS_BEARER_TOKEN_BEDROCK: "t" };
     await make(runner, fakeFetch(), { env }).ask("q");
     const c = runner.calls[0]!;
     expect(c.env.PATH).toBe("/usr/bin");
-    expect(c.env.HOME).toBe("/Users/x");
+    expect(c.env.HOME).toBe("/home/x");
     expect(Object.keys(c.env).filter((k) => /^(ANTHROPIC_|CLAUDE_CODE_USE_|AWS_BEARER_TOKEN)/.test(k))).toEqual([]);
     expect(existsSync(c.cwd)).toBe(true);
     expect(readdirSync(c.cwd)).toEqual([]);
@@ -179,7 +179,7 @@ describe("the working model's target (Claude Code on the Mac)", () => {
   });
 });
 
-// The second search (SPEC 3.1 step 5b, p4): the working model's run does what the Worker does, through the same retrieval route, so the score still measures the model.
+// The second search: the working model's run does what the Worker does, through the same retrieval route, so the score still measures the model.
 describe("the working model's target: the second search", () => {
   const C2 = { id: "C2", doc_id: 5, page: 2, heading: "Prices", text: "Cancelling within 4 hours of the window costs 50% of the call-out fee" };
   const SECOND = {
@@ -238,13 +238,11 @@ describe("the working model's target: the second search", () => {
     expect(f.bodies).toHaveLength(2);
     expect(r.status).toBe("answered");
   });
-  it("keeps the first answer, and says why, when the second retrieval fails or the second reply is unusable", async () => {
+  it("a second retrieval that fails leaves the first finding; a second reply that cannot be read is a failure, not 'not in the documents'", async () => {
     const a = await make(fakeRunner([claudeOut(modelReply(NEED))]), twoStage(500)).ask("q");
     expect(a.status).toBe("not_in_documents");
-    expect(a.second_search).toMatchObject({ query: "call-out fee price", added: [], kept_first: expect.stringMatching(/retrieve answered HTTP 500/) });
-    const b = await make(fakeRunner([claudeOut(modelReply(NEED)), claudeOut("not json"), claudeOut("not json")]), twoStage()).ask("q");
-    expect(b.status).toBe("not_in_documents");
-    expect(b.second_search).toMatchObject({ added: [], kept_first: expect.stringMatching(/unusable/) });
+    expect(a.second_search).toEqual({ query: "call-out fee price", added: [] });
+    await expect(make(fakeRunner([claudeOut(modelReply(NEED)), claudeOut("not json"), claudeOut("not json")]), twoStage()).ask("q")).rejects.toThrow(/not JSON/);
   });
   it("still stops the run as paused when the second retrieval says the demo is paused", async () => {
     const paused = (async (_u: string | URL, init?: RequestInit) => JSON.parse(String(init?.body)).more === undefined ? new Response(JSON.stringify(RETRIEVE), { status: 200 }) : new Response(JSON.stringify({ paused: true }), { status: 503 })) as typeof fetch;

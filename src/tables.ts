@@ -1,6 +1,5 @@
 // A table comes out of a PDF as one line of words: "Labour Parts 1 Before 1 January 2025 30 days 6 months". The words and the figures are on the page, and a model
 // still put "6 months" under Labour (measured 2026-12-30, question M11). Code can count the columns: as many column names as each row has figures side by side.
-import { datesIn, repairDates } from "./labels.ts";
 import type { Chunk } from "./types.ts";
 
 const VALUE = "(?:\\d+ (?:business |working )?(?:day|week|month|year|hour)s?|[$€£]\\d[\\d,.]*\\d|[$€£]\\d)";
@@ -28,12 +27,6 @@ export function rowsOf(pageText: string): Row[] {
 }
 const inWords = (r: Row) => r.cells.map((c) => `${c.column} ${c.value}`).join(", ");
 
-/** The rows whose own dates hold for the day of the repair in the question (for every one of them, when it names more), for the model to read with their column names. */
-export function rowsForTheDate(question: string, chunks: Chunk[], today: Date): string[] {
-  const asked = repairDates(question, today);
-  if (asked.length === 0) return [];
-  return chunks.flatMap((c) => rowsOf(c.text).filter((r) => datesIn(r.name, today).some((d) => asked.every((a) => a.from !== "0000" && a.from >= d.from && a.until <= d.until))).map((r) => `${c.id}: "${r.name} ${r.cells.map((x) => x.value).join(" ")}" means ${inWords(r)}`));
-}
 
 const flat = (t: string) => t.replace(/\s+/g, " ").trim(), literal = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const SPELT = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];

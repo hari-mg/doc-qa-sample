@@ -95,7 +95,6 @@ test.describe("a danger word when live questions are used up", () => {
     const used = await statusAfter(page, { live_left: 0 });
     await page.route("**/api/ask", (r) => { used(); return r.fulfill({ status: 429, json: { message: "x", live_left: 0, back_at: BACK, safety: SAFE } }); });
     await openAsk(page); await ask(page, "what does it cost to replace a burnt cable");
-    await expect(page.getByTestId("limit-message")).toContainText("If this is happening now, get safe first, then call your local emergency number.");
     await expect(page.getByTestId("safety")).toContainText(SAFE.text);
     await expect(page.getByTestId("live-left")).toContainText("You have asked your live questions for today.");
     await expect(page.locator("main")).not.toContainText(/passed (this )?(on|to)/i);

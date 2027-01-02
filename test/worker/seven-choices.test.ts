@@ -8,7 +8,7 @@ beforeEach(resetDb);
 const SID = "visitor-session-0001";
 type Body = { status: string; message?: string; safety?: { text: string; also?: { lang: string; text: string } } | null; handed_off?: boolean };
 const body = async (r: Response) => (await r.json()) as Body;
-const NOW = "If this is happening now, get safe first, then call your local emergency number.";
+const NOW = "I've passed this to the support team, marked urgent.";
 const german = "Wenn Sie in Gefahr sind, verlassen Sie das Gebäude und rufen Sie den Notruf.";
 
 describe("1. danger: what to do comes first, and nothing says that a demo told somebody", () => {

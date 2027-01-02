@@ -1,4 +1,4 @@
-// Loads and checks the test set. Held-out questions live in their own file and load only with release = true (SPEC 7.1).
+// Loads and checks the test set. Held-out questions live in their own file and load only with release = true.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { CASE_TYPES, type CaseType, type Split, type TestCase } from "./types.ts";

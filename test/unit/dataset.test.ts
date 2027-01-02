@@ -8,7 +8,7 @@ import { factsMatch, normalise, quoteOnPage } from "../../harness/normalise.ts";
 let corpus: Corpus;
 beforeAll(async () => { corpus = await loadCorpus(); });
 
-describe("test set (SPEC 7.1): 80 questions, 40 dev and 40 held out", () => {
+describe("test set: 80 questions, 40 dev and 40 held out", () => {
   it("has the spec's count for each type in each split", () => {
     for (const split of ["dev", "held_out"] as const) {
       const cases = loadCases(split);

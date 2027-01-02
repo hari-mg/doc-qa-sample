@@ -1,7 +1,7 @@
 // The full UI review agreed on 2026-12-24: one group of tests for each of its ten decisions.
 // The words and numbers come from the agreed page; how the look is built is in DESIGN.md. Room inside controls has its own file, room.spec.ts.
 import { expect, type Locator, type Page } from "@playwright/test";
-import { test, THEMES, openAsk, openExamples, tapExample, openPair } from "./helpers.ts";
+import { test, THEMES, openAsk, openExamples, openQuestions, tapExample, openPair } from "./helpers.ts";
 import { STATES } from "./every-state.ts";
 
 const LAPTOP = { width: 1440, height: 790 }; // the laptop window the design is judged at
@@ -101,14 +101,13 @@ test.describe("1. small faults", () => {
     expect(Math.min(...all), JSON.stringify(gaps)).toBeGreaterThanOrEqual(8);
     expect(Math.max(...all) - Math.min(...all), JSON.stringify(gaps)).toBeLessThanOrEqual(3);
   });
-  test("a page that does not exist: the way back is a button, not a bar", async ({ page }) => {
+  test("a page that does not exist: one way back, in the head of the page", async ({ page }) => {
     await go("page-missing", page);
-    const b = page.getByTestId("page-view").getByRole("button", { name: "Back to the documents" }).or(page.getByTestId("page-view").getByRole("link", { name: "Back to the documents" }));
-    expect((await box(b)).width).toBeLessThan(260);
+    await expect(page.getByTestId("page-view").locator("button:visible, a:visible")).toHaveCount(1);
   });
   test("phone: links to cited pages are at least 44 px high", async ({ page, isMobile }) => {
     test.skip(!isMobile, "phone layout");
-    await page.goto("/report");
+    await page.goto("/report"); await openQuestions(page);
     await expect(page.locator(".cited a").first()).toBeVisible();
     expect(Math.min(...await page.locator(".cited a").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height)))).toBeGreaterThanOrEqual(43.5);
   });
@@ -155,15 +154,23 @@ test.describe("2. one header row on every laptop", () => {
 });
 
 test.describe("3. 'Ask this live' in sight", () => {
-  test("laptop: it is under the answer, in the answer's column, clear of the question bar", async ({ page, isMobile }) => {
+  test("laptop: it stands in the question's row, in sight whatever the answer's length", async ({ page, isMobile }) => {
     test.skip(isMobile, "laptop layout");
     for (const size of [LAPTOP, { width: 1366, height: 768 }, { width: 1280, height: 800 }]) {
       await page.setViewportSize(size);
+      for (const nth of [0, 1]) {
+        await openAsk(page);
+        await tapExample(page, "Answered with a source", nth);
+        const live = await box(page.getByRole("button", { name: /ask this live/i })), bar = await box(page.locator("#composer")), words = await box(page.locator(".answer-text"));
+        expect(live.y, `${size.width} by ${size.height}`).toBeGreaterThanOrEqual(0);
+        expect(live.y + live.height).toBeLessThanOrEqual(words.y);
+        expect(words.y).toBeLessThan(bar.y);
+      }
+      // The first example covers both versions of the warranty, nine quotes: its whole answer is in sight too.
       await openAsk(page);
       await tapExample(page, "Answered with a source");
-      const live = await box(page.getByRole("button", { name: /ask this live/i })), bar = await box(page.locator("#composer")), list = await box(page.locator(".sources"));
-      expect(live.y + live.height, `${size.width} by ${size.height}`).toBeLessThanOrEqual(bar.y - 16); // above the bar's fade too
-      expect(live.x + live.width).toBeLessThanOrEqual(list.x);
+      const all = await box(page.locator(".answer-text")), under = await box(page.locator("#composer"));
+      expect(all.y + all.height, "the whole answer is in sight").toBeLessThanOrEqual(under.y - 16);
     }
   });
   test("its note never breaks into three lines, at any laptop width", async ({ page, isMobile }) => {
@@ -183,6 +190,7 @@ test.describe("3. 'Ask this live' in sight", () => {
     expect(await gap(), "room between the note and its button").toBeGreaterThanOrEqual(8);
     await tapExample(page, "Answered with a source");
     expect(await gap()).toBeGreaterThanOrEqual(8);
+    await expect(page.locator(".source .qline.cells").first()).toBeVisible(); // a table's rows are laid out once the page's text is here
     const [live, aside, list] = [await box(page.locator(".saved-line")), await box(page.locator(".handoff-aside")), await box(page.locator(".sources"))];
     expect(live.y).toBeGreaterThanOrEqual(aside.y + aside.height - 1);
     expect(aside.y).toBeGreaterThanOrEqual(list.y + list.height - 1);
@@ -190,17 +198,17 @@ test.describe("3. 'Ask this live' in sight", () => {
   });
 });
 
-test("4. small laptop, 1024 by 768: sources beside the answer, four of the five quotes in sight and the last one a short scroll away", async ({ page, isMobile }) => {
+test("4. small laptop, 1024 by 768: sources beside the answer, five of the nine quotes in sight and the last one a short scroll away", async ({ page, isMobile }) => {
   test.skip(isMobile, "laptop layout");
   await page.setViewportSize({ width: 1024, height: 768 });
   await openAsk(page);
   await tapExample(page, "Answered with a source");
   const text = await box(page.locator(".answer-text")), list = await box(page.locator(".sources")), bar = await box(page.locator("#composer"));
   expect(list.x).toBeGreaterThanOrEqual(text.x + text.width);
-  await expect(page.getByTestId("source")).toHaveCount(5);
-  // Changed 2026-12-31: the example is now a real answer from two documents, a little longer than this window. Four quotes show at once, and a short scroll brings the last one clear of the bar.
+  await expect(page.getByTestId("source")).toHaveCount(9);
+  // Changed 2026-12-31: the example now covers both versions of the warranty, from three documents, longer than this window. Five quotes show at once, and a short scroll brings the last one clear of the bar.
   const ends = async () => Promise.all((await page.getByTestId("source").all()).map(async (s) => { const b = await box(s); return b.y + b.height; }));
-  expect((await ends()).filter((y) => y <= bar.y).length, "quotes in sight at once").toBeGreaterThanOrEqual(4);
+  expect((await ends()).filter((y) => y <= bar.y).length, "quotes in sight at once").toBeGreaterThanOrEqual(5);
   await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
   for (const y of await ends()) expect(y).toBeLessThanOrEqual(bar.y);
 });
@@ -214,10 +222,8 @@ test("5. the question stays in view while the demo searches, and does not move w
   await page.getByTestId("ask-button").click();
   await expect(page.getByTestId("step-text")).toBeVisible();
   const asked = page.locator(".asked");
-  await expect(page.locator(".asked-row"), "not read out a second time").toHaveAttribute("aria-hidden", "true");
-  await page.getByTestId("step-text").evaluate((el) => { (window as unknown as { first: Element }).first = el; });
-  await expect(page.getByTestId("step-text")).toContainText("Writing the answer");
-  expect(await page.getByTestId("step-text").evaluate((el) => el === (window as unknown as { first: Element }).first), "only the step's words change").toBe(true);
+  expect(await page.locator(".asked-row").evaluate((el) => !!el.closest("[aria-live]:not([aria-live=off]), [role=log]")), "not read out a second time").toBe(false);
+  await page.waitForTimeout(1800); await expect(page.getByTestId("step-text"), "no step is told from a clock: nothing has happened yet").not.toContainText(/writing/i);
   await expect(asked).toHaveCount(1);
   await expect(asked).toContainText("Do you repair garden sheds?");
   await page.evaluate(() => scrollTo(0, 0));
@@ -240,10 +246,10 @@ test("6. two misses in a row: one message, one offer, one button", async ({ page
 test("7. documents: each line under a title adds something", async ({ page }) => {
   await page.goto("/documents");
   const row = (title: string) => page.getByTestId("doc-row").filter({ hasText: title });
-  await expect(row("Warranty policy, version 3 (2026)")).toContainText("Current version");
+  await expect(row("Warranty policy, version 3 (2026)")).toContainText("Current");
   await expect(row("Warranty policy, version 2 (2025)")).toContainText("Newer: version 3 (2026)");
   await expect(row("Warranty policy, version 2 (2025)")).not.toContainText("Replaced by");
-  await expect(row("Price list 2026")).toContainText("Version 1");
+  await expect(row("Price list 2026")).toContainText("Current");
 });
 
 test("8. staff inbox: the visitor and the assistant look different, at reading width", async ({ page }) => {
@@ -260,7 +266,7 @@ test("8. staff inbox: the visitor and the assistant look different, at reading w
 test.describe("9. Test report: the result next to its figure", () => {
   test("laptop: the result starts within 160 px of its figure's start, level with it", async ({ page, isMobile }) => {
     test.skip(isMobile, "laptop layout");
-    for (const [open, results] of [[() => page.goto("/report"), 6], [() => openPair(page), 8]] as const) { // the newest run on its own, and two runs side by side
+    for (const [open, results] of [[() => page.goto("/report"), 3], [() => openPair(page), 6]] as const) { // the newest run on its own, and two runs side by side
     await open();
     await expect(page.getByTestId("mark-row").first()).toBeVisible();
     for (const width of [1100, 1280, 1440, 1920]) {

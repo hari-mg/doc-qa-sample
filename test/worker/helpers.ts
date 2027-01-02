@@ -47,16 +47,18 @@ export const appEnv = (over: Partial<AppEnv> = {}): AppEnv => ({
   ASSETS: (env as unknown as { ASSETS: Fetcher }).ASSETS, ...over,
 });
 
-export type CallOpts = { body?: unknown; ip?: string; ua?: string; harness?: boolean; env?: Partial<AppEnv>; /** The page the request comes from; the demo's own when not given, none when null. */ origin?: string | null; /** What Cloudflare says of where the request comes from. */ cf?: { country?: string; regionCode?: string } };
+export type CallOpts = { body?: unknown; ip?: string; /** The browser's own random number, as the page sends it with the status request. */ session?: string; ua?: string; harness?: boolean; env?: Partial<AppEnv>; /** The page the request comes from; the demo's own when not given, none when null. */ origin?: string | null; accept?: string; /** What Cloudflare says of where the request comes from. */ cf?: { country?: string; regionCode?: string } };
 export async function call(deps: Deps, method: string, path: string, opts: CallOpts = {}): Promise<Response> {
   const headers: Record<string, string> = { "content-type": "application/json", "cf-connecting-ip": opts.ip ?? "203.0.113.7", "user-agent": opts.ua ?? "TestBrowser/1" };
   if (method === "POST" && opts.origin !== null) headers.origin = opts.origin ?? "https://demo.test"; // a browser always sends it
   if (opts.harness) headers.authorization = `Bearer ${HARNESS_KEY}`;
+  if (opts.session) headers["x-session-id"] = opts.session;
+  if (opts.accept) headers.accept = opts.accept;
   const req = new Request(`https://demo.test${path}`, { method, headers, body: opts.body === undefined ? undefined : JSON.stringify(opts.body), ...(opts.cf ? { cf: opts.cf as CfProperties } : {}) });
   return createApp(deps).fetch(req, appEnv(opts.env));
 }
 export const ask = (deps: Deps, question: string, opts: CallOpts & { session?: string } = {}) =>
-  call(deps, "POST", "/api/ask", { ...opts, body: { question, session_id: opts.session ?? "session-a", live: true } });
+  call(deps, "POST", "/api/ask", { ...opts, body: { question, session_id: opts.session ?? (opts.ip ? `session-${opts.ip.replace(/[^\da-f]/g, "-")}` : "session-a"), live: true } });
 
 export async function resetDb(): Promise<void> {
   for (const t of ["answer_log", "daily_counters", "visitor_days", "hand_offs", "service_state"]) await env.DB.prepare(`DELETE FROM ${t}`).run();

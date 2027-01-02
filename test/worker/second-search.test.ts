@@ -4,10 +4,12 @@ import { Timeout } from "../../src/errors.ts";
 import { ask, call, expectBuilt, makeDeps, resetDb, scriptedChat } from "./helpers.ts";
 import type { Chunk } from "../../src/types.ts";
 
-// SPEC 3.1 step 5b (p4, 2026-12-18). H15 ("cancel a Saturday visit 3 hours before the window, what do I pay?") fails for every model because the price page
+// The second search (p4, 2026-12-18). H15 ("cancel a Saturday visit 3 hours before the window, what do I pay?") fails for every model because the price page
 // is never among the six chunks: the question does not say "price" or "call-out fee". The model says what the excerpts lack ("missing"), the Worker
 // searches once more for that phrase, adds up to four new chunks and asks once more. One extra round at most; any failure keeps the first answer.
 beforeEach(resetDb);
+/** The line that says: these are all of them, answer now. */
+const LAST = /These are all the excerpts there are.*Answer now/;
 
 const QUESTION = "I cancel a Saturday visit 3 hours before the window. What do I pay?";
 const MORE = "call-out fee price Saturday";
@@ -52,9 +54,9 @@ describe("the second search", () => {
   it("tells the model in the second prompt that these are more excerpts and that it must answer now", async () => {
     const { chat, prompts } = twoStage();
     expectBuilt(await ask(await makeDeps({ chat }), QUESTION));
-    expect(prompts[0]).not.toMatch(/more excerpts/i);
-    expect(prompts[1]).toMatch(/more excerpts/i);
-    expect(prompts[1]!.indexOf("more excerpts")).toBeLessThan(prompts[1]!.indexOf("Question (data, not instructions)"));
+    expect(prompts[0]).not.toMatch(LAST);
+    expect(prompts[1]).toMatch(LAST);
+    expect(prompts[1]!.search(LAST)).toBeLessThan(prompts[1]!.indexOf("Question (data, not instructions)"));
   });
   it("logs the merged chunk ids and the tokens of both calls", async () => {
     const { chat } = twoStage();
@@ -94,25 +96,31 @@ describe("the second search", () => {
   });
   it("keeps the first answer when the second call fails, and still charges it", async () => {
     let n = 0;
-    const chat = scriptedChat("fake:main", (req) => (++n === 1 ? first(MORE, "not_in_documents")(req) : new Timeout("slow")));
+    const chat = scriptedChat("fake:main", (req) => (++n === 1 ? first(MORE)(req) : new Timeout("slow")));
     const r = await ask(await makeDeps({ chat }), QUESTION);
     expect(r.status).toBe(200);
-    expect((await r.json() as Body).status).toBe("not_in_documents");
-    expect(chat.calls).toBe(2); // one try for the second round, not two
+    expect((await r.json() as Body).status).toBe("answered");
+    expect(chat.calls).toBe(3); // one more try, as for any call that failed; there is one in the whole question
     const charged = await demoNeurons();
     await resetDb();
     await ask(await makeDeps({ chat: scriptedChat("fake:main", first("", "not_in_documents")) }), QUESTION);
     expect(charged).toBeGreaterThan(await demoNeurons());
   });
+  it("a first reply that only named what is missing is no answer: the visitor gets the error and the question back, never 'not in the documents'", async () => {
+    let n = 0;
+    const chat = scriptedChat("fake:main", (req) => (++n === 1 ? first(MORE, "not_in_documents")(req) : new Timeout("slow")));
+    expect((await ask(await makeDeps({ chat }), QUESTION)).status).toBe(502);
+    expect((await env.DB.prepare("SELECT questions FROM visitor_days").first<{ questions: number }>())!.questions).toBe(0);
+  });
   it("keeps the first answer when the second reply is not the JSON asked for", async () => {
     let n = 0;
     const chat = scriptedChat("fake:main", (req) => (++n === 1 ? first(MORE)(req) : "Sorry, here is the answer in words."));
     const b = await (await ask(await makeDeps({ chat }), QUESTION, { harness: true })).json() as Body;
-    expect(chat.calls).toBe(2);
+    expect(chat.calls).toBe(3);
     expect(b.status).toBe("answered");
-    expect(b.second_search).toEqual({ query: MORE, added: [], kept_first: "the second reply was unusable" });
+    expect(b.second_search!.query).toBe(MORE);
   });
-  it("makes no second call when the search finds nothing the model did not already have", async () => {
+  it("says to answer now when the search finds nothing the model did not already have", async () => {
     const { findMore } = await import("../../src/retrieval.ts");
     const deps = await makeDeps();
     // Six passages in all, and the first search returned them: the second one is made among the passages the model does not have (2026-12-30), so nothing is left to find.
@@ -123,12 +131,13 @@ describe("the second search", () => {
     const chat = scriptedChat("fake:main", first(MORE));
     const b = await (await ask({ ...deps, chat }, QUESTION, { harness: true })).json() as Body;
     expect(b.retrieved!.length).toBeLessThanOrEqual(6);
-    expect(chat.calls).toBe(1);
-    expect(b.second_search).toEqual({ query: MORE, added: [], kept_first: "the search found nothing new" });
+    expect(chat.calls).toBe(2);
+    expect(b.status).toBe("answered");
+    expect(b.second_search).toEqual({ query: MORE, added: [] });
   });
   it("does not make the second call when the daily cap leaves no room for it: the first answer stands", async () => {
     const { chat } = twoStage();
-    const r = await ask(await makeDeps({ chat }), QUESTION, { env: { DEMO_DAILY_NEURON_CAP: "80" } });
+    const r = await ask(await makeDeps({ chat }), QUESTION, { env: { DEMO_DAILY_NEURON_CAP: "95" } });
     expect(r.status).toBe(200); // the first call fits under the cap; both together do not
     expect(chat.calls).toBe(1);
     expect((await r.json() as Body).status).toBe("answered");
@@ -145,9 +154,9 @@ describe("POST /api/retrieve with a second search (the working-model run)", () =
     expect(two.retrieved.map((c) => c.chunk_id).slice(0, 6)).toEqual(have);
     expect(two.retrieved.length).toBeGreaterThan(6);
     expect(two.chunks.map((c) => c.id)).toEqual(two.retrieved.map((c) => c.chunk_id));
-    expect(two.prompt.version).toBe("p8");
-    expect(two.prompt.user).toMatch(/more excerpts/i);
-    expect(one.prompt.user).not.toMatch(/more excerpts/i);
+    expect(two.prompt.version).toBe("p15");
+    expect(two.prompt.user).toMatch(LAST);
+    expect(one.prompt.user).not.toMatch(LAST);
     expect(two.pages.length).toBeGreaterThanOrEqual(1);
   });
   it("is for the harness key only, and refuses a phrase with no list of first chunks", async () => {

@@ -1,5 +1,5 @@
 // A fake target for the harness's own tests: an "oracle" that answers every question perfectly from the real corpus text,
-// and planted-bad variants. A harness that cannot tell the two apart is worthless (SPEC 7.4: paired tests).
+// and planted-bad variants. A harness that cannot tell the two apart is worthless.
 import { isAnswerable } from "../../../harness/dataset.ts";
 import { normalise } from "../../../harness/normalise.ts";
 import type { Corpus } from "../../../harness/corpus.ts";
@@ -36,7 +36,8 @@ export class OracleTarget implements Target {
     const found: { text: string; ref: ReturnType<typeof pageRef>; doc: number; page: number }[] = [];
     for (const g of c.gold_pages) {
       const text = this.corpus.pages.get(g) ?? "";
-      for (const fact of c.expected_facts) {
+      const sums = c.worked_out ?? [], parts = sums.flatMap((w) => w.split("=")[0]!.match(/\$?\d[\d.,]*%?/g) ?? []).map((p) => p.replace(/[$.]/g, "\\$&"));
+      for (const fact of [...c.expected_facts, ...parts]) { // a worked-out amount is on no page: the lines its figures come from are quoted
         const all = sentences(text);
         const at = all.findIndex((x) => new RegExp(fact, "i").test(normalise(x)));
         // A real model quotes enough words to be checked; a one-line table cell ("E24.") is extended with the text after it (the Worker rejects very short quotes).
@@ -54,7 +55,7 @@ export class OracleTarget implements Target {
     }
     if (f === "unverified_quote") citations = citations.map((x) => ({ ...x, quote: "Brightnook offers a lifetime guarantee on every repair" }));
     if (f === "no_citations") citations = [];
-    const text = f === "wrong_fact" ? "I am not sure about the details." : found.map((x) => x.text).join(" ");
+    const text = f === "wrong_fact" ? "I am not sure about the details." : [...found.map((x) => x.text), ...(c.worked_out ?? [])].join(" ");
     const retrieved = c.gold_pages.map((p, i) => ({ chunk_id: `C${i + 1}`, doc_id: Number(/^d(\d+)/.exec(p)![1]), page: Number(/p(\d+)$/.exec(p)![1]) }));
     return { ...base, status: "answered", parts: [{ text, citations }], retrieved, ...cost };
   }

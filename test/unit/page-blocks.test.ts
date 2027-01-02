@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readIfBuilt } from "./helpers/built.ts";
 
 // The page view shows each page with its structure, as a reader's source view would: headings, paragraphs, lists and tables, without the
-// running header and footer that sit on every printed page (control room, 2026-12-13: the text ran together and the header leaked in).
+// running header and footer that sit on every printed page (design review, 2026-12-13: the text ran together and the header leaked in).
 type Block = { t: "h"; level: number; text: string } | { t: "p"; text: string } | { t: "ul" | "ol"; items: string[] } | { t: "table"; rows: string[][]; head: boolean };
 type Manifest = { id: number; title: string; superseded_by: number | null; pages: number }[];
 const load = () => ({

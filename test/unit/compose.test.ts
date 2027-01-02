@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { modelPartsFromEnv } from "../../src/compose.ts";
 
-// SPEC 8 names the settings; a misnamed one must fail a test, not a deploy (batch 2's audit: CHAT_STANDBY_MODEL was read under another name).
+// The settings have fixed names; a misnamed one must fail a test, not a deploy (batch 2's audit: CHAT_STANDBY_MODEL was read under another name).
 describe("model parts from environment values", () => {
   it("builds the standby model from CHAT_STANDBY_MODEL, with the same provider", () => {
     const parts = modelPartsFromEnv({ CHAT_PROVIDER: "fake", CHAT_MODEL: "main", CHAT_STANDBY_MODEL: "backup", EMBED_PROVIDER: "fake", RERANK_PROVIDER: "passthrough" });

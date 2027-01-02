@@ -15,14 +15,32 @@ export function unitsOf(blocks) {
   return units;
 }
 
-/** The quote's place in the text as [start, end), or null. If the whole quote is not there, the longest run of its first words (three at least). */
+const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/**
+ * The words of a quote as patterns. A hyphen matches with or without a space after it, either way round (a line that breaks after one is read as "no- show").
+ * A numbered list's own number, which a quote may carry from one item to the next, is not in the page's text units, so it may be missing.
+ */
+function patterns(quote) {
+  const words = quote.trim().replace(/(?<=\S)-\s+/g, "-").split(/\s+/).filter(Boolean);
+  return words.map((w, i) => {
+    const one = `${esc(w).replace(/-/g, "-\\s*")}${i < words.length - 1 ? (w.endsWith("-") ? "\\s*" : "\\s+") : ""}`;
+    return i > 0 && i < words.length - 1 && /^\d{1,2}\.$/.test(w) && /[.:;!?]$/.test(words[i - 1]) ? `(?:${one})?` : one;
+  });
+}
+const firstOf = (text, parts) => { const m = new RegExp(parts.join("").replace(/\\s[+*](?=$)/, ""), "i").exec(text); return m ? [m.index, m.index + m[0].trimEnd().length] : null; };
+
+/** Where the whole quote stands in the text, as [start, end), or null. */
+export function wholeRange(text, quote) {
+  return quote?.trim() ? firstOf(text, patterns(quote)) : null;
+}
+
+/** The quote's place in the text as [start, end), or null. If the whole quote is not there, the longest run of its first words (three at least): good enough to mark a place, never to stand for the quote. */
 export function findRange(text, quote) {
-  if (!quote) return null;
-  const words = quote.trim().split(/\s+/).filter(Boolean);
-  const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  for (let n = words.length; n >= Math.min(3, words.length); n--) {
-    const m = new RegExp(words.slice(0, n).map(esc).join("\\s+"), "i").exec(text);
-    if (m) return [m.index, m.index + m[0].length];
+  if (!quote?.trim()) return null;
+  const parts = patterns(quote);
+  for (let n = parts.length; n >= Math.min(3, parts.length); n--) {
+    const at = firstOf(text, parts.slice(0, n));
+    if (at) return at;
   }
   return null;
 }
@@ -84,11 +102,11 @@ function unitsWithRows(blocks) {
 
 /**
  * The quote as the page prints it: one line for each table row or paragraph it touches, each line a list of the quoted cells (or the quoted words of a paragraph).
- * null when the quote is not on the page, so the caller shows the quote as it was given.
+ * null when the whole quote is not on the page, so the caller shows the quote as it was given: a part of it never stands in its place.
  */
 export function quoteLines(blocks, quote) {
   const units = unitsWithRows(blocks);
-  const range = findRange(units.map((u) => u.text).join(" "), quote);
+  const range = wholeRange(units.map((u) => u.text).join(" "), quote);
   if (!range) return null;
   const lines = [];
   let at = 0, lastRow = -1;
@@ -104,29 +122,19 @@ export function quoteLines(blocks, quote) {
   return lines;
 }
 
+const wordsOf = (text) => new Set((text.toLowerCase().match(/[\p{L}\d]+(?:-\d+)*/gu) ?? []).map((w) => w.replace(/(?<=\p{L}{3})(?:ies|ing|ed|es|s|y|e)$/u, "")));
 /**
- * Words that are names, not just capitalised because a table cell starts with them: a capital letter in the middle of a sentence, in any document.
- * A table cell starts with a capital (the printed table says "From the date the repair is completed"); joined after another cell in one line it must read "from the date...",
- * but "Brightnook" and "Monday" keep theirs.
+ * The page's line that shares most with the question, as its printed cells or as one sentence; null when nothing is shared.
+ * `all` is every page of every document: a word that stands on few pages counts for more than one that stands on most, so no list of common words is needed.
  */
-export function properNouns(pagesByDoc) {
-  const names = new Set();
-  for (const pages of Object.values(pagesByDoc)) for (const blocks of pages) for (const text of unitsOf(blocks)) {
-    const words = text.split(/\s+/);
-    for (let i = 1; i < words.length; i++) {
-      const w = /^[A-Z][\w'-]*/.exec(words[i]);
-      if (w && /^[a-z]/.test(words[i - 1]) ) names.add(w[0]);
-    }
+export function nearLine(blocks, question, all) {
+  const asked = [...wordsOf(question)], pages = Object.values(all).flat().map((b) => wordsOf(unitsOf(b).join(" ")));
+  const weight = new Map(asked.map((w) => { const on = pages.filter((p) => p.has(w)).length; return [w, on ? Math.log(pages.length / on) : 0]; }));
+  const lines = blocks.flatMap((b) => (b.rows ? b.rows.slice(b.head ? 1 : 0).map((r) => r.filter((c) => c.trim())) : b.items ? b.items.map((t) => [t]) : b.t === "p" ? b.text.split(/(?<=[.!?])\s+(?=\p{Lu})/u).map((t) => [t]) : []));
+  let best = null, most = 0;
+  for (const cells of lines) {
+    const has = wordsOf(cells.join(" ")), sum = asked.reduce((n, w) => n + (has.has(w) ? weight.get(w) : 0), 0);
+    if (sum > most && cells.join(" ").length > 15) { best = cells; most = sum; }
   }
-  return names;
-}
-
-/** One quoted table row as a line of text: the first cell, a colon, then the other cells set apart by commas. The words are the page's own; only the first letter of a later cell is lowered, and not for names, acronyms or numbers. */
-export function lineText(cells, names) {
-  return cells.map((cell, i) => {
-    if (i === 0) return cell;
-    const word = /^[A-Za-z][\w'-]*/.exec(cell)?.[0];
-    const lower = word && /^[A-Z][a-z'-]*$/.test(word) && !names.has(word);
-    return `${i === 1 ? ": " : ", "}${lower ? cell[0].toLowerCase() + cell.slice(1) : cell}`;
-  }).join("");
+  return best;
 }

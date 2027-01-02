@@ -6,7 +6,7 @@ import { loadCases } from "../../harness/dataset.ts";
 import { pageRef } from "../../harness/types.ts";
 import type { Chunk } from "../../src/types.ts";
 
-// SPEC 7.2 (retrieval hit rate): does the find step put an answer-bearing page among the 6 chunks the model sees?
+// Does the find step put an answer-bearing page among the 6 chunks the model sees?
 // Measured here with the test embedder and the pass-through re-ranker, so it is a floor: the live models are expected to do better, and the real number comes from the harness.
 let chunks: Chunk[];
 const deps = { embedder: createEmbedder({ EMBED_PROVIDER: "fake" }), store: createInMemoryVectorStore(), reranker: createReranker({ RERANK_PROVIDER: "passthrough" }) };

@@ -1,10 +1,10 @@
 {
-  "_note": "Your company, in one place: change these for your own, then run `npm run ingest -- <folder of PDFs>`, which also writes the name and the document counts into the page. `contacts` lists your own phone numbers, email and web addresses: an answer may pass on these and no others, and the ingest command names the ones it finds in your PDFs that are not listed. The safety lines are shown first when someone reports danger. Each must be word for word on the page it names; the ingest command and test/unit/page.test.ts check that. `safety_short` is one sentence of your own, shown wherever there is no answer and while no question can be asked, with a link to the page of the danger line; leave it out to show none.",
+  "_note": "Your company, in one place: change these for your own, then run `npm run ingest -- <folder of PDFs>`, which also writes the name and the document counts into the page. `contacts` lists your own phone numbers, email and web addresses: an answer may pass on these and no others, and the ingest command names the ones it finds in your PDFs that are not listed. The safety lines are shown first when someone reports danger. One that names a page must be word for word on it; the ingest command and test/unit/page.test.ts check that. Leave `doc_id` and `page` out when no page holds a line that is right for everyone: `flood` and `hazard` (a shock, an unknown smell, an injury) are this company's own sentences; `hazard` was written beside St John Ambulance's page on electrocution (https://www.sja.org.uk/first-aid-advice/electrocution/, reviewed 28 April 2025): do not touch a person still in contact, turn off the source, call the emergency number. The main switch and the smell are not from that page; the heat pump manual and the field safety policy keep people away from switches when something smells. `swallowed`, `heat_pump` and `breaker` are shown for those words in the question, before any model is asked; what swallowing calls for was read on 31 December 2026 in poison.org's first aid page and the NHS page on poisoning, a tripping breaker in Electrical Safety First's advice (UK); the heat pump's line is on page 3 of its manual. Have your own lines checked by somebody who knows. `covers` says what the documents are about, for a question that finds nothing. `safety_short` is one sentence of your own, shown wherever there is no answer and while no question can be asked, with a link to the page of the danger line; leave it out to show none.",
   "name": "Brightnook Home Services",
   "about": "a made-up home services and appliance repair company",
   "wordmark": ["Bright", "nook"],
   "made_up": true,
-  "detail_hint": "such as the appliance or the model",
+  "covers": "repairs, prices, warranties, bookings, error codes and the company's own rules",
   "heading": "Ask about a repair, a price or an error code",
   "first_question": "How long is a quote valid?",
   "contacts": [],
@@ -13,6 +13,10 @@
   "safety_short": "Smell gas, or in danger? Leave the building first, then call the gas utility or the emergency services from outside.",
   "safety": {
     "danger": { "doc_id": 6, "page": 3, "text": "For a smell of gas or a risk to anyone's safety, do not wait for a technician: leave the building and contact the gas utility or the emergency services." },
-    "flood": { "doc_id": 8, "page": 6, "text": "Close the tap and switch off at the circuit breaker" }
+    "flood": { "text": "Keep out of the water, and away from anything electrical it touches. Turn the power or the water off only if you can reach the switch or the tap without stepping in it. If anyone is in danger, call the emergency services." },
+    "hazard": { "text": "Do not touch the appliance, or anyone who is still touching it. After an electric shock, switch off the power at the main switch if you can do so safely. If there is a smell you do not know, leave all switches alone and go out into fresh air. If anyone has had an electric shock, is hurt or feels unwell, call the emergency services now." },
+    "swallowed": { "text": "Call poison control or the emergency services now. Do not make the person sick. Keep the packet with you." },
+    "heat_pump": { "doc_id": 9, "page": 3, "text": "Switch off the isolator, keep away from the unit, and stop and call Brightnook straight away. Do not use switches or flames near the unit." },
+    "breaker": { "text": "Stop using the appliance. Unplug it if you can do so safely, and have it checked." }
   }
 }

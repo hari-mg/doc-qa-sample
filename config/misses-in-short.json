@@ -1,0 +1,7 @@
+{
+  "_note": "The misses of a scored run in one sentence for each pass mark, by the run's commit, for the top lines of the Test report and for the site's file. They belong to that one run: a run without an entry shows none. The words were agreed on 2 January 2027. test/unit/misses-in-short.test.ts holds public/app.js and the run itself to them.",
+  "5476a0c": {
+    "answered": "The other three were right too, but also cited a page outside the accepted list.",
+    "left_unanswered": "The miss: asked for a price the documents don't give, one answer in three said so, then named the call-out fee."
+  }
+}

@@ -5,17 +5,17 @@ const reply = (page: Page, status: number, json: unknown) => page.route("**/api/
 const typeAndAsk = async (page: Page, q = "Do you offer a seniors' discount?") => { await page.getByTestId("question-input").fill(q); await page.getByTestId("ask-button").click(); };
 const ok = (status: string) => ({ request_id: "r", status, parts: [], model: "m", usage: { inputTokens: 1, outputTokens: 1 }, neurons: 1, latency_ms: 5 });
 
-test.describe("states and unhappy paths (SPEC 3.2, 3.4; layers E and F)", () => {
+test.describe("states and unhappy paths", () => {
   test("nothing found says so and gives two next steps", async ({ page }) => {
     await reply(page, 200, ok("not_in_documents"));
     await openAsk(page); await typeAndAsk(page);
     const box = page.getByTestId("not-in-docs");
     await expect(box).toContainText("I couldn't find this in the documents.");
-    await expect(box).toContainText(/try adding a detail/i);
+    await expect(box).toContainText(/try it in other words/i);
     await expect(box).toContainText(/talk to a person/i);
   });
   test("after two misses in a row the visitor is offered a person, and accepting hands off", async ({ page }) => {
-    // Not mocked: the server counts the misses (SPEC 3.1, contract: POST /api/handoff is 409 unless that session had two in a row), and the local
+    // Not mocked: the server counts the misses, and the local
     // stand-in model answers "not in the documents" to everything. (The first version of this test mocked /api/ask, so the server never saw a miss.)
     await openAsk(page); await typeAndAsk(page, "Do you offer a seniors' discount?");
     await expect(page.getByTestId("not-in-docs")).toBeVisible();
@@ -105,7 +105,7 @@ test.describe("states and unhappy paths (SPEC 3.2, 3.4; layers E and F)", () => 
     await expect(page.getByTestId("status-line")).toContainText("The daily self-check has not reported for 2 days");
   });
   test("before the first daily check the sidebar shows no status at all (a permanent 'Not run yet' reads as abandoned)", async ({ page, isMobile }) => {
-    // Control room, round 3 (2026-12-13): show nothing until a first check has run. How it works still explains the check.
+    // Design review, round 3 (2026-12-13): show nothing until a first check has run. How it works still explains the check.
     await page.route("**/api/status", (r) => r.fulfill({ json: { state: "ok", checked_at: null, check_ok: null, live_left: 5 } }));
     await openAsk(page);
     if (isMobile) await page.getByRole("button", { name: /menu/i }).click();

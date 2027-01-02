@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { EXAMPLE_GROUPS } from "../../src/examples.ts";
 import { NotBuilt } from "../../src/errors.ts";
 import { readIfBuilt } from "./helpers/built.ts";
 
 // The page view marks the quoted passage on the picture of the real printed page. public/docs/geo.json (written by corpus/build.ts)
 // says where every line and word of text sits on the 816 x 1056 picture; public/geo.js turns a quote into rectangles on it.
-type Block = { t: "h"; text: string } | { t: "p"; text: string } | { t: "ul" | "ol"; items: string[] } | { t: "table"; rows: string[][] };
+type Block = { t: "h"; text: string } | { t: "p"; text: string } | { t: "ul" | "ol"; items: string[] } | { t: "table"; rows: string[][]; head?: boolean };
 type Geo = Record<string, number[][][][]>;
-type Lib = { lineText(cells: string[], names: Set<string>): string; properNouns(pages: Record<string, Block[][]>): Set<string>; quoteLines(blocks: Block[], quote: string): string[][] | null; findRange(text: string, quote: string): [number, number] | null; unitsOf(blocks: Block[]): string[]; markRects(blocks: Block[], geo: number[][][], quote: string): { x: number; y: number; w: number; h: number }[] };
+type Lib = { nearLine(blocks: Block[], question: string, all: Record<string, Block[][]>): string[] | null; quoteLines(blocks: Block[], quote: string): string[][] | null; findRange(text: string, quote: string): [number, number] | null; wholeRange(text: string, quote: string): [number, number] | null; unitsOf(blocks: Block[]): string[]; markRects(blocks: Block[], geo: number[][][], quote: string): { x: number; y: number; w: number; h: number }[] };
 async function lib(): Promise<Lib> {
   if (!existsSync("public/geo.js")) throw new NotBuilt("public/geo.js is not written yet");
   const file = "../../public/geo.js"; // a plain browser module with no type file: imported by a variable path so the type checker does not look for one
@@ -101,7 +102,7 @@ describe("markRects: a quote becomes rectangles on the page picture", () => {
 });
 
 describe("quoteLines: the quote as the page prints it, one line per table row and one per paragraph", () => {
-  // Control room, design step: a quote from a table ran together as one sentence ("Labour (our work) 12 months From the date ... Parts fitted by ...").
+  // Design review, design step: a quote from a table ran together as one sentence ("Labour (our work) 12 months From the date ... Parts fitted by ...").
   it("splits a quote that spans two table rows into two lines of cells", async () => {
     const { quoteLines } = await lib();
     const blocks: Block[] = [{ t: "table", rows: [["What", "How long", "Notes"], ["Labour (our work)", "12 months", "From the date the repair is completed"], ["Parts fitted by Brightnook", "24 months", "From the date the repair is completed"]] }];
@@ -134,37 +135,68 @@ describe("quoteLines: the quote as the page prints it, one line per table row an
   });
 });
 
-describe("a quoted table row as one line of text (lineText, properNouns)", () => {
-  it("lowers the first letter of a later cell that only starts with a capital because it opens a table cell", async () => {
-    const { lineText, properNouns } = await lib();
-    const names = properNouns(blocksOf());
-    expect(lineText(["Labour (our work)", "12 months", "From the date the repair is completed"], names)).toBe("Labour (our work): 12 months, from the date the repair is completed");
+describe("the line of a page that says why it is near a question (nearLine)", () => {
+  it("picks the sentence or the table row that shares the rare words, as it is printed", async () => {
+    const { nearLine } = await lib(), all = blocksOf();
+    expect(nearLine(all["2"]![0]!, "How long is the labour covered?", all)![0]).toMatch(/^Labour/);
+    const rating = nearLine(all["8"]![1]!, "What is the energy efficiency rating of the DW-400?", all);
+    expect(rating!.join(" ")).toMatch(/DW-?400|energy/i);
   });
-  it("keeps names, acronyms and numbers as printed", async () => {
-    const { lineText } = await lib();
-    const names = new Set(["Brightnook", "Monday"]);
-    expect(lineText(["Visit", "Brightnook van", "Monday to Friday", "DW-400 only", "24 months"], names)).toBe("Visit: Brightnook van, Monday to Friday, DW-400 only, 24 months");
+  it("gives nothing when no word of the question stands on the page", async () => {
+    const { nearLine } = await lib(), all = blocksOf();
+    expect(nearLine(all["2"]![0]!, "zebra xylophone", all)).toBeNull();
   });
-  it("never changes a word, only a capital: for every row of every table the lowered line equals the printed cells ignoring case", async () => {
-    const { lineText, properNouns } = await lib();
-    const pages = blocksOf(), names = properNouns(pages);
-    let rows = 0;
-    for (const doc of Object.values(pages)) for (const page of doc) for (const b of page) if (b.t === "table") for (const row of b.rows) {
-      const cells = row.filter((c) => c.trim() !== "");
-      if (cells.length < 2) continue;
-      rows++;
-      const line = lineText(cells, names);
-      expect(line.toLowerCase().replace(/[:,]/g, "").replace(/\s+/g, " ")).toBe(cells.join(" ").toLowerCase().replace(/[:,]/g, "").replace(/\s+/g, " "));
-      // no later cell may still open with a capital that is only there because it opens a cell
-      for (const c of cells.slice(1)) { const w = /^[A-Z][a-z'-]*/.exec(c)?.[0]; if (w && !names.has(w) && /^[A-Z][a-z'-]*$/.test(w)) expect(line, `${w} should be lowered in: ${line}`).not.toContain(`, ${c}`); }
+});
+
+// A source is the proof, so the page never shows a part of a quote in its place (screens round, 2026-12-31).
+describe("every quote we have recorded", () => {
+  type Quote = { doc_id: number; page: number; quote: string };
+  const found = new Map<string, Quote>();
+  const walk = (v: unknown): void => {
+    if (Array.isArray(v)) v.forEach(walk);
+    else if (v && typeof v === "object") {
+      const q = v as Partial<Quote>;
+      if (typeof q.quote === "string" && q.doc_id && q.page) found.set(`${q.doc_id}:${q.page}:${q.quote}`, q as Quote);
+      Object.values(v).forEach(walk);
     }
-    expect(rows).toBeGreaterThan(50);
+  };
+  const dir = (d: string): void => { if (!existsSync(d)) return; for (const e of readdirSync(d, { withFileTypes: true })) { if (e.isDirectory()) dir(`${d}/${e.name}`); else if (e.name.endsWith(".json")) walk(JSON.parse(readFileSync(`${d}/${e.name}`, "utf8"))); } };
+  ["public/results", "docs/release", "results", "test/fixtures"].forEach(dir);
+  walk(EXAMPLE_GROUPS);
+  /** A sentence of the price list that was made clearer on 31 December 2026 (docs/what-broke.md, item 18). The answers recorded before it stay as they were given, and their file says so. */
+  const RETIRED = "5:1:If you approve the repair on the day, the standard call-out fee is credited toward the repair.";
+  it("the one retired sentence is quoted only in records made before it changed, and the files beside them say so", () => {
+    const files = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(`${d}/${e.name}`) : e.name.endsWith(".json") ? [`${d}/${e.name}`] : []));
+    const holding = [...files("public/results"), ...files("docs/release")].filter((f) => readFileSync(f, "utf8").includes(`"quote": "${RETIRED.slice(4)}`) || readFileSync(f, "utf8").includes(`"quote":"${RETIRED.slice(4)}`));
+    expect(holding.sort()).toEqual(["docs/release/claude-sonnet-run1/ledger.json", "docs/release/claude-sonnet/ledger.json", "docs/release/new-questions.json"]);
+    expect(readFileSync("docs/release/new-questions.json", "utf8")).toContain("quotes of it here show the older wording"); expect(readFileSync("docs/release/README.md", "utf8")).toContain("quotes in runs made before then show the older wording");
+    expect(readFileSync("src/examples.ts", "utf8")).not.toContain("credited toward the repair");
   });
-  it("finds Brightnook and the days of the week as names in the documents", async () => {
-    const { properNouns } = await lib();
-    const names = properNouns(blocksOf());
-    expect(names.has("Brightnook")).toBe(true);
-    expect(names.has("Monday") || names.has("Friday")).toBe(true);
-    expect(names.has("From")).toBe(false);
+  /** Letters and figures only, without a numbered list's own numbers: the page draws those itself. */
+  const bare = (t: string) => t.replace(/(?<=[.:;!?]\s+)\d{1,2}\.(?=\s)/g, "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+
+  it("is found whole on its page: what the source shows is the whole quote, and the mark covers all of it", async () => {
+    const { findRange, quoteLines, unitsOf } = await lib();
+    const blocks = blocksOf();
+    expect(found.size, "recorded quotes").toBeGreaterThan(150);
+    const cut: string[] = [];
+    for (const { doc_id, page, quote } of [...found].filter(([key]) => key !== RETIRED).map(([, q]) => q)) {
+      const on = blocks[String(doc_id)]![page - 1]!, text = unitsOf(on).join(" "), range = findRange(text, quote), lines = quoteLines(on, quote);
+      if (!range || bare(text.slice(...range)) !== bare(quote) || !lines || bare(lines.flat().join(" ")) !== bare(quote)) cut.push(`${doc_id}:${page} ${quote}`);
+    }
+    expect(cut).toEqual([]);
+  });
+  it("matches a hyphen with or without a space after it, either way round", async () => {
+    const { findRange } = await lib();
+    expect(findRange("you are not at home (no-show) The fee", "not at home (no- show) The fee")).toEqual([8, 37]);
+    expect(findRange("you are not at home (no- show) The fee", "not at home (no-show) The fee")).toEqual([8, 38]);
+    expect(findRange("fridge-freezers and fridge- and freezer- parts", "fridge- freezers and fridge- and freezer- parts")).toEqual([0, 46]);
+  });
+  it("is left as it was given when only a part of it is on the page", async () => {
+    const { quoteLines, wholeRange } = await lib();
+    const on: Block[] = [{ t: "p", text: "alpha beta gamma delta" }];
+    expect(quoteLines(on, "alpha beta gamma nonsense words")).toBeNull();
+    expect(wholeRange("alpha beta gamma delta", "alpha beta gamma nonsense words")).toBeNull();
+    expect(wholeRange("alpha beta gamma delta", "Beta gamma")).toEqual([6, 16]);
   });
 });

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { answerFlow } from "../../src/answer-flow.ts";
 import { buildCheck, inPlace, parseCheck, saysWhen } from "../../src/second-check.ts";
-import { buildPrompt } from "../../src/answer.ts";
 import { pageWords, safetyOfRow } from "../../src/verify.ts";
 import type { Chunk } from "../../src/types.ts";
 
@@ -49,12 +48,6 @@ describe("what the second reader is given", () => {
   });
   it("a page cannot draw its own marks", () => expect(inPlace("Labour is", "Labour is >>free<< for you").match(/>>|<</g)).toHaveLength(2));
   it("only a clear yes or no for a point that exists counts", () => expect(parseCheck('{"points": [{"n": 1, "verdict": "no"}, {"n": 9, "verdict": "no"}, {"n": 2, "verdict": "maybe"}]}', 2).map((v) => v?.ok ?? null)).toEqual([false, null]));
-});
-
-describe("the rules in the prompt that no test held (retest row 43)", () => {
-  const sys = buildPrompt("q", chunks).system;
-  it("outside knowledge is forbidden in plain words", () => { expect(sys).toMatch(/Use only the excerpts\. Never use outside knowledge, and never guess a number, a price or a date\./); expect(sys).not.toMatch(/outside knowledge (when|if)/i); });
-  it("a rule for another case is not an answer", () => expect(sys).toMatch(/A rule for another case is not an answer to this person/));
 });
 
 describe("quotes and table rows (retest row 34)", () => {

@@ -1,5 +1,5 @@
 // Each test here measures a defect a fresh design reviewer named from the screenshots of the first build of direction A (2026-12-14).
-// All were written before the fix and run red first (output in the HANDOFF).
+// All were written before the fix and run red first.
 import { expect } from "@playwright/test";
 import { test, openAsk, tapExample, SCREENS, useStandInRun, useDesignExamples } from "./helpers.ts";
 
@@ -51,15 +51,14 @@ test.describe("fresh reviewer's findings on the built screens (DESIGN.md)", () =
     expect(style, "a heading that only receives focus from script needs no ring").toBe("none");
   });
 
-  test("a table quote is one continuous marked line per row, with the cells set apart by a colon and commas", async ({ page }) => {
+  test("a table quote is one continuous marked line per row, with its cells as they are printed, and no sign added", async ({ page }) => {
     await useDesignExamples(page);
     await openAsk(page);
     await tapExample(page, "Answered with a source");
     const lines = page.getByTestId("source").first().locator(".qline");
     await expect(lines).toHaveCount(2);
-    for (const line of await lines.all()) expect(await line.locator(".qcell").count(), "one marked run per row").toBe(1);
-    // (The first version of this test expected the capital "From", copied from the page's table cell; joined into one line it reads as a slip of the pen. Mockup A has "from".)
-    await expect(lines.first()).toHaveText(/^Labour \(our work\): 12 months, from the date the repair is completed$/);
+    // (Until 2026-12-31 the cells were joined with a colon and commas; the page has none, so a reader who looks there finds other words: audit item E11.)
+    await expect(lines.first().locator(".qcell")).toHaveText(["Labour (our work)", "12 months", "From the date the repair is completed"]);
   });
 
   test("laptop: the wordmark and the screens share one row, and the theme choice lives in the footer", async ({ page, isMobile }) => {

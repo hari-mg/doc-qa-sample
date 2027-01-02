@@ -14,7 +14,7 @@ export const THEMES = ["light", "dark"] as const;
 
 export async function openAsk(page: Page): Promise<void> {
   await page.goto("/");
-  await expect(page.getByTestId("question-input"), "the Ask screen is not built yet").toBeVisible();
+  await expect(page.locator("#q:visible, .composer.resting #live-left"), "the question box, or the message that takes its place at rest").toBeVisible();
 }
 /** Opens the page and waits until its opening requests are over. It asks for the status twice, the second time once the examples have come: a status that the test changes right after opening could reach that one (on a busy computer it did), and the box was off before anything was typed. */
 export async function openAskSettled(page: Page): Promise<void> { await openAsk(page); await page.waitForLoadState("networkidle"); }
@@ -46,14 +46,21 @@ export async function slicedByQuestionBox(page: Page): Promise<string[]> {
   });
 }
 /** Taps the first example in a group and waits for its saved answer. */
-export async function tapExample(page: Page, group: "Answered with a source" | "Not found in the documents" | "Talk to a person"): Promise<void> {
+export async function tapExample(page: Page, group: "Answered with a source" | "Not found in the documents" | "Talk to a person", nth = 0): Promise<void> {
   await openExamples(page);
-  await page.locator(`[data-testid=example][data-group="${group}"]`).first().click();
+  await page.locator(`[data-testid=example][data-group="${group}"]`).nth(nth).click();
   await expect(page.getByTestId("answer")).toBeVisible();
 }
 /** On a phone the sidebar (nav, theme switch, status line, byline) is a drawer behind the Menu button; on a laptop it is always there. */
 export async function openSidebar(page: Page, isMobile: boolean): Promise<void> {
   if (isMobile) await page.getByRole("button", { name: /menu/i }).click();
+}
+/** On a phone the 40 questions of the Test report open on a tap; on a wider screen they are there. */
+export async function openQuestions(page: Page): Promise<void> {
+  await expect(page.getByTestId("result-row").first()).toBeAttached();
+  const show = page.getByRole("button", { name: /^Show all \d+ questions$/ });
+  if (await show.isVisible()) await show.click();
+  await expect(page.getByTestId("result-row").first()).toBeVisible();
 }
 export async function axeViolations(page: Page): Promise<string[]> {
   // A button that lands under the resting pointer changes colour for 150 ms: measured half-way it fails, and nobody reads it in that time (2026-12-30).
@@ -65,7 +72,7 @@ export async function axeViolations(page: Page): Promise<string[]> {
   const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
   return r.violations.map((v) => `${v.id}: ${v.help} (${v.nodes.length} nodes)`);
 }
-/** The case study lives on the site (agreed with the site session, 2026-12-16): the strip points there, and the demo's old address for it forwards there. */
+/** The case study lives on the site (agreed with the site's own build, 2026-12-16): the strip points there, and the demo's old address for it forwards there. */
 export const SITE_CASE_STUDY = "https://hariharanmohan.com/samples/doc-qa/";
 export const CONTACT = { email: /[\w.+-]+@[\w-]+\.[a-z]{2,}/i, phone: /\b\d{3}[-. ]\d{3,4}[-. ]\d{4}\b|\(\d{3}\)\s?\d{3}/, link: /^(mailto|tel):/i };
 
@@ -108,3 +115,21 @@ export async function useDesignExamples(page: Page): Promise<void> {
   const body = readFileSync("test/fixtures/design-example.json", "utf8");
   await page.route("**/api/examples", (r) => r.fulfill({ contentType: "application/json", body }));
 }
+
+/** A reply that comes in pieces, as the server sends it (one JSON object on each line): the test says when each piece arrives. Call before the page opens. */
+export async function streamAnswers(page: Page): Promise<{ send: (...events: object[]) => Promise<void>; lose: () => Promise<void> }> {
+  await page.addInitScript(() => {
+    const w = window as unknown as { piece?: ReadableStreamDefaultController<Uint8Array> }, real = window.fetch.bind(window);
+    window.fetch = (url, init) => String(url) !== "/api/ask" ? real(url, init) : Promise.resolve(new Response(new ReadableStream<Uint8Array>({ start(c) { w.piece = c; } }), { headers: { "content-type": "application/x-ndjson" } }));
+  });
+  await page.reload();
+  const run = (what: string) => page.evaluate((x) => { const c = (window as unknown as { piece: ReadableStreamDefaultController<Uint8Array> }).piece; if (x === "") c.error(new Error("lost")); else { c.enqueue(new TextEncoder().encode(x)); if (x.includes('"event":"end"')) c.close(); } }, what);
+  return { send: async (...events) => { for (const e of events) await run(`${JSON.stringify(e)}\n`); }, lose: () => run("") };
+}
+/** Three points, as the server checks them one by one; the second holds a sum. */
+export const POINTS = [
+  { text: "An evening call-out costs $119.", citations: [{ chunk_id: "C1", doc_id: 5, page: 1, quote: "Evening call-out (Monday to Thursday, 6 pm to 9 pm)", verified: true }] },
+  { text: "If you cancel 3 hours before, you pay half of it: $59.50.", sums: ["50% of $119 = $59.50"], citations: [{ chunk_id: "C2", doc_id: 6, page: 1, quote: "Booking windows", verified: true }] },
+  { text: "Labour is covered for 12 months.", citations: [{ chunk_id: "C3", doc_id: 2, page: 1, quote: "Labour (our work) 12 months", verified: true }] },
+];
+export const wholeAnswer = (parts: object[], more: object = {}) => ({ event: "end", http: 200, body: { request_id: "r1", status: "answered", parts, dropped: 0, model: "anthropic:claude-sonnet-5-6", live_left: 4, ...more } });

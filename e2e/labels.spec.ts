@@ -45,11 +45,11 @@ test.describe("labels, names, theme, time zones (layers D, K, O)", () => {
 
 test.describe("time zones (layer K)", () => {
   test.use({ timezoneId: "Asia/Singapore", locale: "en-GB" });
-  test("a hand-off shows the day it was made, in the viewer's own zone, and not the hour", async ({ page }) => {
+  test("a hand-off shows the day and the hour it was made, in the viewer's own zone, which it names", async ({ page }) => {
     // 17:30 UTC on 21 December is already the 22nd in Singapore.
     await page.route(/\/api\/handoffs\?/, async (r) => { const res = await r.fetch(); const body = await res.json(); const card = { ...body.examples[0].card, time_utc: "2026-12-21T17:30:00.000Z" }; await r.fulfill({ response: res, json: { ...body, own: [card] } }); });
     await page.goto("/inbox");
-    await expect(page.getByTestId("inbox-card").first().locator("time")).toHaveText("22 December 2026");
+    await expect(page.getByTestId("inbox-card").first().locator("time")).toHaveText("22 December 2026, 01:30 GMT+8");
   });
 });
 
@@ -58,6 +58,6 @@ test.describe("dates of saved answers", () => {
   test("a saved answer names the day it was made, the same day for every viewer", async ({ page }) => {
     await openAsk(page);
     await tapExample(page, "Answered with a source");
-    await expect(page.getByTestId("saved-note")).toContainText("30 December 2026");
+    await expect(page.getByTestId("saved-note")).toContainText("2 January 2027");
   });
 });

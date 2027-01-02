@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { purgeExpired } from "../../src/retention.ts";
 import { call, expectBuilt, makeDeps, resetDb } from "./helpers.ts";
 
-// SPEC 10.4: questions and hand-offs are kept 30 days, then the clean-up deletes them. There is no cron: the GitHub daily check calls POST /api/admin/purge.
+// Questions and hand-offs are kept 30 days, then the clean-up deletes them. There is no cron: the GitHub daily check calls POST /api/admin/purge.
 beforeEach(resetDb);
 const NOW = new Date("2026-12-14T03:00:00Z");
 const daysAgo = (n: number) => new Date(NOW.getTime() - n * 86_400_000).toISOString();
@@ -30,7 +30,7 @@ describe("30-day clean-up", () => {
   });
 });
 
-describe("the admin clean-up call (SPEC 10.1: no cron; the daily check calls it)", () => {
+describe("the admin clean-up call", () => {
   it("is refused without the harness key and deletes nothing", async () => {
     await env.DB.prepare("INSERT INTO answer_log VALUES ('old', ?, 'visitor', 'q', 'answered', '[]', '[]', 1, 1, 1, 'm', 1)").bind(daysAgo(40)).run();
     const r = await call(await makeDeps(), "POST", "/api/admin/purge");

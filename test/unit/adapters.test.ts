@@ -8,7 +8,7 @@ import { ANSWER_SCHEMA } from "../../src/answer.ts";
 import type { ChatModel } from "../../src/ports/model.ts";
 import { CHECK_SCHEMA } from "../../src/second-check.ts";
 
-// SPEC section 8: one contract every adapter must pass. A failure here names the adapter.
+// One contract every adapter must pass. A failure here names the adapter.
 const request = { system: "Answer in JSON.", messages: [{ role: "user" as const, content: "How long is the labour warranty?" }], maxOutputTokens: 300 };
 
 function chatContract(name: string, make: () => ChatModel) {
@@ -196,7 +196,7 @@ describe("vector store contract (in-memory)", () => {
   });
 });
 
-describe("pool meter (SPEC 9): how much the other demos used today", () => {
+describe("pool meter: how much the other demos used today", () => {
   it("declared: counts every other demo at its full ceiling, from config", async () => {
     expect(await createPoolMeter({ POOL_METER: "declared", OTHER_DEMOS_NEURON_CEILING: "4500" }).othersUsedToday("2026-12-14", 700)).toBe(4500);
   });
@@ -236,7 +236,7 @@ describe("the Claude and OpenAI connections send what those services accept toda
   const schema = { type: "object", properties: { a: { type: "string" } }, required: ["a"], additionalProperties: false };
   const sent = async (env: AdapterEnv, reply: unknown) => {
     let seen!: { url: string; headers: Headers; body: Record<string, any> }; // eslint-disable-line @typescript-eslint/no-explicit-any
-    const fetcher = (async (url: string, init: RequestInit) => { seen = { url, headers: new Headers(init.headers), body: JSON.parse(String(init.body)) }; return new Response(JSON.stringify(reply)); }) as typeof fetch;
+    const fetcher = (async (url: string, init: RequestInit) => { seen = { url, headers: new Headers(init.headers), body: JSON.parse(String(init.body)) }; return reply instanceof Response ? reply : new Response(JSON.stringify(reply)); }) as typeof fetch;
     const out = await createChatModel({ CHAT_MODEL: "m", CHAT_API_KEY: "k", ...env, fetcher }).chat({ ...request, temperature: 0, jsonSchema: schema }).catch((e: unknown) => e as Error);
     return { ...seen, out };
   };
@@ -260,10 +260,24 @@ describe("the Claude and OpenAI connections send what those services accept toda
     expect(r.body).not.toHaveProperty("max_tokens");
     expect(r.body).not.toHaveProperty("temperature");
   });
-  it("OpenAI: a refusal or a reply cut off at the limit is an unusable reply", async () => {
+  it("OpenAI: a refusal is not asked again, a reply cut off at the limit is an unusable reply", async () => {
     const env = { CHAT_PROVIDER: "openai-compatible", CHAT_BASE_URL: "https://api.openai.com/v1" };
-    expect((await sent(env, openai({ content: null, refusal: "no" }))).out).toMatchObject({ name: "BadOutput" });
+    expect((await sent(env, openai({ content: null, refusal: "no" }))).out).toMatchObject({ name: "NoSecondTry", refused: true, usage: { inputTokens: 5, outputTokens: 9 } });
     expect((await sent(env, openai({ content: "{\"a\"" }, "length"))).out).toMatchObject({ name: "BadOutput", usage: { inputTokens: 5, outputTokens: 9 } });
+  });
+  // Its error codes guide (developers.openai.com, read 2026-12-31): a used-up balance or limit is a 429 too, and only `error.code` tells it from too many requests.
+  it.each([
+    [429, { type: "insufficient_quota", code: "credit_balance_exhausted" }, {}, { name: "QuotaExceeded", paid: true, failure: { kind: "money" } }],
+    [429, { type: "x", code: "project_spend_limit_exceeded" }, {}, { name: "QuotaExceeded", failure: { kind: "money" } }],
+    [429, { type: "requests", code: "rate_limit_exceeded" }, { "retry-after": "2" }, { name: "Busy", waitMs: 2000, failure: { kind: "busy" } }],
+    [401, { type: "invalid_request_error", code: "invalid_api_key" }, {}, { name: "NoSecondTry", failure: { kind: "key", http: 401 } }],
+    [404, { type: "invalid_request_error", code: "model_not_found" }, {}, { name: "NoSecondTry", failure: { kind: "model", http: 404 } }],
+    [503, { type: "service_unavailable_error", code: "server_is_overloaded" }, {}, { name: "Down", failure: { kind: "down" } }],
+    [500, { type: null, code: null }, {}, { name: "Down", failure: { kind: "down", http: 500 } }],
+  ])("OpenAI: HTTP %i %o is sorted as Claude's are", async (status, error, headers, want) => {
+    const r = await sent({ CHAT_PROVIDER: "openai-compatible", CHAT_BASE_URL: "https://api.openai.com/v1" }, new Response(JSON.stringify({ error: { message: "the key sk-secret is wrong", ...error } }), { status, headers: headers as Record<string, string> }));
+    expect(r.out).toMatchObject(want);
+    expect(String((r.out as Error).message)).not.toContain("sk-secret");
   });
   it("a local server (Ollama, vLLM) keeps the older length setting, which it honours, and a steady temperature", async () => {
     const r = await sent({ CHAT_PROVIDER: "openai-compatible", CHAT_BASE_URL: "http://127.0.0.1:11434/v1" }, openai({ content: "{}" }));
@@ -272,7 +286,7 @@ describe("the Claude and OpenAI connections send what those services accept toda
   });
 });
 
-// The demo answers with Claude Sonnet 5.6 (Hari, 2026-12-30). Error codes and messages as the Claude API's own pages give them (errors, rate limits, structured outputs), read 2026-12-30.
+// The demo answers with Claude Sonnet 5.6 (agreed 2026-12-30). Error codes and messages as the Claude API's own pages give them (errors, rate limits, structured outputs), read 2026-12-30.
 describe("Claude: effort, and every way a call can fail", () => {
   const KEY = "sk-ant-secret-0001";
   const go = async (reply: () => Response | Promise<Response>, env: AdapterEnv = {}, req: object = {}) => {

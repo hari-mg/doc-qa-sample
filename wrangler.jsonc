@@ -1,16 +1,16 @@
-// Document Q&A sample (made-up data). LOCAL ONLY until the first deploy.
-// - Hosting (SPEC decision (a), revised 2026-12-13): Hari's existing Cloudflare account, free plan, a hariharanmohan.com subdomain.
-//   `account_id` pinned 2026-12-16 (read with `wrangler whoami`: one account, "Hari"). No custom-domain route yet.
+// Document Q&A sample (made-up data). The top level is the local copy; the live demo is `env.production` below.
+// - Hosting: one Cloudflare account, free plan, a hariharanmohan.com subdomain.
+//   `account_id` is read with `wrangler whoami` and pinned here.
 //   `npm run deploy` refuses without it, so nothing can deploy to the wrong account (scripts/deploy-guard.ts, tested).
 // - No cron triggers and no staging environment, on purpose (the only environment is `production`, below): the 30-day clean-up is an admin call from the GitHub daily check,
 //   and staging is this local `wrangler dev` with a local D1 (tests: test/unit/deploy-guard.test.ts).
 // - The Workers AI and Vectorize bindings live only in `env.production` below: they talk to Cloudflare even in `wrangler dev`,
-//   so local runs use the fake and in-memory adapters (SPEC section 8).
-// - Every Neuron budget below is config, never a constant in code (SPEC section 9).
+//   so local runs use the fake and in-memory adapters.
+// - Every Neuron budget below is config, never a constant in code.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "doc-qa-local",
-  "account_id": "c8082701001fbd9ceb7f410ebff2579a",
+  "account_id": "YOUR_ACCOUNT_ID",
   "main": "src/index.ts",
   "compatibility_date": "2026-11-26",
   "workers_dev": true,
@@ -39,10 +39,10 @@
   // "HANDOFF_OUTLETS": "inbox,email", "HANDOFF_EMAIL_FROM" (an address on your domain) and "HANDOFF_EMAIL_TO" (your team's).
   // The one deploy target (`npm run deploy` = `wrangler deploy --env production`). Bindings and vars are not inherited by an environment, so
   // everything live is here and the top-level config stays local-only. Added 2026-12-16 (D1 database and Vectorize index exist, migration applied).
-  // - The answers come from Claude Sonnet 5.6 alone (Hari, 2026-12-30: "Yes, move it"), with no backup model. Its key is the secret CHAT_API_KEY, in a workspace of its own with a limit of
+  // - The answers come from Claude Sonnet 5.6 alone (agreed 2026-12-30), with no backup model. Its key is the secret CHAT_API_KEY, in a workspace of its own with a limit of
   //   US$30 a month. What bounds the cost here is LIVE_DAILY_QUESTIONS, for all visitors together. The Neuron caps below then count the search alone, about 2 Neurons a question.
   // - `remote: true` is read only by `wrangler dev`: a local worker that talks to the real database, AI and index (used by the model choice run); a deploy ignores it.
-  // - With VECTORIZE bound the Worker does not index at start: the documents go in through the ingestion command (SPEC 10.1), another step.
+  // - With VECTORIZE bound the Worker does not index at start: the documents go in through the ingestion command, another step.
   // - Route added 2026-12-16 (zone checked in this account): the only address is the custom domain, as Agam does (no workers.dev, no preview URLs).
   "env": {
     "production": {
@@ -56,7 +56,7 @@
       "ai": { "binding": "AI", "remote": true },
       "vectorize": [{ "binding": "VECTORIZE", "index_name": "doc-qa-chunks", "remote": true }],
       "d1_databases": [
-        { "binding": "DB", "database_name": "doc-qa", "database_id": "22bb8f78-8951-4069-bcfa-2c4b42b61583", "migrations_dir": "migrations", "remote": true }
+        { "binding": "DB", "database_name": "doc-qa", "database_id": "YOUR_DATABASE_ID", "migrations_dir": "migrations", "remote": true }
       ],
       "vars": {
         "CHAT_PROVIDER": "anthropic",

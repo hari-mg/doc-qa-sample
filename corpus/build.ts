@@ -1,5 +1,5 @@
 // Builds the made-up document set: Markdown pages -> fixed-size page boxes (HTML) -> PDFs.
-// One box per printed page, so PDF page N and the box N come from the same element (SPEC 3.5).
+// One box per printed page, so PDF page N and the box N come from the same element.
 // Usage: node corpus/build.ts [--src corpus/src] [--out public/docs] [--html corpus/build] [--check-only]
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -151,7 +151,7 @@ async function main(): Promise<void> {
     });
     const pdfPath = `${d.slug}.pdf`;
     if (!CHECK_ONLY && !GEO_ONLY) {
-      // The picture of page N is a screenshot of the same fixed-size box the PDF's page N is printed from (SPEC 3.5).
+      // The picture of page N is a screenshot of the same fixed-size box the PDF's page N is printed from.
       mkdirSync(join(OUT, "pages"), { recursive: true });
       const boxes = await page.$$(".page");
       for (let i = 0; i < boxes.length; i++) await boxes[i]!.screenshot({ path: join(OUT, "pages", `${d.id}-${i + 1}.jpg`), type: "jpeg", quality: 65 });

@@ -1,5 +1,7 @@
 {
-  "generated_at": "2026-12-30T17:19:33.492Z",
+  "generated_at": "2027-01-02T09:44:07.632Z",
+  "prompt_version": "p15",
+  "how": "Each question was asked six times on 2 January 2027 on the code of commit 5476a0c, on the author's Mac, with a local search model, without the re-ranker, and the answers from Claude Sonnet 5.6 through Claude Code. The first of the six is saved, whatever it says. All six warranty answers gave both versions, with the exceptions of each; the other three questions came out the same way six times of six.",
   "results": [
     {
       "id": "ex-warranty-length",
@@ -10,7 +12,7 @@
           "text": "For repairs completed in 2026 or later, the warranty is 12 months on labour and 24 months on parts.",
           "citations": [
             {
-              "chunk_id": "C26",
+              "chunk_id": "saved",
               "doc_id": 7,
               "page": 2,
               "quote": "For repairs completed in 2026 or later, 12 months on labour and 24 months on parts.",
@@ -19,56 +21,83 @@
           ]
         },
         {
-          "text": "If your repair was completed in 2025, it is 90 days on labour and 12 months on parts.",
+          "text": "For repairs from 2026 on appliances older than 15 years, the warranty is 90 days on labour and 12 months on parts.",
           "citations": [
             {
-              "chunk_id": "C26",
-              "doc_id": 7,
-              "page": 2,
-              "quote": "What if my repair was done in 2025? Version 2 of the warranty applies: 90 days on labour and 12 months on parts.",
-              "verified": true
-            }
-          ]
-        },
-        {
-          "text": "For repairs from 2026 on an appliance older than 15 years, it is 90 days on labour and 12 months on parts.",
-          "citations": [
-            {
-              "chunk_id": "C11",
+              "chunk_id": "saved",
               "doc_id": 2,
               "page": 3,
               "quote": "For these appliances the labour warranty is 90 days and the parts warranty is 12 months.",
               "verified": true
-            }
-          ]
-        },
-        {
-          "text": "For repairs from 2026, filters, hoses, door seals and bulbs are covered for 3 months, for both parts and labour.",
-          "citations": [
+            },
             {
-              "chunk_id": "C11",
+              "chunk_id": "saved",
               "doc_id": 2,
               "page": 3,
-              "quote": "Filters, hoses, door seals and bulbs are covered for 3 months, for both parts and labour",
+              "quote": "Appliances older than 15 years.",
               "verified": true
             }
           ]
         },
         {
-          "text": "For repairs from 2026, a heat pump compressor we fit has a 5-year parts warranty, and the labour to replace it is covered for 12 months.",
+          "text": "For repairs from 2026, filters, hoses, door seals and bulbs are covered for 3 months, parts and labour. A heat pump compressor we fit has a 5-year parts warranty.",
           "citations": [
             {
-              "chunk_id": "C11",
+              "chunk_id": "saved",
               "doc_id": 2,
               "page": 3,
-              "quote": "A compressor that Brightnook fits carries a 5-year parts warranty. Labour to replace the compressor is covered for 12 months",
+              "quote": "Filters, hoses, door seals and bulbs are covered for 3 months, for both parts and labour",
+              "verified": true
+            },
+            {
+              "chunk_id": "saved",
+              "doc_id": 2,
+              "page": 3,
+              "quote": "A compressor that Brightnook fits carries a 5-year parts warranty.",
+              "verified": true
+            }
+          ]
+        },
+        {
+          "text": "Repairs completed in 2025 have 90 days on labour and 12 months on parts. That version has its own exceptions, such as 30 days on labour and 6 months on parts for appliances older than 10 years.",
+          "citations": [
+            {
+              "chunk_id": "saved",
+              "doc_id": 7,
+              "page": 2,
+              "quote": "Version 2 of the warranty applies: 90 days on labour and 12 months on parts.",
+              "verified": true
+            },
+            {
+              "chunk_id": "saved",
+              "doc_id": 3,
+              "page": 1,
+              "quote": "Appliances older than 10 years Labour 30 days, parts 6 months",
+              "verified": true
+            }
+          ]
+        },
+        {
+          "text": "To claim, tell us within 30 days of noticing the fault for repairs from 2026, or within 14 days for repairs done in 2025.",
+          "citations": [
+            {
+              "chunk_id": "saved",
+              "doc_id": 2,
+              "page": 1,
+              "quote": "You must tell us within 30 days of noticing the fault",
+              "verified": true
+            },
+            {
+              "chunk_id": "saved",
+              "doc_id": 3,
+              "page": 1,
+              "quote": "You must tell us within 14 days of noticing the fault",
               "verified": true
             }
           ]
         }
       ],
-      "model": "claude-code:claude-sonnet-5-6",
-      "note": "Asked six times on this day: the same facts each time. This is the shortest answer, so that all its quotes fit beside it on a laptop."
+      "model": "claude-code:claude-sonnet-5-6"
     },
     {
       "id": "ex-error-e24",
@@ -76,10 +105,10 @@
       "status": "answered",
       "parts": [
         {
-          "text": "On the DW-400 dishwasher, E24 means an air gap or drain backflow: waste water is coming back from the drain.",
+          "text": "E24 on the DW-400 means an air gap or drain backflow problem: waste water is coming back from the drain.",
           "citations": [
             {
-              "chunk_id": "C35",
+              "chunk_id": "saved",
               "doc_id": 8,
               "page": 7,
               "quote": "E24 Air gap or drain backflow: waste water is coming back from the drain",
@@ -88,10 +117,10 @@
           ]
         },
         {
-          "text": "Switch the machine off for 10 minutes, then clear the air gap or standpipe. If E24 comes back after that, stop and call Brightnook.",
+          "text": "Switch the dishwasher off for 10 minutes and clear the air gap or standpipe. If E24 comes back after that, stop using it and call Brightnook.",
           "citations": [
             {
-              "chunk_id": "C35",
+              "chunk_id": "saved",
               "doc_id": 8,
               "page": 7,
               "quote": "Switch off for 10 minutes. Clear the air gap or standpipe. If E24 returns after that, stop and call Brightnook",

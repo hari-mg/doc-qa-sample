@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { accountPinned, stripJsoncComments } from "../../scripts/deploy-guard.ts";
 
-// SPEC decision (a): the new account's ID is pinned so nothing deploys to Agam's account. Until it is, deploying must refuse.
+// The new account's ID is pinned so nothing deploys to Agam's account. Until it is, deploying must refuse.
 describe("deploy guard", () => {
   it("refuses when account_id is missing", () => expect(accountPinned('{ "name": "x" }').ok).toBe(false));
   it("ignores an account_id that is only in a comment", () => expect(accountPinned('// "account_id": "0123456789abcdef0123456789abcdef"\n{ "name": "x" }').ok).toBe(false));
@@ -15,10 +18,10 @@ describe("deploy guard", () => {
   });
   it("refuses a value that is not a 32-character hex ID", () => expect(accountPinned('{ "account_id": "REPLACE_ME" }').ok).toBe(false));
   it("accepts a pinned ID", () => expect(accountPinned('{ "account_id": "0123456789abcdef0123456789abcdef" }').ok).toBe(true));
-  it("the real wrangler.jsonc pins Hari's account ID, read with `wrangler whoami` on 2026-12-16 (one account, name \"Hari\")", () => {
-    expect(accountPinned(readFileSync("wrangler.jsonc", "utf8")).ok).toBe(true);
+  it("the real wrangler.jsonc pins the account; the public copy has a place to fill in, and a deploy refuses until it is", () => {
+    expect(accountPinned(readFileSync("wrangler.jsonc", "utf8")).ok).toBe(!existsSync("PUBLIC-COPY.txt"));
   });
-  it("the config has no cron trigger (SPEC 10.1: no cron), and the top level has no route (local only)", () => {
+  it("the config has no cron trigger, and the top level has no route (local only)", () => {
     const text = stripJsoncComments(readFileSync("wrangler.jsonc", "utf8"));
     // Only the demo's own settings: a client's copy has another address, and the README tells it to add a daily timer (independent review of 2026-12-30, finding 11).
     const demos = JSON.stringify(JSON.parse(text).env?.production?.routes ?? []).includes("doc-qa.hariharanmohan.com");
@@ -33,7 +36,7 @@ describe("deploy guard", () => {
   });
   it("the live bindings (Workers AI, Vectorize, the real D1 id) sit only in the `production` environment, so local runs and the e2e server stay on the fake adapters (they reach Cloudflare even in `wrangler dev`)", () => {
     const cfg = JSON.parse(stripJsoncComments(readFileSync("wrangler.jsonc", "utf8")));
-    expect(Object.keys(cfg.env ?? {})).toEqual(["production"]); // one deploy target, no staging (SPEC 10.1: staging is local)
+    expect(Object.keys(cfg.env ?? {})).toEqual(["production"]); // one deploy target, no staging
     expect(cfg.ai).toBeUndefined();
     expect(cfg.vectorize).toBeUndefined();
     expect(cfg.d1_databases[0].database_id).toBe("00000000-0000-0000-0000-000000000000");
@@ -41,12 +44,16 @@ describe("deploy guard", () => {
     expect(prod.name).toBe("doc-qa");
     expect(prod.ai).toEqual({ binding: "AI", remote: true });
     expect(prod.vectorize).toEqual([{ binding: "VECTORIZE", index_name: "doc-qa-chunks", remote: true }]);
-    expect(prod.d1_databases).toEqual([{ binding: "DB", database_name: "doc-qa", database_id: "22bb8f78-8951-4069-bcfa-2c4b42b61583", migrations_dir: "migrations", remote: true }]); // `remote: true` is read only by `wrangler dev` (local worker, real database); a deploy ignores it
+    expect(prod.d1_databases).toEqual([{ binding: "DB", database_name: "doc-qa", database_id: expect.not.stringMatching(/^0{8}-/), migrations_dir: "migrations", remote: true }]); // `remote: true` is read only by `wrangler dev` (local worker, real database); a deploy ignores it
     // The vectors in the index are bge-m3's 1024 numbers, so the deployed embedder must be the real one (the fake makes 256).
     expect(prod.vars.EMBED_PROVIDER).toBe("workers-ai");
     expect(prod.vars.RERANK_PROVIDER).toBe("workers-ai");
-    // Claude Sonnet alone (Hari, 2026-12-30, to "Move sample 1's demo to Claude Sonnet only, with these limits?": "Yes, move it"): 5 a visitor, 40 for everyone, no backup model.
+    // Claude Sonnet alone (agreed 2026-12-30): 5 a visitor, 40 for everyone, no backup model.
     expect(prod.vars).toMatchObject({ CHAT_PROVIDER: "anthropic", CHAT_MODEL: "claude-sonnet-5-6", CHAT_REASONING_EFFORT: "low", VISITOR_DAILY_QUESTIONS: "5", LIVE_DAILY_QUESTIONS: "40" });
+    // One call may take 15 seconds, and one question in all twice that (row 57). Ten times as long went unnoticed in the audit of 31 Dec.
+    expect(prod.vars.CHAT_TIMEOUT_MS).toBe("15000");
+    expect(prod.vars).not.toHaveProperty("QUESTION_TIMEOUT_MS");
+    expect(prod.vars).not.toHaveProperty("SEARCH_TIMEOUT_MS");
     expect(Object.keys(prod.vars).filter((k) => /STANDBY|BASE_URL|KEY/.test(k))).toEqual([]); // no backup, no other address for the calls, and the key is a secret, never a setting
     // The Worker runs in one place where Claude is offered: near a visitor it could run in Hong Kong, where it is not (tried from Singapore, 2026-12-31: every call was taken).
     expect((prod as { placement?: unknown }).placement).toEqual({ region: "aws:ap-southeast-1" });
@@ -64,4 +71,13 @@ describe("deploy guard", () => {
   it("the deploy script runs the guard before wrangler and deploys the production environment", () => {
     expect(JSON.parse(readFileSync("package.json", "utf8")).scripts.deploy).toMatch(/^node scripts\/deploy-guard\.ts && wrangler deploy --env production/);
   });
+});
+
+// 31 Dec, the engineer's review (C16): both scripts ended without a word, and with success, in a folder whose path has a space.
+it("the release guard and the daily check do their work in a folder with a space in its name", () => {
+  const dir = mkdtempSync(join(tmpdir(), "a folder ")), run = (file: string) => spawnSync(process.execPath, [join(dir, file)], { cwd: dir, encoding: "utf8", env: { PATH: process.env.PATH } as unknown as NodeJS.ProcessEnv });
+  for (const f of ["deploy-guard.ts", "daily-check.ts"]) copyFileSync(join("scripts", f), join(dir, f));
+  writeFileSync(join(dir, "wrangler.jsonc"), "{}"); writeFileSync(join(dir, "package.json"), '{ "type": "module" }');
+  expect(run("deploy-guard.ts")).toMatchObject({ status: 1, stdout: expect.stringContaining('no "account_id"') });
+  expect(run("daily-check.ts")).toMatchObject({ status: 2, stderr: expect.stringContaining("DEMO_URL and HARNESS_KEY must be set") });
 });

@@ -1,5 +1,5 @@
 // The system under test. The default is this demo's own API; `mapping` lets the same harness audit someone else's
-// system (SPEC 7.5): a URL, a request template and dot-paths from their response to ours.
+// system: a URL, a request template and dot-paths from their response to ours.
 import { ClaudeCodeTarget } from "./claude-code-target.ts";
 import type { AskResponse, LogRow, Status } from "./types.ts";
 
@@ -9,7 +9,7 @@ export interface Target {
   log(requestId: string): Promise<LogRow | null | undefined>;
 }
 
-/** The target is out of Neurons for now (the shared pool is below its reserve, SPEC 9): the run stops and resumes the next UTC day. Not a failed question. */
+/** The target is out of Neurons for now (the shared pool is below its reserve): the run stops and resumes the next UTC day. Not a failed question. */
 export class TargetPaused extends Error {
   constructor(message: string) { super(message); this.name = "TargetPaused"; }
 }
@@ -70,7 +70,7 @@ export class HttpTarget implements Target {
 
 export function targetFromEnv(env: Record<string, string | undefined> = process.env): Target {
   const base = env.TARGET_URL ?? "http://127.0.0.1:8788";
-  // The working model (SPEC 7.4, D-63): Claude Code on this Mac, given the demo's own retrieval and prompt. Eval only.
+  // The working model: Claude Code on this Mac, given the demo's own retrieval and prompt. Eval only.
   if (env.TARGET_MODEL === "claude-code") return new ClaudeCodeTarget({ baseUrl: base, harnessKey: env.HARNESS_KEY ?? "dev-harness-key", model: env.CLAUDE_MODEL ?? "sonnet", effort: env.CLAUDE_EFFORT || undefined });
   return new HttpTarget(base, env.HARNESS_KEY ?? "dev-harness-key");
 }

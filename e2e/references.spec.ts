@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import { test } from "./helpers.ts";
 
-// Each test measures one thing a named reference product does that the screen did not (control room, 2026-12-13: judge every screen
+// Each test measures one thing a named reference product does that the screen did not (design review, 2026-12-13: judge every screen
 // against a reference and fix what falls short). References and what was taken from each are in HANDOFF "Reference products".
 test.describe("screens judged against their reference product", () => {
   test.skip(({ isMobile }) => isMobile, "laptop layout; the phone has its own checks in phone.spec.ts");
@@ -30,15 +30,15 @@ test.describe("screens judged against their reference product", () => {
     await expect(built).toContainText(/Gemma 4/);
     await expect(built).toContainText(/Claude Sonnet 5\.6, a paid model/);
     await expect(built).toContainText(/84% correct/); // why the free model was replaced stays on the page
-    await expect(built).not.toContainText(/not deployed yet/i); // deployed 2026-12-17 (Hari: "Yes, deploy now with gemma-4")
+    await expect(built).not.toContainText(/not deployed yet/i); // deployed 2026-12-17
   });
 
   test("How it works (Stripe's numbered steps): the five steps form one column, no orphan cell", async ({ page }) => {
     await page.goto("/how-it-works");
-    const xs = await page.locator(".flow li").evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().left)));
+    const xs = await page.locator(".flow li:not([hidden])").evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().left)));
     expect(xs).toHaveLength(5);
     expect(new Set(xs).size, "steps start at different left edges").toBe(1);
-    await expect(page.locator(".flow li strong"), "the steps are told once, in order").toHaveText(["You ask", "Find", "Write", "Check", "Show"]);
+    await expect(page.locator(".flow li:not([hidden]) strong"), "the steps are told once, in order").toHaveText(["You ask", "Find", "Write", "Check", "Show"]);
   });
 
 });

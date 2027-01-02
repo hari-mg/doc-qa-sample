@@ -1,14 +1,15 @@
-// Release check (D-45, ~/.claude/checklists/release.md). The only thing that writes .release-check/passed.json, which the
-// release gate hook (~/.claude/hooks/release_gate.py) requires before any deploy or remote migration on this repo.
-// It runs every suite in order and stops at the first failure: typecheck, unit tests, Worker tests, the status script
+// Release check. The only thing that writes .release-check/passed.json, which the
+// release gate on the owner's computer requires before any deploy or remote migration on this repo.
+// It asks for the review record of the commit (scripts/reviewed.mjs), then runs every suite in order and stops at the first failure: typecheck, unit tests, Worker tests, the status script
 // (wrong reason must stay 0), then the whole Playwright suite on all three projects (laptop Chromium, Pixel 7, iPhone 14
 // WebKit; this includes e2e/a11y.spec.ts and the design review tests). One retry is allowed for the e2e run, because the
 // WebKit phone project has a known flake (a different test each run, each passing alone; HANDOFF State); Playwright
 // prints every test that passed only on retry as "flaky", so it stays visible in the output.
 // The working tree must be clean before and after, so the proof names exactly the commit that passed.
-// Modelled on ~/Agam/scripts/release-check.mjs. `npm ci` is left out: it would reinstall node_modules for no check.
+// `npm ci` is left out: it would reinstall node_modules for no check.
 import { spawnSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { reviewed } from "./reviewed.mjs";
 
 const run = (cmd, args, env = {}) => spawnSync(cmd, args, { stdio: "inherit", shell: false, env: { ...process.env, ...env } });
 const out = (cmd, args) => spawnSync(cmd, args, { encoding: "utf8" }).stdout.trim();
@@ -19,6 +20,13 @@ if (out("git", ["status", "--porcelain"])) {
   process.exit(1);
 }
 const head = out("git", ["rev-parse", "HEAD"]);
+// First, because it takes a second and the rest takes minutes: no commit goes out before every line of the review was tried on it (2026-12-31).
+const review = reviewed(head);
+console.log(`Release check: was ${head.slice(0, 7)} reviewed?\n${review.why}`);
+if (!review.ok) {
+  console.error("\nRelease check FAILED at: the review record. Nothing may be released.");
+  process.exit(1);
+}
 const steps = [
   ["npm", ["run", "typecheck"]],
   ["npm", ["test"]],

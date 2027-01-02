@@ -18,14 +18,14 @@ describe("choice 4: danger first", () => {
     const chat = scriptedChat("fake:main", refusalJson);
     const deps = await makeDeps({ chat });
     const r = await body(await ask(deps, "I smell gas what do i do", { session: SID }));
-    expect(r).toMatchObject({ status: "handoff", reason: "danger", safety: company.safety.danger, handed_off: true, message: "If this is happening now, get safe first, then call your local emergency number." });
+    expect(r).toMatchObject({ status: "handoff", reason: "danger", safety: company.safety.danger, handed_off: true, message: "I've passed this to the support team, marked urgent." });
     expect(chat.calls).toBe(0);
     const [card] = await rows<{ reason: string; conversation: string; pages_consulted: string }>("SELECT * FROM hand_offs");
     expect(card!.reason).toBe("danger");
     expect(card!.conversation).toContain("leave the building");
     expect(JSON.parse(card!.pages_consulted)).toEqual(["d06:p3"]);
   });
-  it("water everywhere gets the manual's line about the tap", async () => {
+  it("water everywhere gets the company's line for a flood", async () => {
     expect((await body(await ask(await makeDeps(), "water everywhere from the washing machine help", { session: SID }))).safety).toEqual(company.safety.flood);
   });
   it("works when the day's budget is gone, when the visitor's five are used and when the model is down, and costs neither a question nor a Neuron", async () => {
@@ -49,7 +49,12 @@ describe("choice 4: danger first", () => {
   });
   it("the model says which line: water anywhere in the question is not a flood, and a flood in another language is one", async () => {
     const say = async (reason: string, q: string) => (await body(await ask(await makeDeps({ chat: scriptedChat("fake:main", handoff(reason)) }), q, { session: SID }))) ;
-    expect(await say("danger", "my hot water tank made my arm tingle")).toMatchObject({ reason: "danger", safety: company.safety.danger });
+    expect(await say("danger", "my hot water tank is acting strangely and it frightens me")).toMatchObject({ reason: "danger", safety: company.safety.danger });
+    expect(await say("hazard", "my hand feels funny when I hold the oven door")).toMatchObject({ reason: "danger", safety: company.safety.hazard });
+    expect(await say("flood", "my dishwasher leaks and it is spreading towards the wall sockets")).toMatchObject({ reason: "danger", safety: company.safety.flood });
+    // A line that is on the screen already is never taken back for a lesser one, only for the one that says to leave.
+    expect(await say("hazard", "dryer on fire, how much")).toMatchObject({ safety: company.safety.danger });
+    expect(await say("danger", "flood, do you fix this")).toMatchObject({ safety: company.safety.danger });
     expect(await say("flood", "inondation dans ma cuisine")).toMatchObject({ reason: "danger", safety: company.safety.flood });
   });
   it("never says 'passed on' when the inbox could not store it", async () => {
@@ -124,10 +129,10 @@ describe("choice 4: danger first", () => {
 
 describe("choice 5: one line for each reason", () => {
   const LINES = {
-    asked: "I'll pass this to the support team.",
-    complaint: "I'm sorry about that. A person handles complaints and damage, so I'll pass this to the support team.",
-    booking: "The support team changes and cancels bookings, so I'll pass this to them.",
-    refund: "A person decides on refunds, so I'll pass this to the support team.",
+    asked: "I've passed this to the support team.",
+    complaint: "I'm sorry about that. A person handles complaints and damage, so I've passed this to the support team.",
+    booking: "The support team changes and cancels bookings, so I've passed this to them.",
+    refund: "A person decides on refunds, so I've passed this to the support team.",
   };
   it.each(Object.entries(LINES))("%s", async (reason, line) => {
     const deps = await makeDeps({ chat: scriptedChat("fake:main", handoff(reason)) });

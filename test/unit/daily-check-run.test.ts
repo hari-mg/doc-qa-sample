@@ -6,7 +6,7 @@ import { runDailyCheck } from "../../scripts/daily-check.ts";
 // The check's logic against a small stand-in for the demo (the real Worker is exercised in test/worker; this proves what the check does with each reply).
 let server: Server;
 let base = "";
-let behaviour: { quote: string; seniors: string; person: string; purge: number; state: string; byWords?: boolean } = { quote: "ok", seniors: "ok", person: "ok", purge: 200, state: "ok" };
+let behaviour: { quote: string; seniors: string; person: string; purge: number; state: string; byWords?: boolean; failure?: object } = { quote: "ok", seniors: "ok", person: "ok", purge: 200, state: "ok" };
 const posted: { path: string; body: unknown; auth: string | undefined }[] = [];
 const cite = { doc_id: 1, page: 3, verified: true };
 beforeAll(async () => {
@@ -22,7 +22,7 @@ beforeAll(async () => {
         if (q.includes("seniors")) return res.end(JSON.stringify({ status: behaviour.seniors === "ok" ? "not_in_documents" : "answered", parts: [] }));
         return res.end(JSON.stringify({ status: behaviour.person === "ok" ? "handoff" : "not_in_documents", parts: [], ...(behaviour.byWords ? { by_words: true } : {}) }));
       }
-      if (req.url === "/api/status") return res.end(JSON.stringify({ state: behaviour.state }));
+      if (req.url === "/api/status") return res.end(JSON.stringify({ state: behaviour.state, ...(behaviour.failure ? { last_failure: behaviour.failure } : {}) }));
       if (req.url === "/api/admin/purge") { res.statusCode = behaviour.purge; return res.end(JSON.stringify({ answerLog: 0, handOffs: 0 })); }
       res.end(JSON.stringify({ saved: true }));
     });
@@ -41,6 +41,12 @@ describe("daily check run", () => {
     expect(posted.every((p) => p.auth === "Bearer k")).toBe(true);
     expect(posted.at(-1)!.body).toEqual({ ok: true, at: "2026-12-14T04:17:00.000Z" });
     expect(posted.filter((p) => p.path === "/api/ask").every((p) => (p.body as { daily_check: boolean }).daily_check)).toBe(true);
+  });
+  it("what went wrong at Claude since the last check is in the log, with its number to ask about; an older one is not", async () => {
+    behaviour.failure = { kind: "key", http: 401, type: "authentication_error", request_id: "req_1", at: "2026-12-14T01:00:00.000Z" };
+    const out = await runDailyCheck(base, "k", fetch, new Date("2026-12-14T04:17:00Z"));
+    expect(out).toMatchObject({ ok: true, notes: ["the last failure at the answer model: key, HTTP 401, authentication_error, request req_1, at 2026-12-14T01:00:00.000Z"] });
+    expect((await runDailyCheck(base, "k", fetch, new Date("2026-12-16T04:17:00Z"))).notes).toBeUndefined();
   });
   it("a search by words alone passes and is noted: visitors get answers, and the run's log says why they may be less complete", async () => {
     behaviour.byWords = true;

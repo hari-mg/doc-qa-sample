@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import company from "../config/company.json" with { type: "json" };
-import { test, THEMES, openAsk, openAskSettled, tapExample } from "./helpers.ts";
+import { test, THEMES, openAsk, openAskSettled, openExamples, tapExample } from "./helpers.ts";
 
 // The nine choices agreed on 2026-12-30, on the screens. The server's side: test/worker/choices-2026-12-30.test.ts.
 const BACK = "2026-12-31T00:00:00.000Z";
@@ -35,7 +35,7 @@ test.describe("2. nothing found", () => {
     await expect(page.getByTestId("answer-status")).toHaveText("Not found in the documents");
     const box = page.getByTestId("not-in-docs");
     await expect(box).toContainText("I couldn't find this in the documents.");
-    await expect(box).toContainText("It may be there in other words. Try adding a detail, such as the appliance or the model.");
+    await expect(box).toContainText("They cover repairs, prices, warranties, bookings, error codes and the company's own rules. If your question is about one of these, try it in other words.");
     await expect(box.getByTestId("nearest").getByRole("heading")).toHaveText("Nearest pages");
     const links = box.getByTestId("nearest").getByRole("link");
     await expect(links).toHaveCount(2);
@@ -47,13 +47,13 @@ test.describe("2. nothing found", () => {
     await expect(page.getByTestId("not-in-docs")).toBeVisible();
   });
   test("the saved examples show the nearest pages too", async ({ page }) => {
-    await openAsk(page); await tapExample(page, "Not found in the documents");
+    await openAsk(page); await openExamples(page); await page.locator('[data-testid=example][data-group="Not found in the documents"]').nth(1).click(); await expect(page.getByTestId("nearest")).toBeVisible(); // the first one has no page near it
     expect(await page.getByTestId("nearest").getByRole("link").count()).toBeGreaterThan(0);
   });
 });
 
 test.describe("3. a point that fails its check", () => {
-  for (const [dropped, words] of [[1, "I left out one point, because I couldn't check it against the page."], [2, "I left out 2 points, because I couldn't check them against the page."]] as const) test(`${dropped} left out: the answer says so`, async ({ page }) => {
+  for (const [dropped, words] of [[1, "I left out one point, because I couldn't confirm it."], [2, "I left out 2 points, because I couldn't confirm them."]] as const) test(`${dropped} left out: the answer says so`, async ({ page }) => {
     await reply(page, { ...base, status: "answered", parts: [part], dropped });
     await openAsk(page); await ask(page, "How long is the labour warranty?");
     await expect(page.getByTestId("left-out")).toHaveText(words);
@@ -84,16 +84,16 @@ test.describe("4. danger first", () => {
     const safety = page.getByTestId("safety");
     await expect(safety).toHaveAttribute("role", "alert");
     await expect(safety.getByRole("heading")).toHaveText("First, get safe");
-    await expect(safety.locator("p")).toHaveText(company.safety.danger.text);
-    await expect(page.getByTestId("handoff-card")).toContainText("If this is happening now, get safe first, then call your local emergency number.");
+    await expect(safety.locator("p").first()).toHaveText(company.safety.danger.text);
     await expect(page.getByTestId("handoff-card")).toContainText("This is a demo, so nobody has been told.");
-    expect((await safety.boundingBox())!.y).toBeLessThan((await page.getByTestId("handoff-card").boundingBox())!.y);
+    expect((await safety.getByRole("link").first().boundingBox())!.y, "what to do comes before who was told, in the one box").toBeLessThan((await page.getByTestId("handoff-card").boundingBox())!.y);
     expect(await inWindow(page, "safety"), "seen without scrolling").toBe(true);
-    await safety.getByRole("link").click();
+    await safety.getByRole("link").first().click();
     await expect(page).toHaveURL(/\/documents\/6\/3\?hl=/);
     await expect(page.getByTestId("page-text").locator("mark").first()).toBeAttached();
     await page.goto("/inbox");
     const card = page.getByTestId("inbox-card").filter({ hasNot: page.getByTestId("example-label") });
+    await expect(card.locator("summary")).toContainText("I smell gas in my kitchen");
     await expect(card.locator("summary")).toContainText("Urgent: danger reported");
   });
   test("when it could not be passed on, it does not say that it was", async ({ page }) => {
@@ -101,7 +101,7 @@ test.describe("4. danger first", () => {
     await openAsk(page); await ask(page, "my dryer is on fire");
     await expect(page.getByTestId("safety")).toBeVisible();
     await expect(page.getByTestId("answer")).not.toContainText(/I'll also pass this|I've passed this/);
-    await expect(page.getByTestId("answer")).toContainText("call your local emergency number");
+    await expect(page.getByTestId("handoff-card")).toContainText("nobody has been told");
     await expect(page.getByTestId("answer").getByRole("link", { name: /staff inbox/i })).toHaveCount(0);
   });
 });
@@ -111,14 +111,14 @@ test.describe("5. one line for each reason, the demo note once", () => {
     await openAsk(page);
     await page.locator('[data-testid=example][data-group="Talk to a person"]').nth(1).click();
     const card = page.getByTestId("handoff-card");
-    await expect(card.getByRole("heading")).toHaveText("I'm sorry about that. A person handles complaints and damage, so I'll pass this to the support team.");
-    await expect(card).toContainText("This is a demo, so it stops at the Staff inbox here. For a real company it reaches the team's helpdesk, with the conversation.");
+    await expect(card.getByRole("heading")).toHaveText("I'm sorry about that. A person handles complaints and damage, so I've passed this to the support team.");
+    await expect(card).toContainText("Sent to the demo inbox: no real team sees it. A real version first asks how to reach you.");
     expect((await page.getByTestId("answer").innerText()).match(/demo/gi)!.length, "the note, the button and the example's own line").toBeLessThanOrEqual(3);
   });
   test("the server's words are shown for a booking", async ({ page }) => {
-    await reply(page, { ...base, status: "handoff", reason: "booking", message: "The support team changes and cancels bookings, so I'll pass this to them." });
+    await reply(page, { ...base, status: "handoff", reason: "booking", message: "The support team changes and cancels bookings, so I've passed this to them." });
     await openAsk(page); await ask(page, "Cancel my visit please");
-    await expect(page.getByTestId("handoff-card").getByRole("heading")).toHaveText("The support team changes and cancels bookings, so I'll pass this to them.");
+    await expect(page.getByTestId("handoff-card").getByRole("heading")).toHaveText("The support team changes and cancels bookings, so I've passed this to them.");
   });
   test("under an answer, the button says what is passed on", async ({ page }) => {
     await openAsk(page); await tapExample(page, "Answered with a source");
@@ -144,12 +144,21 @@ test.describe("6. live questions used up", () => {
   test("paused: one message with the visitor's own time, the box at rest, the examples open and working", async ({ page }) => {
     await status(page, { state: "paused" });
     await openAsk(page); await atRest(page, PAUSED);
-    await expect(page.getByTestId("question-input")).toHaveAttribute("placeholder", "Back tomorrow");
     await expect(page.getByTestId("status-line")).toHaveText("Paused until 08:00 tomorrow");
     await tapExample(page, "Answered with a source");
     await expect(page.getByTestId("ask-live"), "a live question cannot be asked").toBeHidden();
     await atRest(page, PAUSED);
     expect(await inWindow(page, "live-left"), "in sight under an answer too").toBe(true);
+  });
+  test("paused: Ask this live stays away when the window changes between a phone's width and a laptop's", async ({ page }) => {
+    await status(page, { state: "paused" });
+    await openAsk(page);
+    await tapExample(page, "Answered with a source");
+    for (const [width, inRow] of [[1280, true], [390, false], [1280, true]] as const) {
+      await page.setViewportSize({ width, height: 800 });
+      await expect.poll(() => page.getByTestId("ask-live").evaluate((b) => !!b.closest(".asked-row")), "the reply is drawn again for this width").toBe(inRow);
+      await expect(page.getByTestId("ask-live"), "a live question cannot be asked").toBeHidden();
+    }
   });
   test("nothing of the page shows under the resting box", async ({ page }) => {
     await status(page, { state: "paused" });
@@ -183,7 +192,7 @@ test.describe("6. live questions used up", () => {
     await expect(page.locator("[data-testid=example]").first()).toBeEnabled();
   });
   test("asked from under an example: the example's answer stays", async ({ page }) => {
-    await status(page, {}); await openAsk(page); await tapExample(page, "Answered with a source");
+    await status(page, {}); await openAskSettled(page); await tapExample(page, "Answered with a source");
     await status(page, { live_left: 0 }); await reply(page, { message: "x", live_left: 0, back_at: BACK }, 429);
     await page.getByTestId("ask-live").click();
     await atRest(page, USED);
@@ -193,7 +202,7 @@ test.describe("6. live questions used up", () => {
     await page.clock.install({ time: NOON });
     let json: object = { state: "ok", live_left: 5 };
     await page.route("**/api/status", (r) => r.fulfill({ json: { back_at: BACK, checked_at: null, check_ok: null, ...json } }));
-    await openAsk(page);
+    await openAskSettled(page);
     await page.getByTestId("question-input").fill("What is the call-out fee?");
     json = { state: "paused", live_left: 5 }; await reply(page, { message: "x", paused: true, back_at: BACK }, 503);
     await page.getByTestId("ask-button").click();
@@ -251,17 +260,17 @@ test.describe("when a request for a person cannot be stored", () => {
     await page.route("**/api/handoff", (r) => r.fulfill({ status: 502, json: { message: "Something went wrong on our side. Try again, or try an example." } }));
     await page.getByTestId("offer-accept").click();
     await expect(page.getByTestId("error-message")).toBeVisible();
-    await page.route("**/api/handoff", (r) => r.fulfill({ json: { message: "I'll pass this to the support team." } }));
+    await page.route("**/api/handoff", (r) => r.fulfill({ json: { message: "I've passed this to the support team." } }));
     await page.getByTestId("error-message").getByRole("button", { name: "Try again" }).click();
-    await expect(page.getByTestId("handoff-card")).toContainText("I'll pass this to the support team.");
+    await expect(page.getByTestId("handoff-card")).toContainText("I've passed this to the support team.");
   });
 });
 
 test.describe("the words around the answers", () => {
-  test("How it works names all four kinds of answer, as the answers do", async ({ page }) => {
+  test("How it works names all five kinds of answer, as the answers do", async ({ page }) => {
     await page.goto("/how-it-works");
-    await expect(page.locator("main")).toContainText("The four kinds of answer");
-    await expect(page.locator(".glossary .badge")).toHaveText(["Answered, with sources", "Not found in the documents", "Answer held back", "Talk to a person"]);
+    await expect(page.locator("main")).toContainText("The five kinds of answer");
+    await expect(page.locator(".glossary .badge")).toHaveText(["Answered, with sources", "Partly answered", "Not found in the documents", "Answer held back", "Passed to a person"]);
   });
   test("a third miss does not say 'two'", async ({ page }) => {
     await reply(page, { ...base, status: "not_in_documents" }); await openAsk(page);
@@ -269,17 +278,17 @@ test.describe("the words around the answers", () => {
     await expect(page.getByTestId("offer-person")).toHaveText("That is 3 questions in a row without an answer. Would you like me to pass this one to a person?");
   });
   test("a company that is not made up gets no demo words", async ({ page }) => {
-    await page.route((u) => u.pathname === "/", async (r) => { const res = await r.fetch(); await r.fulfill({ response: res, body: (await res.text()).replace(' data-made-up="true"', ' data-made-up="false"').replace(/data-hint="[^"]*"/, 'data-hint="such as the tour or the date"') }); });
+    await page.route((u) => u.pathname === "/", async (r) => { const res = await r.fetch(); await r.fulfill({ response: res, body: (await res.text()).replace(' data-made-up="true"', ' data-made-up="false"').replace(/data-covers="[^"]*"/, 'data-covers="tours and dates"') }); });
     await reply(page, { ...base, status: "not_in_documents" }); await openAsk(page); await ask(page, "Boats?");
-    await expect(page.getByTestId("not-in-docs")).toContainText("Try adding a detail, such as the tour or the date.");
-    await reply(page, { ...base, status: "handoff", reason: "danger", safety: company.safety.danger, handed_off: true, message: "If this is happening now, get safe first, then call your local emergency number." }); await ask(page, "I smell gas");
-    await expect(page.getByTestId("handoff-card")).toContainText("If this is happening now, get safe first, then call your local emergency number.");
+    await expect(page.getByTestId("not-in-docs")).toContainText("They cover tours and dates. If your question is about one of these, try it in other words.");
+    await reply(page, { ...base, status: "handoff", reason: "danger", safety: company.safety.danger, handed_off: true, message: "x" }); await ask(page, "I smell gas");
+    await expect(page.getByTestId("handoff-card")).toContainText("I've passed this to the support team, marked urgent.");
     await expect(page.getByTestId("handoff-card")).not.toContainText(/This is a demo|nobody has been told|could not/);
     await expect(page).not.toHaveTitle(/sample project/);
     await reply(page, { ...base, status: "handoff", reason: "danger", safety: company.safety.danger, handed_off: false }); await ask(page, "I smell gas again");
-    await expect(page.getByTestId("handoff-card")).toHaveText("If this is happening now, get safe first, then call your local emergency number.I could not pass this to the support team.");
-    await reply(page, { ...base, status: "handoff", reason: "asked", message: "I'll pass this to the support team." }); await ask(page, "A person please");
-    await expect(page.getByTestId("handoff-card").getByRole("heading")).toHaveText("I'll pass this to the support team.");
+    await expect(page.getByTestId("handoff-card")).toHaveText("I could not pass this to the support team.");
+    await reply(page, { ...base, status: "handoff", reason: "asked", message: "I've passed this to the support team." }); await ask(page, "A person please");
+    await expect(page.getByTestId("handoff-card").getByRole("heading")).toHaveText("I've passed this to the support team.");
     await expect(page.getByTestId("handoff-card")).not.toContainText("This is a demo");
   });
 });

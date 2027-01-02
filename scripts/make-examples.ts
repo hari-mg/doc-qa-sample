@@ -1,6 +1,6 @@
 // Usage: TARGET_URL=<demo or local worker> HARNESS_KEY=<key> node scripts/make-examples.ts [--out docs/release/saved-examples.json]
 // Asks the working model (Claude Sonnet through `claude -p`, harness/claude-code-target.ts) the saved examples' questions through the demo's own retrieval and prompt,
-// and writes what it answered, with every citation already checked against its page by the same verify code the Worker uses (SPEC 3.1 step 2: the saved examples are regenerated at each release run).
+// and writes what it answered, with every citation already checked against its page by the same verify code the Worker uses.
 // It writes only the output file; src/examples.ts is then updated from it and test/unit/examples.test.ts re-checks every quote against the corpus.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";

@@ -1,4 +1,4 @@
-// The model interface (SPEC section 8): chat, embeddings, re-ranking, and a separate vector-store port.
+// The model interface: chat, embeddings, re-ranking, and a separate vector-store port.
 // Every model call in this sample goes through these types, so a client's own model or key is a config change.
 export interface ChatModel {
   readonly id: string; // "workers-ai:@cf/google/gemma-4-26b-a4b-it"
@@ -9,6 +9,7 @@ export interface ChatModel {
     temperature?: number;
     jsonSchema?: object; // asked for; never trusted: the caller validates
     signal?: AbortSignal; // the caller stopped waiting: a paid call should not run on
+    onText?: (piece: string) => void; // hears the reply while it is written, where the service can do that; the whole text is returned either way
   }): Promise<{ text: string; usage: { inputTokens: number; outputTokens: number }; latencyMs: number }>;
 }
 export interface Embedder {

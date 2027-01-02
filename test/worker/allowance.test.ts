@@ -49,6 +49,16 @@ describe("Cloudflare's allowance is used up and Claude writes the answers", () =
     expect(await check(deps)).toMatchObject({ status: "answered", by_words: true });
     expect((await check(await makeDeps({ chat: scriptedChat(CLAUDE, citesFirst()) }))).by_words).toBeUndefined();
   });
+  // Second list of 31 Dec: with this flag never written, every test still passed.
+  it("the status says that the search runs by words, and stops saying it once the search is whole again", async () => {
+    const { deps } = await blocked(), whole = await makeDeps({ chat: scriptedChat(CLAUDE, citesFirst()) });
+    const search = async (d: D) => ((await (await call(d, "GET", "/api/status", o)).json()) as { search: string }).search;
+    expect(await search(whole)).toBe("full");
+    await go(deps);
+    expect(await search(deps)).toBe("words");
+    await go(whole);
+    expect(await search(whole)).toBe("full");
+  });
   it("a scoring run still stops, so a weaker search is never scored as the real one", async () => {
     const { chat, deps } = await blocked();
     const run = await call(deps, "POST", "/api/ask", { ...o, harness: true, body: { question: QUESTION } });
@@ -56,6 +66,7 @@ describe("Cloudflare's allowance is used up and Claude writes the answers", () =
     expect((await call(deps, "POST", "/api/retrieve", { ...o, harness: true, body: { question: QUESTION } })).status).not.toBe(200);
     expect(chat.calls).toBe(0);
     expect(await state(deps)).toBe("ok"); // and it does not put the visitors' demo to rest
+    expect(await env.DB.prepare("SELECT value FROM service_state WHERE key = 'paused_day'").first(), "nor writes down that it should").toBeNull();
   });
 });
 

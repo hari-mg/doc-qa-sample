@@ -16,25 +16,25 @@
     {
       "file": "docs/shots/citations.png",
       "feature": "page-citations",
-      "alt": "An answer about repair warranties with five numbered marks in the text, beside the five quotes from two documents, each with its page number.",
+      "alt": "An answer about repair warranties with a numbered mark after each point, beside the quotes behind them from three documents, each with its page number.",
       "dark": "docs/shots/citations-dark.png"
     },
     {
       "file": "docs/shots/verified.png",
       "feature": "verified-quotes",
-      "alt": "The sources of one answer: two quotes from the customer FAQ and three from the warranty policy, version 3, each with a link to its page; the second quote is highlighted.",
+      "alt": "The sources of one answer: quotes from the customer FAQ and from both versions of the warranty policy, each with a link to its page; the second quote is highlighted.",
       "dark": "docs/shots/verified-dark.png"
     },
     {
       "file": "docs/shots/not-in-documents.png",
       "feature": "honest-refusal",
-      "alt": "Asked about a seniors’ discount, the demo says that it could not find this in the documents, suggests adding a detail, links the three nearest pages and offers a person. A safety line stands below.",
+      "alt": "Asked for a dishwasher’s energy rating, the demo says that it could not find this in the documents, says what they cover, links the nearest pages with a line from each, and offers a person. A safety line stands below.",
       "dark": "docs/shots/not-in-documents-dark.png"
     },
     {
       "file": "docs/shots/handoff.png",
       "feature": "hand-off",
-      "alt": "Asked for a person, the demo says it will pass this to the support team and links to the Staff inbox, where the request lands. A safety line stands below.",
+      "alt": "Asked for a person, the demo says it has passed this to the support team and links to the Staff inbox, where the request lands. A safety line stands below.",
       "dark": "docs/shots/handoff-dark.png"
     },
     {
@@ -56,7 +56,7 @@
     {
       "file": "docs/shots/test-report.png",
       "feature": "test-report",
-      "alt": "The Test report: seven pass marks, what each needs, and the result of Claude Sonnet 5.6, met or not met.",
+      "alt": "The Test report: three lines that sum it up and say what was missed, then three pass marks, what each needs, and the result of Claude Sonnet 5.6, met or not met.",
       "dark": "docs/shots/test-report-dark.png"
     },
     {
@@ -95,7 +95,7 @@
     {
       "file": "docs/shots/phone.png",
       "feature": "accessible-phone",
-      "alt": "The demo on a phone: the question, the answer with five numbered marks, and the question box at the bottom.",
+      "alt": "The demo on a phone: the question, the answer with numbered marks, and the question box at the bottom.",
       "dark": "docs/shots/phone-dark.png"
     }
   ]

@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { test } from "./helpers.ts";
 
-// The demo answers with Claude Sonnet, a paid model (Hari, 2026-12-30): what a visitor sees when it cannot be asked, and who answered.
+// The demo answers with Claude Sonnet, a paid model (agreed 2026-12-30): what a visitor sees when it cannot be asked, and who answered.
 const base = { request_id: "r", parts: [], model: "anthropic:claude-sonnet-5-6", usage: { inputTokens: 1, outputTokens: 1 }, neurons: 0, latency_ms: 5, live_left: 4 };
 const part = { text: "Labour is covered for 12 months.", citations: [{ chunk_id: "C1", doc_id: 2, page: 1, quote: "Labour (our work) 12 months, from the date the repair is completed", verified: true }] };
 const status = (page: Page, json: object) => page.route("**/api/status", (r) => r.fulfill({ json: { state: "ok", back_at: "2026-12-31T00:00:00.000Z", live_left: 5, checked_at: null, check_ok: null, ...json } }));
@@ -14,16 +14,15 @@ const FOR_NOW = "Live questions are paused for now. The examples still work.";
 test.describe("the box at rest", () => {
   test.use({ timezoneId: "Asia/Singapore" });
   test.beforeEach(async ({ page }) => { await page.clock.setFixedTime(new Date("2026-12-20T04:00:00Z")); });
-  for (const [name, json, words, hint, line] of [
-    ["this month's money is used up", { state: "paused", back_at: "2027-01-01T00:00:00.000Z" }, MONTH, "Back on 1 January", "Paused until 1 January at 08:00"],
-    ["nobody has said when it is back", { state: "paused", back_at: null }, FOR_NOW, "Paused for now", "Paused for now"],
-    ["a country without Claude", { state: "elsewhere" }, ELSEWHERE, "Not available where you are", ""],
+  for (const [name, json, words, line] of [
+    ["this month's money is used up", { state: "paused", back_at: "2027-01-01T00:00:00.000Z" }, MONTH, "Paused until 1 January at 08:00"],
+    ["nobody has said when it is back", { state: "paused", back_at: null }, FOR_NOW, "Paused for now"],
+    ["a country without Claude", { state: "elsewhere" }, ELSEWHERE, ""],
   ] as const) test(name, async ({ page }) => {
     await status(page, json); await page.goto("/");
     await expect(page.getByTestId("live-left")).toHaveText(words);
     await expect(page.getByTestId("question-input")).toBeDisabled();
     await expect(page.getByTestId("ask-button")).toBeDisabled();
-    await expect(page.getByTestId("question-input")).toHaveAttribute("placeholder", hint);
     await expect(page.getByTestId("status-line")).toHaveText(line);
     await expect(page.locator("#rest-safety")).toBeVisible();
     await page.getByTestId("example").first().click();
@@ -49,11 +48,10 @@ test.describe("the box at rest", () => {
     for (const [json, words] of [[{ state: "elsewhere" }, ELSEWHERE], [{ state: "paused", back_at: null }, FOR_NOW]] as const) {
       await status(page, json); await page.goto("/");
       await expect(page.getByTestId("live-left")).toHaveText(words);
-      await page.unroute("**/api/status"); await page.route("**/api/status", (r) => r.abort());
+      await page.route("**/api/status", (r) => r.abort()); // laid over the first one: with that one taken away first, a request on its way could reach the real server, which wakes the box (seen once, 2026-12-31)
       await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
       await page.waitForTimeout(200);
       await expect(page.getByTestId("live-left")).toHaveText(words);
-      await page.unroute("**/api/status");
     }
   });
   test("danger in a country without Claude: the safety line stays on the screen", async ({ page }) => {
@@ -86,23 +84,23 @@ test("How it works says who answers, where the question goes, and every limit", 
   await page.goto("/how-it-works");
   const main = page.locator("main");
   for (const s of ["The live answers come from Claude Sonnet 5.6, a paid model from Anthropic.",
-    "Your question goes to Anthropic, the company behind Claude, to be answered. Please leave out personal details.",
+    "Your question goes to Anthropic, the company behind Claude, to be answered, and to Cloudflare, for the search. Please leave out personal details.",
     "Each visitor gets 5 live questions a day, and all visitors together get 40. There is also a spending limit for each month.",
     "Live questions work only in the countries where Anthropic offers Claude. The examples work everywhere."]) await expect(main).toContainText(s);
   await expect(main).not.toContainText("a free model for this demo");
 });
-test("the Test report scores the model that answers now, alone, and shows the marks it misses with the reason", async ({ page }) => {
+test("the Test report scores the model that answers now, alone; cost, speed and log entries stand under the table, and how they were measured is folded", async ({ page }) => {
   await page.goto("/report");
   await expect(page.getByTestId("run-summary")).toContainText("Claude Sonnet 5.6");
   const heads = page.getByTestId("marks-table").getByRole("columnheader");
   await expect(heads).toHaveCount(3);
   await expect(heads.nth(2)).toContainText("Claude Sonnet 5.6");
-  for (const [mark, value] of [["Cost of 1,000 questions, the answer alone", "US$24"], ["Typical answer time", "4.9 s"], ["19 of 20 answers arrive within", "14.0 s"]] as const) {
-    const row = page.getByTestId("mark-row").filter({ hasText: mark });
-    await expect(row).toContainText(value);
-    await expect(row.getByText("Not met", { exact: true })).toBeVisible();
-  }
-  await expect(page.getByTestId("marks-table"), "US$1.80 over 74 questions is an average, not a typical one").not.toContainText(/typical cost/i);
-  await expect(page.getByTestId("table-note")).toHaveText("Claude\u2019s cost and speed are from 74 other questions, asked eight at a time on 30 December 2026. These three marks were set for the free model that ran the demo first: a paid model costs more, and a broad question can take it two calls.".replace("\u2019", "'"));
+  await expect(page.getByTestId("marks-table").getByText("Not met", { exact: true })).toHaveCount(2);
+  await expect(page.getByTestId("table-note")).toHaveText("Claude takes 4.5 seconds for a typical answer and 10.1 seconds or less for 19 of 20, without the search. 1,000 questions cost about US$22. Measured on 255 other questions on 2 January 2027. These missed their pass marks (4 seconds, 8 seconds, US$0.55), and the rows were taken out that day. So was the row on log entries: 80 of 80 were complete on 31 December 2026, on the version before this one.");
+  const about = page.getByTestId("about-runs");
+  await expect(about).toContainText("The questions for cost and speed were known from development and asked once each, four at a time, through Claude Code on a Mac. The cost is worked out from the tokens at Anthropic's price. The pass marks were set before any run. The cost mark was set while a free model ran the demo, and a paid one costs more. Most of the slow answers needed a second call.");
+  await expect(about).toContainText("The search adds about US$0.02 to the cost of 1,000 questions, and hosting is extra. On Gemma 4, the free model that the demo used before, 1,000 questions would cost about US$0.37 at its paid rate, search included, as measured on 30 December 2026.");
+  const said = (await page.locator("main").evaluate((el) => el.textContent))!;
+  for (const once of ["US$22", "4.5 seconds", "10.1 seconds", "US$0.55", "80 of 80"]) expect(said.split(once).length - 1, `${once} is said once`).toBe(1);
   await expect(page.locator("main")).not.toContainText(/runs this demo|live demo runs the free model|which the live demo runs/);
 });

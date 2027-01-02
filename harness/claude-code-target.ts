@@ -1,8 +1,8 @@
-// The working model's target (SPEC 7.4, D-63): Claude Sonnet through Claude Code on Hari's Mac, for eval runs only. Never in the Worker.
+// The working model's target: Claude Sonnet through Claude Code on one Mac, for eval runs only. Never in the Worker.
 // It asks the demo's own POST /api/retrieve (harness key) for the same chunks and the same prompt the answer path builds, sends that prompt to
 // `claude -p`, and passes the reply through the same parse and verify code the Worker uses, so the score measures the model and nothing else.
 // Ported from lead-to-crm's `ClaudeCode` class (eval/run_eval.py): `claude -p` with no tools, no settings files, no session and an empty working
-// folder, and no API key or cloud-provider switch in its environment, so it can only use Hari's plan sign-in and nothing can bill.
+// folder, and no API key or cloud-provider switch in its environment, so it can only use the plan signed in there and nothing can bill.
 import { spawn } from "node:child_process";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -61,11 +61,12 @@ export class ClaudeCodeTarget implements Target {
   constructor(o: Options) {
     this.baseUrl = o.baseUrl; this.harnessKey = o.harnessKey; this.model = o.model ?? "sonnet"; this.effort = o.effort;
     this.runner = o.runner ?? spawnRunner; this.fetcher = o.fetcher ?? fetch; this.env = o.env ?? process.env; this.timeoutMs = o.timeoutMs ?? 180_000;
-    this.cwd = mkdtempSync(join(tmpdir(), "claude-code-eval-")); // empty on purpose: no CLAUDE.md, no project files
+    this.cwd = mkdtempSync(join(tmpdir(), "claude-code-eval-")); // empty on purpose: no rules file, no project files
   }
 
   command(system: string): string[] {
-    const cmd = ["claude", "-p", "--model", this.model, "--system-prompt", system, "--tools", "", "--setting-sources", "", "--output-format", "json", "--no-session-persistence", "--disable-slash-commands"];
+    // Without the last flag the account's own connectors load their tools into the call: no part of the product, and up to 135,000 tokens too many in its count (31 December 2026).
+    const cmd = ["claude", "-p", "--model", this.model, "--system-prompt", system, "--tools", "", "--setting-sources", "", "--output-format", "json", "--no-session-persistence", "--disable-slash-commands", "--strict-mcp-config"];
     return this.effort ? [...cmd, "--effort", this.effort] : cmd;
   }
 

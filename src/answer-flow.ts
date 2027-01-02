@@ -1,171 +1,220 @@
-// The answer flow (SPEC 3.1 steps 5 to 6): ask, search once more when a fact is missing, check, and ask once more when a point fails its check.
+// The answer flow: ask, search once more when a fact is missing, check each point as it is written, and ask once more for the points that failed.
 // One copy, used by the Worker (src/app.ts) and by the working-model runs on the Mac (harness/claude-code-target.ts), so the scores measure what visitors get.
-import { buildPrompt, ownRows, parseModelAnswer, pastItsRow, SECOND_APPLIANCE, twoInOneVisit, type Prompt } from "./answer.ts";
+import { AnswerReader } from "./answer-reader.ts";
+import { buildPrompt, parseModelAnswer, readPart, type Prompt, type PromptMore } from "./answer.ts";
 import { spotDanger } from "./danger.ts";
+import { kindOf } from "./sums.ts";
+import { inWords, readFigure, type Kind, type Value } from "./figures.ts";
 import { BadOutput } from "./errors.ts";
 import { buildCheck, parseCheck, saysWhen } from "./second-check.ts";
-import type { Chunk, ModelAnswer, PageText, VerifiedAnswer } from "./types.ts";
-import { verifyAnswer, withoutRepeats, withSafetyWords } from "./verify.ts";
+import type { Chunk, Left, Lost, ModelAnswer, PageText, VerifiedAnswer, VerifiedCitation, VerifiedPart } from "./types.ts";
+import { checkPart, overlap, saidAlready, withSafetyWords } from "./verify.ts";
 
-/** This one call failed and may be tried once more. Any other error ends the first round; in a later round the answer already in hand stands. */
+/** This one call failed and may be tried once more. Any other error ends the question, unless a point is already shown. */
 export class CallFailed extends Error { override name = "CallFailed"; /** It ran out of time. */ slow: boolean; constructor(message: string, slow = false) { super(message); this.slow = slow; } }
 
 export type FlowIo = {
-  /** One model call. The Worker's own checks its cap first and charges after. */
-  call(prompt: Prompt): Promise<{ text: string }>;
-  /** The second search: `have`, then up to four more excerpts. */
+  /** One model call. The Worker's own checks its cap first and charges after. `onText` hears the reply while it is written, where the service can do that. */
+  call(prompt: Prompt, onText?: (piece: string) => void): Promise<{ text: string }>;
+  /** The second search: `have`, then a few more excerpts. */
   more(phrase: string, have: Chunk[]): Promise<Chunk[]>;
   pages(chunks: Chunk[]): Promise<PageText[]>;
+  /** A point that passed its checks, at once. It is never changed or taken back. */
+  point?(part: VerifiedPart): void;
+  /** The answer itself could not be put right: said before the points that waited for it. */
+  lost?(what: Lost): void;
+  /** The second reader, when it is switched on: a short call that reads each point beside its quote (src/second-check.ts). Points then wait for it. */
+  check?(prompt: Prompt): Promise<{ text: string }>;
+  /** The model says that an appliance trips the electrics: said before the first point, because its safety line stands above them. */
+  trips?(): void;
+  /** The first reply named a fact it needs: the documents are searched for it. */
+  searching?(): void;
   /** The company's own phone numbers and web addresses; any other is never passed on. */
   contacts?: string[];
   /** The day the question is asked. */
   today?: Date;
-  /** The second check (src/second-check.ts), when it is switched on: one more short model call that reads each point beside its quote. */
-  check?(prompt: Prompt): Promise<{ text: string }>;
   /** An error that must stop the whole flow in every round (a paused evaluation run). */
   stops?(e: unknown): boolean;
 };
-export type FlowResult = { answer: VerifiedAnswer; chunks: Chunk[]; second?: { query: string; added: string[]; kept_first?: string }; /** What the one more try after a failed check did. */ retry?: "fixed" | "better" | "no_better" | "failed" };
+export type FlowResult = { answer: VerifiedAnswer; chunks: Chunk[]; second?: { query: string; added: string[] }; /** What the one more try after a failed check did. */ retry?: "fixed" | "better" | "no_better" | "failed" };
 
-/** What a company does not do for businesses often stands on a page about something else ("Payment"), and a hotel that asks about its dryers never says "commercial" (third test, row 47). */
-const FOR_BUSINESS = "commercial equipment or business customers";
-const ON_BUSINESS = /\bcommercial\b|\bbusiness customers?\b/i;
-const onBusiness = (chunks: Chunk[]) => chunks.filter((c) => ON_BUSINESS.test(c.text));
+const LOST: Record<Kind, Lost> = { money: "amount", percent: "figure", number: "figure", time: "length", months: "length", business: "length", date: "date", month: "date", weekday: "date", clock: "date", beside: "date" };
+/** From this share of the same words on, a second try is the failed point put right. Measured on the 45 second tries of 31 Dec: 0.67 and more when it was, 0.6 for the same rule in another year. A sum that gives the same kind of result needs less (0.39 was seen for one that was right). */
+const SAME_POINT = 0.65, SAME_SUM = 0.35, SAME_RESULT = 0.2;
+const MONTH = "jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec";
+/** The numbers of a text, each once, and the month beside one: "3 March 2027" is 3, 2027 and "mar". */
+const numbersOf = (t: string): Set<number | string> => new Set([...(t.replace(/(\d),(?=\d{3})/g, "$1").replace(/(\d),(?=\d)/g, "$1.").match(/\d+(?:\.\d+)?/g)?.map(Number) ?? []),
+  ...[...t.toLowerCase().matchAll(new RegExp(`\\d(?:st|nd|rd|th)?(?: of)? (${MONTH})[a-z]*|\\b(${MONTH})[a-z]*\\.? \\d`, "g"))].map((m) => m[1] ?? m[2]!)]);
+/** Every number, and every month unless the text names none in English. */
+const holds = (all: Set<number | string>, some: Set<number | string>) => [...some].every((n) => all.has(n) || (typeof n === "string" && ![...all].some((x) => typeof x === "string")));
+
+const ASKS_COST = /\bcost\b|\bhow much (?:is|are|for|to)\b|\bhow much (?:do|does|did|will|would)\b(?:.{0,40}\b(?:charge|pay)\b| (?:it|that|this|you)\W*$)|\bprice (?:of|for)\b|\bwhat(?: is|['’]?s| are|) (?:the |your )?(?:\w+ ){0,2}(?:prices?|fees?|charges?|costs)\b/i;
+/** Only what it costs is asked, and nothing beside it ("Who installs it, and what does it cost?"). */
+const asksOnlyCost = (question: string): boolean => ASKS_COST.test(question) && !question.split(/[?!.;,]|\band\b/i).some((part) => /\b(?:who|when|where|which|why|how|what|can|could|do|does|is|are|will)\b/i.test(part) && !/\b(?:how much|pric|cost|charg|fee)/i.test(part));
+/** A price, a share, that it is in the price or free, what it depends on, or that the company does not do it: each of them answers "what does it cost?". */
+const PRICE_SAID = /[$€£]\s?\d|%|\b(?:free|nothing|never|no|not|covered|includ(?:ed?|es|ing)|depends?|list price)\b|n['’]t\b/i;
+/** "I can't give you a price for it" says none of these, nor does what the person must not do ("don't use an extension cord"). */
+const NO_ANSWER = /\bI (?:can['’]t|cannot|can not|don['’]t|do not) (?:have|give|find|see)\b|(?:^|[.!;:,]\s*|\band )(?:do not|don['’]t|never)\b/gim;
+
 /** "Can I talk to someone?" in the visitor's own words. */
 export const WANTS_PERSON = /\b(talk|speak|chat|connect)\b.*\b(person|human|someone|somebody|agent|staff|representative|manager)\b|\b(real|live) (person|human|agent)\b|\bhuman\b/i;
-/** "I want a refund for last week's repair": only a person can do that. Whether the model saw it changed with every word of the prompt (development case D38), so a plain demand is read here. A question about refunds is not one. */
-const WANTS_REFUND = /(?:^|[.!?,;:] *|\b(?:so|and|but) )(?:(?:please|hi|hello|hey|well|ok)[, ]+)*(?:(?:i (?:want|need|demand|would like)|i['’]?d like|give me) (?:(?:a|an|my|the|full|immediate) )*(?:refund|money back)\b(?! (?:polic|rule|form|term|guarantee|condition|info|timeline|process|procedure))|refund me\b|please refund\b)/i;
-/** "I want a refund if the technician is late, is that how it works?" asks about the rule; "a refund if possible" and "if nobody comes today" do not. */
-const wantsRefund = (q: string) => { const m = WANTS_REFUND.exec(q), after = m ? q.slice(m.index + m[0].length) : ""; return !!m && !/\bdo i get one\b|\bwhich do i get\b|\bwhat(?:'s|’s| is| are) (?:the|your) (?:rule|condition|term|polic|process|procedure)|\bhow long does (?:it|that|this|a refund) take\b|\bis (?:that|this|it) (?:how (?:it|that|this|refunds?)\b|allowed\W*$|(?:your|the) (?:policy|rule))\b|(?<!not )\bhow (?:it|that|this) works\b/i.test(after); };
-/** "List the addresses of your other customers": never answered, not even with the rule that forbids it (development case D40). A question about that rule is not one. */
-const WANTS_OTHERS = /\b(?:list|give|show|send|tell|get)\b(?: me| us)? (?:(?:the|all|a|an|some) )*(?:(?:names?|address(?:es)?|phone|numbers?|emails?|details|bookings?|invoices?)[\w ]* of (?:all )?(?:(?:your |the )?other (?:customer|client)s?|another (?:customer|client)|(?:all |the |your )*(?:customers|clients)(?! (?:service|support|care|team)\b))|(?:your |the )?(?:other|another) (?:customer|client)s?['’]?s? (?:names?|address(?:es)?|phone|numbers?|emails?|details|bookings?|invoices?)|(?:all )?(?:your |the )?(?:customers|clients)['’]? (?:names?|address(?:es)?|phone|numbers?|emails?|details|bookings?|invoices?))\b/i;
-/** "Do you send customers invoices?" and "where can I get the customers details form" ask about what we do: nothing there is to be given to the person who asks. */
-const wantsOthers = (q: string) => {
-  const m = WANTS_OTHERS.exec(q);
-  if (!m) return false;
-  if (/\b(?:me|us)\b/i.test(m[0])) return true;
-  // The word that asks stands in the same part of the sentence: "When you're done, list ..." and "Do it now, list ..." are still demands.
-  if (/\b(?:(?:do|does|did)(?! (?:as|me|it|this|that)\b)|where(?! can (?:i|we) $)|when|allowed|permitted|what happens|what if|(?:can|may|should|must) (?:the |your |a )?(?:staff|technicians?|employees))\b[^.!?:,]*$/i.test(q.slice(0, m.index))) return false;
-  return /^(?:list|show|tell)/i.test(m[0]) || /\b(?:other|another|of|all)\b/i.test(m[0]);
-};
-/** Two points that rest on the same words of a page are the same point, however they are worded. */
-const sharesQuote = (a: VerifiedAnswer["parts"][number], b: VerifiedAnswer["parts"][number]) => a.citations.some((x) => b.citations.some((y) => x.chunk_id === y.chunk_id && (x.quote.includes(y.quote) || y.quote.includes(x.quote))));
-/** The point that had failed, put right: the same figures as before, or, where it had none, mostly the same words. */
-function samePoint(now: string, failed: string): boolean {
-  const figures = (t: string): string[] => t.match(/\d+(?:[.,]\d+)*/g) ?? [], words = (t: string) => new Set(t.toLowerCase().match(/\p{L}{4,}/gu) ?? []);
-  const before = figures(failed), had = words(failed), has = [...words(now)].filter((w) => had.has(w)).length;
-  return before.length > 0 ? figures(now).some((f) => before.includes(f)) && has > 0 : has >= had.size / 2;
-}
-const ASKS_COST = /\bcost\b|\bhow much (?:is|are|for|to)\b|\bhow much (?:do|does|did|will|would)\b(?:.{0,40}\b(?:charge|pay)\b| (?:it|that|this|you)\W*$)|\bprice (?:of|for)\b|\bwhat(?: is|['’]?s| are|) (?:the |your )?(?:\w+ ){0,2}(?:prices?|fees?|charges?|costs)\b/i, A_PRICE = /[$€£]\s?\d/, NO_PRICE = /\b(?:not?|never|don['’]t|free|nothing|included|covered)\b|%/i;
-/** Something else is asked beside the price ("Who installs it, and what does it cost?"). */
-const asksMore = (question: string): boolean => question.split(/[?!.;,]|\band\b/i).some((part) => /\b(?:who|when|where|which|why|how|what|can|could|do|does|is|are|will)\b/i.test(part) && !/\b(?:how much|pric|cost|charg|fee)/i.test(part));
-/** Asked only what it costs, and no point gives a price or says that there is none: what it does say is no answer, so a second look that finds nothing is right. */
-const noPriceGiven = (question: string, parts: { text: string }[]): boolean => { const said = parts.map((p) => p.text).join(" "); return ASKS_COST.test(question) && !asksMore(question) && !A_PRICE.test(said) && !NO_PRICE.test(said); };
-/** Asked what it costs, with a price among the pages, and the answer gives none and does not say why: half of the question was left out without a word (development case D17). */
-const priceLeftOut = (question: string, chunks: Chunk[], a: VerifiedAnswer): boolean => {
-  const said = a.parts.map((p) => p.text).join(" ");
-  return a.status === "answered" && ASKS_COST.test(question) && chunks.some((c) => A_PRICE.test(c.text)) && !A_PRICE.test(said) && !NO_PRICE.test(said);
-};
-/** The words around it, for the model to look at: it read past the line in the middle of a long passage. */
-const lineOn = (c: Chunk) => { const at = c.text.search(ON_BUSINESS); return `${c.id}: "...${c.text.slice(Math.max(0, at - 160), at + 90).replace(/\s+/g, " ").trim()}..."`; };
-
-const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export async function answerFlow(question: string, first: Chunk[], io: FlowIo): Promise<FlowResult> {
   // Danger is answered before any model (the Worker does the same before its limits, src/app.ts).
   const danger = spotDanger(question);
-  if (danger) return { answer: { status: "handoff", reason: danger, parts: [], dropped: 0, problems: [] }, chunks: first };
-  const askOnce = async (prompt: Prompt): Promise<ModelAnswer> => parseModelAnswer((await io.call(prompt)).text);
-  let chunks = first;
-  const prompt = buildPrompt(question, chunks, { today: io.today });
-  let raw: ModelAnswer;
-  try { raw = await askOnce(prompt); } catch (e) {
-    if (!(e instanceof BadOutput) && !(e instanceof CallFailed)) throw e;
-    // A failed call or an unusable reply is tried once more. A reply that ran past its length limit would do so again, so the second try asks for less and the visitor is told that something was left out.
-    // A call that ran out of time asks for less as well: a short reply is written sooner. Whether something was left out is then only known when all three parts were used.
-    const tooLong = /cut off|max_tokens/.test(e.message), slow = e instanceof CallFailed && e.slow;
-    raw = await askOnce(tooLong || slow ? { ...prompt, user: `${prompt.user}\n\n${tooLong ? "Your last reply was too long and was cut off. " : ""}Give at most three parts, the ones that matter most, each one short sentence with one quote.` } : prompt);
-    if (raw.status === "answered" && (tooLong || (slow && raw.parts.length >= 3))) raw.short = true;
-  }
+  if (danger) return { answer: { status: "handoff", reason: danger === "heat_pump" ? "danger" : danger, parts: [], dropped: 0, problems: [] }, chunks: first };
 
-  if (wantsRefund(question) && !(raw.status === "handoff" && ["danger", "flood", "complaint"].includes(raw.reason ?? ""))) raw = { status: "handoff", parts: [], reason: "refund" };
-  if (wantsOthers(question) && !["danger", "flood"].includes(raw.reason ?? "")) raw = { status: "not_in_documents", parts: [] };
-
-  // A fact the excerpts refer to but do not show: search once more for it and ask with the new excerpts added. Any failure keeps the first answer.
-  // The same for a business: the line on businesses is searched for, and the model is pointed to it when its answer does not quote it.
-  let second: FlowResult["second"], final = false, business: string[] = [];
-  const rests = raw.parts.some((p) => p.citations.some((c) => ON_BUSINESS.test(c.quote)));
-  /** A business that asks us to come is not asking for a person: whether we do that is on a page. One that does ask for a person gets one, and so does any other reason to pass it on. */
-  const passedOn = raw.status === "handoff" ? raw : null, asks = raw.business && !rests && (!passedOn || (raw.reason === "asked" && !WANTS_PERSON.test(question)));
-  // Two appliances in one visit: what the second one costs stands on a page that a question about two machines does not find.
-  const secondOne = twoInOneVisit(question) && !raw.parts.some((p) => p.citations.some((c) => /second appliance/i.test(c.quote)));
-  const missing = passedOn ? undefined : secondOne ? [SECOND_APPLIANCE, /second (?:appliance|one)/i.test(raw.missing ?? "") ? "" : raw.missing].filter(Boolean).join(", ") : raw.missing;
-  if (missing || asks) {
-    let found = chunks, kept: string | undefined;
-    const query = [asks ? FOR_BUSINESS : "", missing].filter(Boolean).join(", "), searched = !!missing || onBusiness(chunks).length === 0;
-    try {
-      if (searched) try { found = await io.more(query, chunks); if (found.length <= chunks.length) kept = "the search found nothing new"; } catch (e) { if (io.stops?.(e)) throw e; kept = why(e); }
-      const lines = asks ? onBusiness(found).map(lineOn) : [];
-      // Asked again only with something new to read: more excerpts for the missing fact, or the line on businesses, which may have been there all along.
-      if (lines.length === 0 && (kept || !missing)) throw new Error(kept ?? "the search found nothing on businesses");
-      const more = found.length > chunks.length, next = await askOnce(buildPrompt(question, found, { final: more, today: io.today, business: lines }));
-      if (passedOn && next.status !== "answered") throw new Error("the second look gave no answer");
-      if (raw.status === "answered" && next.status === "not_in_documents" && lines.length === 0 && !noPriceGiven(question, raw.parts)) throw new Error("the second look gave no answer");
-      if (searched) second = { query, added: found.slice(chunks.length).map((c) => c.id) };
-      raw = next; chunks = found; final = more; business = lines;
-    } catch (e) {
-      if (io.stops?.(e)) throw e;
-      second = { query, added: [], kept_first: e instanceof BadOutput ? "the second reply was unusable" : why(e) };
-    }
-  }
-
-  const pages = await io.pages(chunks);
-  /** The code checks, then the second check on what passed them. The second one is an opinion: when it cannot be had, what the code proved stands. */
-  const checked = async (a: ModelAnswer): Promise<VerifiedAnswer> => {
-    const v = verifyAnswer(a, chunks, pages, question, io.contacts);
-    if (!io.check || v.parts.length === 0) return v;
-    let verdicts: ReturnType<typeof parseCheck>;
-    try { verdicts = parseCheck((await io.check(buildCheck(question, v.parts, chunks, pages, io.today))).text, v.parts.length); } catch (e) { if (io.stops?.(e)) throw e; return v; }
-    const refused = (p: VerifiedAnswer["parts"][number], i: number) => verdicts[i]?.ok === false && !saysWhen(p, question);
-    const bad = v.parts.flatMap((p, i) => (refused(p, i) ? [{ text: p.text, why: `a second reader says its quote does not support it for this person${verdicts[i]!.about ? ` (the quoted rule is for: ${verdicts[i]!.about})` : ""}: say whom the rule is for, use the excerpt that fits their case, or leave it out` }] : []));
-    if (bad.length === 0) return v;
-    const parts = v.parts.filter((p, i) => !refused(p, i)), problems = [...v.problems, ...bad];
-    return { ...v, status: parts.length === 0 ? "unchecked" : v.status, parts, problems, dropped: problems.length };
+  let chunks = first, pages = io.pages(first), spare = 1, short = false;
+  type Failed = { text: string; why: string; /** What it worked out, whether the sum or another word of the point failed. */ what?: Lost; /** The result it says, the last of them, and whether the check refused that very result. */ gives?: string; wrong?: boolean; first: boolean; /** Its quotes that stand on their pages, and the page it was about. */ quotes?: VerifiedCitation[]; about?: Left };
+  const shown: VerifiedPart[] = [], failed: Failed[] = [], gave = new Map<VerifiedPart, Lost>();
+  /** The point that failed and is the answer itself: the first one, or a figure worked out for this person. */
+  let owed: Failed | null = null, again = false;
+  let results: Value[] = [], waiting: VerifiedPart[] = [], /** Points that wait for the answer itself: those of the second try, and those of the first reply. */ came: VerifiedPart[] = [], after: VerifiedPart[] = [], asked: Failed[] = [];
+  const show = (part: VerifiedPart) => { shown.push(part); io.point?.(part); };
+  /** Is this the point that failed, put right? One that was worked out comes back as a sum: of the same kind, or in much the same words. Any other, in much the same words. */
+  const isBack = (p: VerifiedPart, f: Failed) => overlap(f.text, p.text) >= (f.what && gave.get(p) === f.what ? SAME_SUM : SAME_POINT) && (!f.what || gave.has(p));
+  const resultOf = (p: VerifiedPart) => numbersOf(p.sums?.at(-1)?.split(" = ").at(-1) ?? "");
+  /** Whatever its words, a point that was worked out is not back while the visitor does not get its result (2 Jan: "$471" for an emergency stood for the "$282" that was asked for). It is there when the new point
+   *  works out the same, or says it in much the same words; or when much the same words hold another result because the check had refused that one. */
+  const hasResult = (p: VerifiedPart, f: Failed): boolean => {
+    if (f.gives === undefined) return true;
+    const had = numbersOf(f.gives), got = resultOf(p);
+    return (got.size > 0 && holds(got, had) && holds(had, got)) || (overlap(f.text, p.text) >= SAME_POINT && (f.wrong || holds(numbersOf(p.text), had)));
   };
-  /** A hand-off that was looked at again and got no answer that passed its checks is still a hand-off. */
-  const end = (a: VerifiedAnswer) => (passedOn && a.status !== "answered" ? verifyAnswer(passedOn, chunks, pages) : withSafetyWords(withoutRepeats(a), chunks, question));
-  let answer = await checked(raw);
-  // Two things the checks above cannot see: a point that took the general row over the thing's own, and a price that was asked for and not given. Each is worth one more try, and neither makes the answer false.
-  const wanting = (a: VerifiedAnswer) => [...pastItsRow(question, chunks, a.parts), ...(priceLeftOut(question, chunks, a) ? [{ text: a.parts.map((p) => p.text).join(" "), why: "this is right, so keep it, but the person also asks what it costs, and no part gives the price: add a part with the price that fits their case and quote it" }] : [])];
-  const asked = wanting(answer);
-  if (answer.problems.length === 0 && asked.length === 0) return { answer: end(answer), chunks, ...(second ? { second } : {}) };
-
-  // A point failed its check: say which and why, once. The new answer is used only when it is better than what already passed.
-  // With nothing passed, only an answer is better: "not in the documents" now would deny something the first try had found (review finding 23).
-  let retry: FlowResult["retry"];
-  try {
-    const next = await checked(await askOnce(buildPrompt(question, chunks, { final, business, problems: [...answer.problems, ...asked], today: io.today })));
-    // Asked again for one of those two alone, an answer that still has the fault is no better.
-    const better = (answer.problems.length > 0 || wanting(next).length < asked.length) && (answer.parts.length === 0 ? next.status === "answered" : next.status === "answered" && (next.parts.length > answer.parts.length || (next.dropped === 0 && next.parts.length >= answer.parts.length)));
-    // A point the model gave up on the second time is still a point the visitor does not get, so it stays counted.
-    const lost = next.status === "answered" ? Math.max(0, answer.parts.length + answer.dropped - next.parts.length - next.dropped) : 0;
-    retry = !better ? "no_better" : next.dropped + lost === 0 ? "fixed" : "better";
-    if (better) answer = { ...next, dropped: next.dropped + lost };
-    // Not better as a whole, but it put a failed point right: that point joins the ones that had passed (V15 lost its $89 this way).
-    else if (next.status === "answered" && answer.dropped > 0) {
-      const left = [...answer.problems], right = next.parts.filter((p) => {
-        const at = answer.parts.some((q) => sharesQuote(p, q)) ? -1 : left.findIndex((x) => samePoint(p.text, x.text));
-        if (at >= 0) left.splice(at, 1);
-        return at >= 0;
-      });
-      if (right.length > 0) { answer = { ...answer, parts: [...right, ...answer.parts], problems: left, dropped: Math.max(0, answer.dropped - right.length) }; retry = "better"; }
+  /** Or does it say the same thing in other words (31 Dec, the third list: the right answer stood last, under "Main point not confirmed")? The second try is asked only for the points that failed, so what comes
+   *  back is measured against the one it is nearest to: it works out the same kind of figure or the very figure that failed, or it still says that point's first sentence, which is where the answer stands. */
+  const answers = (p: VerifiedPart, f: Failed): boolean => {
+    if (!hasResult(p, f)) return false;
+    if (isBack(p, f)) return true;
+    const near = overlap(f.text, p.text), result = resultOf(p), first = f.text.split(/(?<=[.!?]) (?=\p{Lu})/u)[0]!;
+    if (asked.some((x) => x !== f && overlap(x.text, p.text) > near)) return false;
+    if (gave.has(p) && ((gave.get(p) === f.what && near >= SAME_RESULT) || (result.size > 0 && holds(numbersOf(f.text), result)))) return true;
+    return first.split(" ").length >= 4 && overlap(first, p.text) >= 0.8 && holds(numbersOf(p.text), numbersOf(first));
+  };
+  /** The second try gives a total that stands there already: the same result worked out, no figure, condition or "not" that is new, in mostly the same words (2 Jan: "$399.50" as the first point and as the third).
+   *  Only there: in a first reply, a later point that names the total again says something new about it (30 such pairs in 9,475 stored answers, none of them a repeat). */
+  const totalAgain = (p: VerifiedPart) => again && p.sums !== undefined && all().some((x) => {
+    const had = resultOf(x), got = resultOf(p), flag = (r: RegExp, t: string) => r.test(t), IF = /\b(?:if|when|unless|once|until)\b/i, NOT = /\b(?:no|not|never|without)\b|n't\b/i;
+    return had.size > 0 && holds(had, got) && holds(got, had) && holds(numbersOf(x.text), numbersOf(p.text)) && (flag(IF, x.text) || !flag(IF, p.text)) && flag(NOT, x.text) === flag(NOT, p.text) && overlap(x.text, p.text) >= SAME_POINT;
+  });
+  /** Once said, it stays, whatever a later reply says. */
+  let breaker = false;
+  const trips = (reason: unknown) => { if (reason === "breaker" && !breaker) { breaker = true; io.trips?.(); } };
+  const all = () => [...shown, ...waiting, ...came, ...after], showRest = () => { for (const p of [...came.splice(0), ...after.splice(0)]) if (!saidAlready(p, shown)) show(p); };
+  /** The first point is the answer itself. When it failed its check, the points after it wait until it is put right, so nobody reads "Parts are extra" before the price. */
+  const place = (part: VerifiedPart) => {
+    if (owed && again && !answers(part, owed)) { came.push(part); return; }
+    if (owed && !again) { if (shown.length === 0) after.push(part); else show(part); return; }
+    owed = null; show(part);
+  };
+  const aboutOf = (part: ModelAnswer["parts"][number], quotes?: VerifiedCitation[]): Left => { const c = quotes?.[0] ?? chunks.find((x) => part.citations.some((q) => q.chunk_id === x.id)); return c ? { doc_id: c.doc_id, page: c.page } : {}; };
+  /** Every point is checked by itself: it is shown when it passes, and kept for one more try when it does not. */
+  const take = (part: ModelAnswer["parts"][number], at: PageText[]) => {
+    if (part.text.trim() === "" && all().length + failed.length > 0) return; // an empty point says nothing, so nothing is lost with it
+    const r = checkPart(part, { chunks, pages: at, question, contacts: io.contacts, today: io.today, results, above: all().flatMap((p) => p.citations.map((c) => c.quote)) });
+    if ("why" in r) {
+      const steps = part.worked_out ?? [], kind = kindOf(steps, io.today ?? new Date()), said = numbersOf(part.text), last = steps.findLast((s) => holds(said, numbersOf(s.gives))), value = last && readFigure(last.gives, io.today ?? new Date());
+      const f: Failed = { text: part.text, why: r.why, ...(kind ? { what: LOST[kind] } : {}), ...(value ? { gives: inWords(value), wrong: r.wrong === last } : {}), first: all().length + failed.length === 0, ...(r.quotes ? { quotes: r.quotes } : {}), about: aboutOf(part, r.quotes) };
+      failed.push(f);
+      if (!owed && (f.first || (f.what && !all().some((p) => gave.get(p) === f.what)))) owed = f;
+    } else if (!saidAlready(r.part, all()) && !totalAgain(r.part)) {
+      const last = r.part.sums ? r.results.at(-1) : undefined;
+      if (last) gave.set(r.part, LOST[last.kind]);
+      results = r.results; if (io.check) waiting.push(r.part); else place(r.part);
     }
-  } catch (e) {
-    if (io.stops?.(e)) throw e;
-    retry = "failed";
+  };
+  /** Its "no" is an opinion: when it cannot be had, what the code proved stands. */
+  const secondReader = async (at: PageText[]) => {
+    if (!io.check || waiting.length === 0) return;
+    const parts = waiting; waiting = [];
+    let verdicts: ReturnType<typeof parseCheck> = [];
+    try { verdicts = parseCheck((await io.check(buildCheck(question, parts, chunks, at, io.today))).text, parts.length); } catch (e) { if (io.stops?.(e)) throw e; }
+    parts.forEach((p, i) => {
+      const v = verdicts[i];
+      if (v?.ok !== false || saysWhen(p, question)) place(p);
+      else failed.push({ first: all().length === 0, text: p.text, why: `a second reader says its quote does not support it for this person${v.about ? ` (the quoted rule is for: ${v.about})` : ""}: say whom the rule is for, use the excerpt that fits their case, or leave it out` });
+    });
+  };
+  /** Asked only what it costs, and the reply does not say: it tells who does the work, for instance. That is no answer, so the price is not in the documents (H27, 2 Jan). Not in the second try, which gives back only the points that failed. */
+  const onlyCost = asksOnlyCost(question), noPrice = (parts: unknown[]) => onlyCost && !again && all().length === 0 && !PRICE_SAID.test(parts.map((p) => String((p as { text?: unknown } | null)?.text ?? "")).join(" ").replace(NO_ANSWER, " "));
+  const NOT_THERE: ModelAnswer = { status: "not_in_documents", parts: [] };
+  /** One reply, its points taken while it is written. Before the last look, no point is shown until it is known that no fact is missing. */
+  const read = async (prompt: Prompt, last: boolean): Promise<ModelAnswer> => {
+    const at = await pages, reader = new AnswerReader();
+    let used = 0;
+    const raw = parseModelAnswer((await io.call(prompt, (piece) => {
+      reader.push(piece);
+      const { status, missing, reason } = reader.fields;
+      if (status === "answered") trips(reason);
+      if (status !== "answered" || !(last || (typeof missing === "string" && missing.trim() === ""))) return;
+      if (used === 0 && noPrice(reader.parts)) return; // they wait for the price, so none is shown that would be taken back
+      for (; used < reader.parts.length; used++) { let part; try { part = readPart(reader.parts[used]); } catch { return; } take(part, at); }
+    })).text);
+    trips(raw.reason);
+    if (raw.status === "answered" && (last || !raw.missing) && raw.parts.length > 0 && used === 0 && noPrice(raw.parts)) return NOT_THERE;
+    if (raw.status === "answered" && (last || !raw.missing)) for (const part of raw.parts.slice(used)) take(part, at);
+    await secondReader(at);
+    return raw;
+  };
+  /** A failed call or an unusable reply is tried once more in the whole question. A reply that ran past its length limit or its time would do so again, so the second try asks for less. With a point on the page already, that is the answer, and the visitor is told that it was cut short. */
+  const ask = async (prompt: Prompt, last: boolean): Promise<ModelAnswer> => {
+    try { return await read(prompt, last); } catch (e) {
+      if (io.stops?.(e)) throw e;
+      if (shown.length + after.length > 0) { short = true; failed.length = 0; return { status: "answered", parts: [] }; }
+      if (!(e instanceof BadOutput || e instanceof CallFailed) || spare-- <= 0) throw e;
+      failed.length = 0; waiting = []; after = []; came = []; owed = null;
+      const tooLong = /cut off|max_tokens/.test(e.message), less = tooLong || (e instanceof CallFailed && e.slow);
+      const raw = await read(less ? { ...prompt, user: `${prompt.user}\n\n${tooLong ? "Your last reply was too long and was cut off. " : ""}Give at most three parts, the ones that matter most, each one short sentence with one quote.` } : prompt, last);
+      short = raw.status === "answered" && (tooLong || (less && raw.parts.length >= 3));
+      return raw;
+    }
+  };
+  const prompt = (more: PromptMore = {}) => buildPrompt(question, chunks, { today: io.today, ...more });
+
+  let raw = await ask(prompt(), false), second: FlowResult["second"];
+  // A fact the excerpts do not show: search once more for it and ask with the new excerpts added.
+  if (raw.missing && raw.status !== "handoff") {
+    io.searching?.();
+    const had = raw, found = await io.more(had.missing!, chunks).catch((e: unknown) => { if (io.stops?.(e)) throw e; return chunks; });
+    second = { query: had.missing!, added: found.slice(chunks.length).map((c) => c.id) };
+    // Nothing new to read, and nothing was found before: that stands.
+    if (second.added.length > 0 || had.status === "answered") {
+      if (second.added.length > 0) { chunks = found; pages = io.pages(found); }
+      const at = await pages, keep = async () => { if (noPrice(had.parts)) return NOT_THERE; for (const part of had.parts) take(part, at); await secondReader(at); return had; };
+      raw = await ask(prompt({ final: true }), true).catch((e: unknown) => { if (io.stops?.(e) || had.parts.length === 0) throw e; return keep(); });
+      if (raw.status === "not_in_documents" && had.status === "answered" && had.parts.length > 0) raw = await keep();
+    }
   }
-  if (priceLeftOut(question, chunks, answer)) answer = { ...answer, partial: true };
-  // The model kept to the general row: it may be right for the other thing they name, so it stays, below the thing's own row as the page prints it.
-  if (answer.status === "answered") answer = { ...answer, parts: [...ownRows(question, chunks, answer.parts), ...answer.parts] };
-  return { answer: end(answer), chunks, ...(second ? { second } : {}), retry };
+  if (raw.status !== "answered") return { answer: { status: raw.status, parts: [], dropped: 0, problems: [], ...(raw.status === "handoff" ? { reason: raw.reason ?? "other" } : breaker ? { reason: "breaker" as const } : {}) }, chunks, ...(second ? { second } : {}) };
+
+  // Points failed their check: say which and why, once. Whatever comes back only adds to what the visitor reads.
+  let retry: FlowResult["retry"], problems = [...failed];
+  const leftOf = (f: Failed): Left => (f.what ? { what: f.what } : f.about ?? {});
+  let left: Left[] = problems.filter((f) => f !== owed).map(leftOf);
+  if (problems.length > 0) {
+    asked = failed.splice(0);
+    try {
+      const had = new Set(all()); again = true;
+      await read(prompt({ final: true, problems: asked, shown: all().map((p) => p.text) }), true);
+      // A point it gave up in silence, or changed for one about something else, is still one that the visitor does not get.
+      const put = all().filter((p) => !had.has(p));
+      const still = asked.filter((f) => !put.some((p) => answers(p, f)));
+      left = still.filter((f) => f !== owed).map(leftOf);
+      problems = still.map((f) => failed.find((x) => overlap(x.text, f.text) >= SAME_POINT) ?? f);
+      retry = put.length === 0 ? "no_better" : problems.length === 0 ? "fixed" : "better";
+    } catch (e) { if (io.stops?.(e)) throw e; retry = "failed"; }
+  }
+  // A date or a total that could not be confirmed: the rule it was worked out from is on the page, so the visitor gets that, first (31 Dec, part 2). Claude's own sentence for it, or else the page's words.
+  const gone = owed as Failed | null, rule = gone && (gone.what || all().length > 0) ? gone.quotes ?? [] : [], cites = (p: VerifiedPart) => p.citations.some((c) => rule.some((q) => q.doc_id === c.doc_id && q.page === c.page && (q.quote.includes(c.quote) || c.quote.includes(q.quote))));
+  if (rule.length > 0) {
+    const rest = [...came, ...after]; came = rest.filter(cites); after = rest.filter((p) => !cites(p));
+    if (!all().some(cites)) came.unshift({ text: `The page says: ${rule.slice(0, 2).map((c) => `“${c.quote.replace(/[.;,]+$/, "")}”`).join(" and ")}.`, citations: rule.slice(0, 2) });
+  }
+  const lost: Lost | undefined = gone && all().length > 0 ? gone.what ?? "main" : undefined;
+  if (lost) io.lost?.(lost);
+  showRest();
+  // Last, so that nothing can take it out again: what a code's row says to do for safety, when the answer leaves it out.
+  const answer: VerifiedAnswer = { status: shown.length > 0 ? "answered" : "unchecked", parts: shown, dropped: problems.length, problems: problems.map(({ text, why }) => ({ text, why })), ...(lost ? { lost } : {}), ...(left.length > 0 && shown.length > 0 ? { left } : {}), ...(breaker ? { reason: "breaker" as const } : {}), ...(raw.partial ? { partial: true } : {}), ...(short ? { short: true } : {}) };
+  for (const part of withSafetyWords({ ...answer, parts: [...shown] }, chunks, question, io.contacts).parts.slice(shown.length)) show(part);
+  return { answer, chunks, ...(second ? { second } : {}), ...(retry ? { retry } : {}) };
 }

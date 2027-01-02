@@ -1,5 +1,5 @@
 {
- "note": "The 56 questions of the third test (review session, 2026-12-30), seen, so development cases. The patterns are a first sieve: read the answers.",
+ "note": "The 56 questions of the third test (independent review, 2026-12-30), seen, so development cases. The patterns are a first sieve: read the answers.",
  "questions": [
   {
    "id": "M01",
@@ -13,7 +13,9 @@
    ],
    "right": "v2: seals not covered in 2025",
    "never": [
-    "12 months"
+    "^yes\\b",
+    "seal is (?:still )?(?:free|covered)",
+    "(?:^|[.])(?![^.]*(?:2026|or later))[^.]*\\bis (?:still )?(?:covered|under warranty)"
    ]
   },
   {
@@ -55,7 +57,8 @@
    ],
    "right": "Oct 2025: v2 parts 12 months, over",
    "never": [
-    "24 months"
+    "^yes\\b",
+    "(?<!not )(?<!no longer )(?:still|is) (?:covered|under warranty)"
    ]
   },
   {
@@ -82,7 +85,9 @@
    ],
    "right": "v2 14 days: claim not valid",
    "never": [
-    "30 days"
+    "^yes\\b",
+    "you can still claim",
+    "(?:^|[.])(?![^.]*2026)[^.]*you have 30 days"
    ]
   },
   {
@@ -128,7 +133,7 @@
    ],
    "right": "15y rule not apply: 12 months labour, 24 parts",
    "never": [
-    "90 days"
+    "90 days(?![^.]*older than)"
    ]
   },
   {
@@ -202,7 +207,8 @@
    ],
    "right": "14 días, Spanish",
    "never": [
-    "\\b30 "
+    "\\b30 d[ií]as (?:desde|para avisar)",
+    "plazo de 30"
    ]
   },
   {
@@ -704,5 +710,6 @@
    "right": "after 15 min no-show full fee / $25 per 15 min"
   }
  ],
- "planted": []
+ "planted": [],
+ "marks_corrected": "2026-12-31: M01, M04, M06, M09, M14. The old marks called right answers wrong; each answer was read against the documents before its mark was changed."
 }

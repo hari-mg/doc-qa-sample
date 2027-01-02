@@ -1,4 +1,4 @@
-// A release run that remembers what it has finished (SPEC 7.3 and 9): 40 held-out questions, 3 runs each, can take two or more
+// A release run that remembers what it has finished: 40 held-out questions, 3 runs each, can take two or more
 // UTC days when the shared Neuron pool is low. Finished (question, run) pairs go in a ledger file; a pause stops the run; the next
 // run asks only what is missing. The ledger is the shape make-report.ts already reads, through toPromptfooShape.
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";

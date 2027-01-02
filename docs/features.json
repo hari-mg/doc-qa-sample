@@ -15,7 +15,7 @@
     {
       "id": "verified-quotes",
       "feature": "Every quote is checked word for word against its page before it is shown",
-      "benefit": "An invented source can never reach a customer.",
+      "benefit": "A quote that is not on its page is not shown to a customer.",
       "in_demo": true,
       "shown": "docs/shots/verified.png",
       "tests": [
@@ -36,8 +36,8 @@
     },
     {
       "id": "hand-off",
-      "feature": "Hands over to a person on request, on repeated misses and on listed topics",
-      "benefit": "Customers with a complaint reach your team with the conversation attached.",
+      "feature": "Hands over to a person on request and on listed topics, and offers one after two misses",
+      "benefit": "A complaint goes to your team with the question and the reply. The demo doesn't ask how to reach the person; a real version would.",
       "in_demo": true,
       "shown": "docs/shots/handoff.png",
       "tests": [
@@ -95,8 +95,8 @@
     },
     {
       "id": "harness-your-system",
-      "feature": "Test your current AI assistant with the same questions",
-      "benefit": "Find out how accurate your existing document Q&A is.",
+      "feature": "Test your current AI assistant the same way",
+      "benefit": "With questions written from your own documents, the same scoring shows how accurate it is. Tried so far against stand-in servers, not a real second assistant.",
       "in_demo": true,
       "shown": "docs/shots/harness-config.png",
       "tests": [
@@ -106,7 +106,7 @@
     {
       "id": "swap-model",
       "feature": "Change the answering model or the search model in settings",
-      "benefit": "This demo answers with Claude. The same code runs on Cloudflare's models or on your own computer, with a connection for OpenAI.",
+      "benefit": "This demo answers with Claude. The same code has also run on Cloudflare's models and on a model on one computer. The connection for OpenAI is written, but tried only with recorded replies.",
       "in_demo": true,
       "shown": "docs/shots/model-interface.png",
       "tests": [
@@ -117,12 +117,12 @@
     },
     {
       "id": "cost-caps",
-      "feature": "Daily cost caps and a running-cost estimate",
-      "benefit": "No surprise bill: a limit for each visitor and for everyone together, and the test report shows what 1,000 questions cost before you start.",
+      "feature": "Daily question limits and a running-cost estimate",
+      "benefit": "A limit for each visitor and for everyone together holds the bill down; the hard spending limit is set at the AI provider. The test report shows what 1,000 questions cost.",
       "in_demo": true,
       "shown": "docs/shots/limits.png",
       "tests": [
-        "test/unit/caps.test.ts::chatNeurons: SPEC section 9's arithmetic",
+        "test/unit/caps.test.ts::chatNeurons: the published arithmetic",
         "test/unit/caps.test.ts::the shared pool: poolRemaining and harnessGate",
         "test/worker/claude.test.ts::questions that arrive in the same moment cannot pass it together",
         "e2e/choices-2026-12-30.spec.ts::paused: one message with the visitor's own time, the box at rest, the examples open and working",

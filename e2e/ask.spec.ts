@@ -1,20 +1,20 @@
 import { expect } from "@playwright/test";
 import { test, openAsk, tapExample } from "./helpers.ts";
 
-test.describe("asking (SPEC 3.1)", () => {
+test.describe("asking", () => {
   test("example questions return a saved answer at once with no live request, marked as saved", async ({ page }) => {
     let live = 0;
     await page.route("**/api/ask", (r) => { live++; return r.continue(); });
     await openAsk(page);
     await tapExample(page, "Answered with a source");
-    // Visitor wording (control room, 2026-12-13): plain words, and no claim of a release until a release run has written one.
-    // The saved answers come from the working model (made again on 2026-12-30 with the model that answers live), so the note says so, in plain words: the date and "Claude Sonnet 5.6", not the adapter's label.
-    await expect(page.getByTestId("saved-note")).toHaveText("Saved example, answered by Claude Sonnet 5.6 on 30 December 2026.");
+    // Visitor wording (design review, 2026-12-13): plain words, and no claim of a release until a release run has written one.
+    // The saved answers come from the working model (made again on 2027-01-02 with the model that answers live), so the note says so, in plain words: the date and "Claude Sonnet 5.6", not the adapter's label.
+    await expect(page.getByTestId("saved-note")).toHaveText("Saved example, answered by Claude Sonnet 5.6 on 2 January 2027.");
     await expect(page.getByTestId("answer")).not.toContainText(/claude-code|hand-written|saved in advance/i);
     expect(live).toBe(0);
   });
   test("the label matches the answer's origin: written for the demo until a release run produced it, then the release and model", async ({ page }) => {
-    // Control room, round 3 decision: a hand-written answer must not say it was saved from the pipeline.
+    // Design review, round 3 decision: a hand-written answer must not say it was saved from the pipeline.
     // an answer written by hand for the demo (model "saved-answer"): it must not claim a release
     await page.route("**/api/examples", async (r) => {
       const res = await r.fetch(); const body = await res.json();
@@ -134,10 +134,10 @@ test.describe("asking (SPEC 3.1)", () => {
   });
   test("the answer is announced to screen readers (aria-live)", async ({ page }) => {
     await openAsk(page);
-    // The live region must exist before the answer arrives and must be the thing that holds it, or nothing is announced.
-    const region = page.locator("[aria-live=polite]").first();
-    await expect(region).toBeAttached();
+    // The live region must exist before the answer arrives, or nothing is announced. It holds words only, never the answer itself (screens-round.spec.ts has what it says).
+    const region = page.getByTestId("announce");
+    await expect(region).toHaveAttribute("aria-live", "polite");
     await tapExample(page, "Answered with a source");
-    await expect(region.getByTestId("answer")).toBeVisible();
+    await expect(region).toContainText("Answer complete");
   });
 });

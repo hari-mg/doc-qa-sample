@@ -273,8 +273,7 @@
   "question": "I cancel a Saturday visit 3 hours before the window. What do I pay?",
   "expected_status": "answered",
   "expected_facts": [
-   "50%|half|\\$59\\.50",
-   "\\$119(?!\\d|,\\d)|\\$59\\.50"
+   "\\$59\\.50"
   ],
   "gold_pages": [
    "d04:p1",
@@ -290,10 +289,14 @@
   "notes": "",
   "right_answers": [
    "$59.50, half of $119.",
-   "You pay 50% of the $119 Saturday fee."
+   "You pay half of the $119 Saturday fee, which is $59.50."
   ],
   "wrong_answers": [
-   "You pay the full $119."
+   "You pay the full $119.",
+   "You pay 50% of the $119 Saturday fee."
+  ],
+  "worked_out": [
+   "50% of $119 = $59.50"
   ]
  },
  {

@@ -1,4 +1,4 @@
--- Tables named in SPEC section 10.1: pages and chunks, the answer log, daily counters, hand-offs, test runs.
+-- The tables: pages and chunks, the answer log, daily counters, hand-offs, test runs.
 CREATE TABLE pages (doc_id INTEGER NOT NULL, page INTEGER NOT NULL, text TEXT NOT NULL, PRIMARY KEY (doc_id, page));
 CREATE TABLE chunks (id TEXT PRIMARY KEY, doc_id INTEGER NOT NULL, page INTEGER NOT NULL, heading TEXT NOT NULL DEFAULT '', text TEXT NOT NULL);
 CREATE TABLE answer_log (

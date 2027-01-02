@@ -1,13 +1,38 @@
 {
-  "_note": "What 1,000 questions cost, for the lines and the marks on the Test report (review finding 18). Claude: measured through its API on 74 questions. Gemma: averages of one run of the 40 development questions on prompt p5, second searches and second tries included; its Neuron prices are in prices.json. test/unit/running-cost.test.ts works the figures on the page out again from these.",
-  "measured": "2026-12-30",
+  "_note": "What 1,000 questions cost, for the small line and the notes on the Test report (review finding 18); the rows on cost, speed and log entries were taken out of its table on 2 January 2027. `log_entries`: a retest on 31 December 2026, 80 answers (68 questions, 12 of them twice) through the app on a Mac. Claude, prompt p15: 255 questions on 2 January 2027, through Claude Code. Claude, prompt p8 (under `earlier`, for the runs of that version): through its API, 70 questions, 74 answers, because two were asked three times. The two were measured in different ways, so they do not show which version is faster or cheaper. Gemma: averages of one run of the 40 development questions on prompt p5, second searches and second tries included; its Neuron prices are in prices.json. test/unit/running-cost.test.ts works the figures on the page out again from these.",
+  "measured": "2027-01-02",
+  "rows_taken_out": "2027-01-02",
+  "log_entries": { "complete": 80, "of": 80, "date": "2026-12-31", "commit": "6e0b6f5" },
   "search": {
     "rerank_input_tokens": 6216,
     "embed_input_tokens": 13
   },
   "models": {
     "claude-code:claude-sonnet-5-6": {
-      "questions": 74,
+      "questions": 255,
+      "answers": 255,
+      "usd": 5.596,
+      "seconds_typical": 4.5,
+      "seconds_19_of_20": 10.1,
+      "usd_per_million_input": 2,
+      "usd_per_million_output": 10,
+      "price_source": "https://platform.claude.com/docs/en/about-claude/pricing",
+      "price_read": "2026-12-30",
+      "prompt_version": "p15",
+      "how_short": "They were asked four at a time through Claude Code on a Mac: the cost is worked out from the tokens at Anthropic's price, and the time is Claude's alone, without the search.",
+      "how": "Claude Code on a Mac with no other heavy work (load 2.5 to 4 on 15 cores), commit 5476a0c, prompt p15, effort low: 261 questions known from development, once each, four at a time, with a local search model and without the re-ranker. Six of the 261 are reports of danger that never reach the model and are left out. No paid call: the cost is the tokens at Anthropic's price. The time is Claude's own API time for all calls of a question; the search is not in it. Second searches and second tries included. 259 of the 261 were marked right."
+    },
+    "workers-ai:@cf/google/gemma-4-26b-a4b-it": {
+      "measured": "2026-12-30",
+      "input_tokens": 3202,
+      "output_tokens": 92
+    }
+  },
+  "earlier": {
+    "claude-code:claude-sonnet-5-6": {
+      "measured": "2026-12-30",
+      "questions": 70,
+      "answers": 74,
       "usd": 1.8,
       "seconds_typical": 4.9,
       "seconds_19_of_20": 14.0,
@@ -18,10 +43,6 @@
       "prompt_version": "p8",
       "how_short": "They were asked eight at a time through Anthropic's API, with the search run from a Mac.",
       "how": "Anthropic's API called from Cloudflare, prompt p8, effort low: 68 everyday questions once and two more three times each, eight at a time, with the search run from a Mac. Second searches and second tries included."
-    },
-    "workers-ai:@cf/google/gemma-4-26b-a4b-it": {
-      "input_tokens": 3202,
-      "output_tokens": 92
     }
   }
 }

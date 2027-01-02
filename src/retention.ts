@@ -1,6 +1,6 @@
-// The 30-day clean-up: answer log and hand-offs older than 30 days are deleted (SPEC 10.4, 10.1). Called once a day: by the daily check through POST /api/admin/purge, or by the timer in src/index.ts.
+// The 30-day clean-up: answer log and hand-offs older than 30 days are deleted. Called once a day: by the daily check through POST /api/admin/purge, or by the timer in src/index.ts.
 
-/** Deletes rows older than `days` (exactly `days` old is kept). Reads first and writes nothing when there is nothing to delete (SPEC 9, check before write). */
+/** Deletes rows older than `days` (exactly `days` old is kept). Reads first and writes nothing when there is nothing to delete. */
 export async function purgeExpired(db: D1Database, now: Date, days = 30): Promise<{ answerLog: number; handOffs: number }> {
   const cutoff = new Date(now.getTime() - days * 86_400_000).toISOString();
   const count = async (table: string, col: string) => (await db.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE ${col} < ?`).bind(cutoff).first<{ n: number }>())!.n;

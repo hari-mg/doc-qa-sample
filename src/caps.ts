@@ -1,4 +1,4 @@
-// Neuron accounting, daily caps and the reset text (SPEC section 9, 3.4, layer K).
+// Neuron accounting, daily caps and the reset text.
 import { BadOutput, Timeout } from "./errors.ts";
 export type Prices = { chat: Record<string, { input: number; output: number }>; embed: Record<string, { input: number }>; rerank: Record<string, { input: number }> };
 export function chatNeurons(model: string, usage: { inputTokens: number; outputTokens: number }, prices: Prices): number {
@@ -6,7 +6,7 @@ export function chatNeurons(model: string, usage: { inputTokens: number; outputT
   if (!p) throw new Error(`no price for model ${model} in config/prices.json`); // never guess a price
   return (usage.inputTokens * p.input + usage.outputTokens * p.output) / 1_000_000;
 }
-/** Worst-case-ish Neurons for a call whose usage is unknown: prompt characters / 3 as input tokens, plus the whole maxOutputTokens, at the model's price (SPEC 9). */
+/** Worst-case-ish Neurons for a call whose usage is unknown: prompt characters / 3 as input tokens, plus the whole maxOutputTokens, at the model's price. */
 export function estimateNeurons(model: string, promptChars: number, maxOutputTokens: number, prices: Prices): number {
   return chatNeurons(model, { inputTokens: Math.ceil(promptChars / 3), outputTokens: maxOutputTokens }, prices);
 }
@@ -33,7 +33,7 @@ export function addressOf(ip: string): string {
   const all = tail === undefined ? left : [...left, ...Array<string>(Math.max(0, 8 - left.length - right.length)).fill("0"), ...right];
   return all.slice(0, 4).map((x) => x.replace(/^0+(?=.)/, "")).join(":");
 }
-/** A keyed hash of the address, new each day; the address itself is never stored (SPEC 9). The browser's name is not in it: anyone can change that (review finding 4). */
+/** A keyed hash of the address, new each day; the address itself is never stored. The browser's name is not in it: anyone can change that (review finding 4). */
 export async function visitorKey(ip: string, day: string, secret: string): Promise<string> {
   if (typeof secret !== "string" || secret === "") throw new Error("VISITOR_SECRET is not set: set it as a Worker secret (local runs: --var VISITOR_SECRET:...).");
   const enc = new TextEncoder();
@@ -43,7 +43,7 @@ export async function visitorKey(ip: string, day: string, secret: string): Promi
 }
 export function dayUtc(now: Date): string { return now.toISOString().slice(0, 10); }
 
-// The shared Neuron pool (SPEC 9, revised 2026-12-13): every number is config, none is a constant here.
+// The shared Neuron pool: every number is config, none is a constant here.
 export type PoolConfig = { pool: number; poolReserve: number; harnessCeiling: number; checkReserve: number; demoCeiling: number };
 export type PoolUse = { ownUsedToday: number; harnessUsedToday: number; checkUsedToday: number; othersUsedToday: number };
 export type Gate = { ok: true } | { ok: false; reason: "pool_low" | "harness_ceiling" | "check_reserve" };
@@ -51,7 +51,7 @@ export type Gate = { ok: true } | { ok: false; reason: "pool_low" | "harness_cei
 export function poolConfigFromEnv(env: Record<string, unknown>): PoolConfig {
   const num = (name: string): number => {
     const v = Number(env[name]);
-    if (env[name] === undefined || env[name] === "" || !Number.isFinite(v) || v < 0) throw new Error(`${name} is missing or not a number (it is config, SPEC 9)`);
+    if (env[name] === undefined || env[name] === "" || !Number.isFinite(v) || v < 0) throw new Error(`${name} is missing or not a number (it is config)`);
     return v;
   };
   return { pool: num("ACCOUNT_POOL_NEURONS"), poolReserve: num("POOL_RESERVE_NEURONS"), harnessCeiling: num("HARNESS_DAILY_NEURON_CAP"), checkReserve: num("DAILY_CHECK_RESERVE_NEURONS"), demoCeiling: num("DEMO_DAILY_NEURON_CAP") };

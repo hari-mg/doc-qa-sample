@@ -18,7 +18,7 @@ All prices are in US dollars and include the sales tax that applies in Pellbrook
 | Emergency call-out | Within 4 hours of booking, any time, including Sunday | $189 |
 | Diagnosis only (appliance older than 15 years) | Standard windows | $89 |
 
-The first 30 minutes of labour are included in every call-out fee. If you approve the repair on the day, the standard call-out fee is credited toward the repair.
+The first 30 minutes of labour are included in every call-out fee. If you approve the repair on the day, the standard call-out fee is credited in full: you then pay only for labour after the first 30 minutes and for parts.
 
 ## Labour
 
@@ -83,7 +83,7 @@ Payment is due when the work is complete. Invoices unpaid after 14 days attract 
 
 ## Credits
 
-When you approve a repair on the day of the visit, the standard call-out fee is credited toward the repair. When a heat pump installation goes ahead within 60 days of its survey, the survey is free.
+When you approve a repair on the day of the visit, the standard call-out fee is credited in full: you then pay only for labour after the first 30 minutes and for parts. When a heat pump installation goes ahead within 60 days of its survey, the survey is free.
 
 ## Changes to this list
 

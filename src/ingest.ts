@@ -11,7 +11,7 @@ export type FolderSource = { pdfNames(): Promise<string[]>; bytes(name: string):
 /** Where page text and chunk text are kept for the Worker to read at question time (D1 in the demo). */
 export type PageStore = { save(pages: PageText[], chunks: Chunk[]): Promise<void> };
 
-/** The vector index's name carries the embedder id, so two embedders never mix (SPEC section 8). */
+/** The vector index's name carries the embedder id, so two embedders never mix. */
 export function vectorIndexName(embedder: Embedder): string {
   return `doc-qa-${embedder.id.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")}`;
 }

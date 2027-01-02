@@ -12,10 +12,10 @@ describe("the company's name and the counts come from settings (choice 8)", () =
     expect(readFileSync("public/site.webmanifest", "utf8")).toBe(webManifest(company));
   });
   it("another company's page names only that company, with its own counts", () => {
-    const other = fillPage(html, { ...company, name: "Fern & Co", wordmark: ["Fern", ""], made_up: false, detail_hint: "such as the flat or the month", heading: "Ask about our \"rentals\"", first_question: "When is rent due?", source_of_answers: "Fern & Co", address: "https://help.fern.example" }, [{ pages: 1 }]);
+    const other = fillPage(html, { ...company, name: "Fern & Co", wordmark: ["Fern", ""], made_up: false, covers: "rents and repairs", heading: "Ask about our \"rentals\"", first_question: "When is rent due?", source_of_answers: "Fern & Co", address: "https://help.fern.example" }, [{ pages: 1 }]);
     const visible = other.replace(/<!--[\s\S]*?-->/g, "");
     expect(visible).not.toMatch(/Brightnook|14 documents|hariharanmohan\.com\/share|not a real company/i);
-    expect(other).toContain('data-documents="1" data-made-up="false" data-hint="such as the flat or the month"');
+    expect(other).toContain('data-documents="1" data-made-up="false" data-covers="rents and repairs"');
     expect(other).toMatch(/<aside class="sample-banner"[^>]* hidden>/);
     expect(html).not.toMatch(/<aside class="sample-banner"[^>]* hidden>/);
     expect(other).toContain("Answers come from the 1 document (1 page) of Fern &amp; Co. Every answer shows its source page.");

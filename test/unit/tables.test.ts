@@ -3,9 +3,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { buildPrompt } from "../../src/answer.ts";
 import { findChunks } from "../../src/retrieval.ts";
-import { rowsForTheDate, rowsOf, wrongColumn } from "../../src/tables.ts";
+import { rowsOf, wrongColumn } from "../../src/tables.ts";
 import { verifyAnswer } from "../../src/verify.ts";
-import { forTheCase } from "../../src/labels.ts";
 import type { Chunk } from "../../src/types.ts";
 
 const PAGE = "This version, version 2, is the one that applies. Version history Version Applies to repairs completed Labour Parts 1 Before 1 January 2025 30 days 6 months 2 (this policy) 1 January 2025 to 31 December 2025 90 days 12 months 3 1 January 2026 onward 12 months 24 months Which version applies to my repair? Look at the completion date.";
@@ -74,48 +73,6 @@ describe("a figure under the wrong column", () => {
     expect(bad.problems[0]!.why).toContain("wrong column");
     expect(answer('For version 1, the labour warranty is "30 days" and the parts warranty is "6 months".').status).toBe("answered");
   });
-});
-
-describe("the row that fits the date is given with its column names", () => {
-  const q = (question: string) => rowsForTheDate(question, [chunk(PAGE)], TODAY);
-  it("for a repair before every version that has its own document", () => {
-    expect(q("repair finished in nov 2024 what cover did that have")).toEqual([`C15: "${ROW}" means Labour 30 days, Parts 6 months`]);
-    expect(buildPrompt("repair finished in nov 2024 what cover did that have", [chunk(PAGE)], { today: TODAY }).user).toMatch(/only this row holds[^]*means Labour 30 days, Parts 6 months/);
-  });
-  it.each(["how long is the warranty on a repair", "you fixed my oven in march 2025, is it covered", "repaired last month, what cover do I have"])("and not for: %s", (question) => {
-    expect(q(question)).toEqual([]);
-    expect(buildPrompt(question, [chunk(PAGE)], { today: TODAY }).user).not.toContain("only this row holds");
-  });
-});
-
-describe("a repair older than every version that has a document of its own", () => {
-  const docs = [{ id: 2, title: "v3", applies_from: "2026-01-01" }, { id: 3, title: "v2", applies_from: "2025-01-01", applies_until: "2025-12-31", superseded_by: 2 }, { id: 7, title: "Terms" }];
-  const all: Chunk[] = [{ id: "C8", doc_id: 2, page: 1, heading: "", text: "Parts fitted by Brightnook 24 months" }, { id: "C13", doc_id: 3, page: 1, heading: "", text: "Parts fitted by Brightnook 12 months" }, chunk(PAGE), { id: "C30", doc_id: 7, page: 1, heading: "", text: "We repair appliances." }];
-  const kept = (question: string, chunks = all) => forTheCase(question, chunks, docs, TODAY).map((c) => c.id);
-  it("an old repair drops no page: the row for its date is pointed to instead", () => expect(kept("pump you fitted in my washer in 2023 has failed, was it still covered")).toEqual(all.map((c) => c.id)));
-  // T2 again, 2026-12-30: with every page kept, the search left the one row for 2023 out, and the visitor got the terms of 2026.
-  it("the page with the row is among the excerpts even when the search ranks it last", async () => {
-    const deps = { embedder: { id: "e", embed: async () => ({ vectors: [[1]] }) }, store: { query: async () => [{ id: "C8", score: 1 }] }, reranker: { id: "r", rerank: async (_q: string, d: { id: string }[], k: number) => d.filter((x) => x.id !== "C15").slice(0, k).map((x) => ({ id: x.id, score: 1 })) } } as unknown as Parameters<typeof findChunks>[2];
-    const many = [...all, ...Array.from({ length: 12 }, (_, i) => ({ ...all[0]!, id: `X${i}`, doc_id: 20 + i, text: "The pump in your washer was fitted and has failed" }))];
-    const found = async (question: string) => findChunks(question, forTheCase(question, many, docs, TODAY), deps);
-    const old = await found("pump you fitted in my washer in 2023 has failed, was it still covered");
-    expect(old.map((c) => c.id)).toContain("C15");
-    expect(old).toHaveLength(6);
-    expect(forTheCase("pump you fitted in my washer in june 2025 has failed, is it covered", many, docs, TODAY).some((c) => c.needed)).toBe(false);
-  });
-  it("keeps all of them when no row says what held then", () => expect(kept("pump you fitted in my washer in 2023 has failed", all.filter((c) => c.id !== "C15"))).toEqual(["C8", "C13", "C30"]));
-  // The age of the machine, or the day it broke, is not the day of a repair (the same review).
-  it.each(["my 2019 washer needs a repair, how long is the warranty", "My 2016 oven needs a new door seal, what warranty do I get on it", "my dishwasher is a 2018 Bosch, how long are repairs covered", "my oven is a 2008 model, how long is the warranty if you repair it", "serial plate says 2008, what warranty would I get on a repair", "My dishwasher stopped working in december 2024, how long is the warranty if you fix it", "in 2019 I bought the oven you repaired, how long is the warranty", "I bought my oven in 2019 and you repaired it last week, how long is the warranty", "you fixed it in 2024 and you fixed it again last month, is it covered", "my oven is from 2018 and you repaired it, how long is the warranty", "you looked at my 2018 Bosch dishwasher last month, how long is the repair covered", "you repaired my 2019 old washer yesterday, how long is the warranty", "you repaired my oven yesterday, it is a 2017 model", "you repaired my oven in 2024 and again in march 2026, is it covered", "you fixed my washer in nov 2024 and in june 2026, is it still covered", "you repaired my oven in 2024 and again in june 2025, is it covered", "another company fixed my dryer in 2023, how long is your warranty on a repair", "I replaced my oven in 2022, it is broken, how long is your repair warranty", "my kitchen was fitted in 2018, the oven is broken, what warranty on a repair", "need a repair on a washer that stopped in 2023, warranty?", "you repaired my oven in 2023, how long is the warranty on a new repair", "my 2019 washer that you repaired leaks, how long is the warranty", "do you repair ovens fitted in 2018, what warranty do I get", "do you service a heat pump installed in 2021, and how long is the warranty", "repair done by Samsung in 2023, how long is your warranty", "you fixed my dryer in 2024, what warranty do you give today", "you repaired my washer in 2024, it broke in may 2026 and you fixed it again, is it covered"])("keeps today's rules for: %s", (question) => {
-    if (!/june 2025/.test(question)) expect(kept(question)).toContain("C8"); else expect(kept(question)).toContain("C13");
-    expect(rowsForTheDate(question, all, TODAY)).toEqual([]);
-  });
-  it.each(["the pump you fitted in october 2024 failed last week, is it still covered", "you repaired my oven in november 2024 and it broke again in march 2026, is it covered", "you repaired my washer in 2024 and it broke yesterday, is it under warranty", "two years ago you repaired my washer, is it covered", "Reparatur im Oktober 2024, wie lange gilt die Garantie?", "you fixed my 2019 oven on 03.11.2024, is it covered", "2 years ago you fixed my dryer, it stopped last week, covered?", "in november 2024 you repaired my oven and it broke again last week, is it covered", "my 2024 repair failed last week, is it covered", "your technician came in 2024 and it broke again last week, covered?", "you came in march 2024 for the fridge and put in a thermostat, what cover did the part have", "you fitted a thermostat in may 2024 in my fridge, how long is it covered", "you came in june 2024 to my oven, is the part covered", "you replaced the pump in may 2024 for our dishwasher, warranty?", "you fixed the door in october 2024 on the washer, is it covered"])("reads the day of the repair, not of the fault: %s", (question) => {
-    expect(kept(question)).toEqual(all.map((c) => c.id));
-    expect(rowsForTheDate(question, all, TODAY)).toHaveLength(1);
-  });
-  it.each(["you repaired my oven in 2023, how long is your repair warranty", "you came in 2023, I need my dryer fixed, how long is the warranty", "repair done in 2023 with Samsung, what is your warranty", "you repaired my oven in 2024, it broke in march 2026 and you replaced the pump, is the pump covered"])("today's rules stay within reach: %s", (question) => expect(kept(question)).toContain("C8"));
-  it("two repairs, one of them recent: both versions stay", () => expect(kept("you repaired my oven in 2024 and you fixed it again in march 2026, is it covered")).toContain("C8"));
-  it("changes nothing for a date that a version covers", () => expect(kept("you fitted a pump in june 2025, is it covered")).toEqual(["C13", "C15", "C30"]));
 });
 
 it("the two warranty policies print the table as this test does", () => {

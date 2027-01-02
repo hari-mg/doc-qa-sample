@@ -1,17 +1,17 @@
-// Hand-off outlets (SPEC 3.3, D-59): the demo inbox is the only one switched on in the demo; email and webhook are built and tested with fakes.
+// Hand-off outlets: the demo inbox is the only one switched on in the demo; email and webhook are built and tested with fakes.
 import type { HandOffReason } from "./types.ts";
 
 /** Why a card was made: the visitor's or the model's reason, two misses in a row, or a listed topic with no closer reason. */
-export type CardReason = Exclude<HandOffReason, "other" | "flood"> | "repeated_not_found" | "listed_topic";
+export type CardReason = Exclude<HandOffReason, "other" | "flood" | "hazard" | "swallowed" | "breaker"> | "repeated_not_found" | "listed_topic";
 /** What the visitor reads, one line for each reason (review finding 14). The server's words, so the screen, the inbox and the email say the same. */
 export const HANDOFF_LINES: Record<CardReason, string> = {
-  asked: "I'll pass this to the support team.",
-  repeated_not_found: "I'll pass this to the support team.",
-  listed_topic: "I'll pass this to the support team.",
-  complaint: "I'm sorry about that. A person handles complaints and damage, so I'll pass this to the support team.",
-  booking: "The support team changes and cancels bookings, so I'll pass this to them.",
-  refund: "A person decides on refunds, so I'll pass this to the support team.",
-  danger: "If this is happening now, get safe first, then call your local emergency number.",
+  asked: "I've passed this to the support team.",
+  repeated_not_found: "I've passed this to the support team.",
+  listed_topic: "I've passed this to the support team.",
+  complaint: "I'm sorry about that. A person handles complaints and damage, so I've passed this to the support team.",
+  booking: "The support team changes and cancels bookings, so I've passed this to them.",
+  refund: "A person decides on refunds, so I've passed this to the support team.",
+  danger: "I've passed this to the support team, marked urgent.",
 };
 const SUBJECTS: Record<CardReason, string> = {
   asked: "Hand-off: asked for a person", repeated_not_found: "Hand-off: two questions without an answer", listed_topic: "Hand-off: a topic that needs a person",
@@ -58,7 +58,7 @@ const clean = (c: HandOffCard): HandOffCard => Object.fromEntries(FIELDS.map((k)
 
 /** Three made-up cards, always shown and always labelled, so the screen is never empty. */
 const EXAMPLES: HandOffCard[] = [
-  { id: "example-1", session_id: "example", time_utc: "2026-12-01T09:14:00Z", reason: "asked", conversation: [{ role: "user", text: "Can I speak to someone about my booking?" }, { role: "assistant", text: "I'll pass this to the support team." }], pages_consulted: ["d13:p1"] },
+  { id: "example-1", session_id: "example", time_utc: "2026-12-01T09:14:00Z", reason: "asked", conversation: [{ role: "user", text: "Can I speak to someone about my booking?" }, { role: "assistant", text: "I've passed this to the support team." }], pages_consulted: ["d6:p1"] },
   { id: "example-2", session_id: "example", time_utc: "2026-12-02T15:40:00Z", reason: "repeated_not_found", conversation: [{ role: "user", text: "Can you repair my robot vacuum?" }, { role: "assistant", text: "I couldn't find this in the documents." }, { role: "user", text: "Do you sell second-hand washing machines?" }, { role: "assistant", text: "I couldn't find this in the documents. Would you like me to pass this to a person?" }], pages_consulted: ["d01:p1"] },
   { id: "example-3", session_id: "example", time_utc: "2026-12-03T11:05:00Z", reason: "complaint", conversation: [{ role: "user", text: "The technician marked my wall while working." }, { role: "assistant", text: HANDOFF_LINES.complaint }], pages_consulted: ["d12:p1"] },
 ];

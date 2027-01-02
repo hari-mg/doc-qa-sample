@@ -11,7 +11,7 @@ beforeAll(async () => {
 });
 const words = (s: string) => s.split(/\s+/).filter(Boolean).length;
 
-describe("chunker (SPEC section 5: never crosses a page, about 350 tokens)", () => {
+describe("chunker", () => {
   it("gives every page at least one chunk, and no chunk spans two pages", () => {
     const chunks = chunkPages(pages);
     for (const p of pages) expect(chunks.filter((c) => c.doc_id === p.doc_id && c.page === p.page).length, `d${p.doc_id}:p${p.page}`).toBeGreaterThan(0);

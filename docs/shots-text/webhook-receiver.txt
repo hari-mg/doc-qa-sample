@@ -1,4 +1,4 @@
-receiver listening on 127.0.0.1:65226
+receiver listening on 127.0.0.1:60638
 
 POST /hook   content-type: application/json
 {
@@ -13,7 +13,7 @@ POST /hook   content-type: application/json
     },
     {
       "role": "assistant",
-      "text": "I'll pass this to the support team."
+      "text": "I've passed this to the support team."
     }
   ],
   "pages_consulted": [

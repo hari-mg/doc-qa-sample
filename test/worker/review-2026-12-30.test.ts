@@ -9,7 +9,7 @@ beforeEach(resetDb);
 const QUESTION = "How long is the labour warranty on a repair?";
 const rows = async <T = Record<string, unknown>>(sql: string) => (await env.DB.prepare(sql).all<T>()).results;
 const demo = async () => (await rows<{ neurons: number }>("SELECT neurons FROM daily_counters WHERE bucket = 'demo'"))[0]?.neurons ?? 0;
-const asked = async () => (await rows<{ n: number }>("SELECT COALESCE(SUM(questions), 0) AS n FROM visitor_days"))[0]!.n;
+const asked = async () => (await rows<{ n: number }>("SELECT COALESCE(SUM(questions), 0) AS n FROM visitor_days WHERE visitor_hash NOT LIKE 'visit:%'"))[0]!.n;
 const ip = (i: number) => `198.51.${Math.floor(i / 250)}.${(i % 250) + 1}`;
 type Body = { status: string; message?: string; parts: { text: string }[]; dropped: number; retry?: string; partial?: boolean; nearest?: { doc_id: number; page: number }[]; reason?: string; model: string; live_left?: number };
 const body = async (r: Response) => (await r.json()) as Body;
@@ -90,11 +90,12 @@ describe("4: the limits hold", () => {
 describe("29: a failure that ran nothing costs nothing", () => {
   it("20 failed calls leave the day's budget and the visitor's five as they were", async () => {
     const deps = await makeDeps({ chat: scriptedChat("fake:main", new Error("3040: no capacity")) });
-    for (let i = 0; i < 20; i++) expect((await ask(deps, QUESTION)).status).toBe(502);
-    expect(await demo()).toBe(0);
+    // Five visitors at a time: each question waits a moment before its second try.
+    for (let round = 0; round < 4; round++) for (const r of await Promise.all(Array.from({ length: 5 }, (_, i) => ask(deps, QUESTION, { ip: ip(i) })))) expect(r.status).toBe(502);
+    expect(await demo()).toBeCloseTo(0, 9);
     expect(await asked()).toBe(0);
-    expect((await ask(await makeDeps(), QUESTION)).status).toBe(200);
-  });
+    expect((await ask(await makeDeps(), QUESTION, { ip: ip(0) })).status).toBe(200);
+  }, 15_000);
 });
 
 describe("20: a slow or failed part does not stop the answer", () => {
@@ -150,7 +151,7 @@ describe("2 and 23: a point that fails its check", () => {
   });
   it("goes back to the model once, with what was wrong, and the corrected answer is used", async () => {
     const seen: string[] = [];
-    const chat = scriptedChat("fake:main", (req) => { seen.push(req.messages[0]!.content); return seen.length === 1 ? two("It costs $77.")(req) : two("It is also written there.")(req); });
+    const chat = scriptedChat("fake:main", (req) => { seen.push(req.messages[0]!.content); return seen.length === 1 ? two("The visit costs $77 there.")(req) : two("The visit costs something there.")(req); });
     const b = await body(await ask(await makeDeps({ chat }), QUESTION, { harness: true }));
     expect(chat.calls).toBe(2);
     expect(seen[1]).toContain('"$77"');
@@ -187,6 +188,8 @@ describe("1: nothing found", () => {
     expect(b.nearest!.length).toBeLessThanOrEqual(3);
     expect(new Set(b.nearest!.map((p) => `${p.doc_id}:${p.page}`)).size).toBe(b.nearest!.length);
     expect((await body(await ask(await makeDeps({ chat: scriptedChat("fake:main", citesFirst()) }), QUESTION))).nearest).toBeUndefined();
+    // D6: the search always brings its best few; for this one they say nothing about it.
+    expect((await body(await ask(await makeDeps({ chat: scriptedChat("fake:main", refusalJson) }), "Do you offer a seniors' discount?"))).nearest).toEqual([]);
   });
   it("says when an answer covers only part of the question", async () => {
     const chat = scriptedChat("fake:main", (req) => JSON.stringify({ ...JSON.parse(citesFirst()(req)), partial: true }));

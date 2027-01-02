@@ -1,4 +1,4 @@
-// Builds the model parts from environment values (SPEC section 8). One place, so a misnamed setting is caught by a test, not by a deploy.
+// Builds the model parts from environment values. One place, so a misnamed setting is caught by a test, not by a deploy.
 import { createChatModel, createEmbedder, createReranker, type AdapterEnv } from "./adapters/index.ts";
 import type { ChatModel, Embedder, Reranker } from "./ports/model.ts";
 

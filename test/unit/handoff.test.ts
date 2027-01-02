@@ -5,10 +5,10 @@ import { createOutlets, inboxFor, type HandOffCard } from "../../src/handoff.ts"
 
 const card = (id: string, session: string): HandOffCard => ({
   id, session_id: session, time_utc: "2026-12-14T10:00:00Z", reason: "asked",
-  conversation: [{ role: "user", text: "I want to talk to a person" }, { role: "assistant", text: "I'll pass this to the support team." }], pages_consulted: ["d13:p2"],
+  conversation: [{ role: "user", text: "I want to talk to a person" }, { role: "assistant", text: "I've passed this to the support team." }], pages_consulted: ["d13:p2"],
 });
 
-describe("Staff inbox (demo) (SPEC 3.3: a visitor sees only their own hand-offs, plus labelled examples)", () => {
+describe("Staff inbox (demo)", () => {
   const all = [card("h1", "A"), card("h2", "B"), card("h3", "A")];
   it("returns only the caller's own cards", () => expect(inboxFor(all, "A").own.map((c) => c.id).sort()).toEqual(["h1", "h3"]));
   it("never returns another session's card, not even to a session with none", () => {

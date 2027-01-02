@@ -1,5 +1,5 @@
 import { chromium, devices, expect, type Page } from "@playwright/test";
-import { test, openAsk, tapExample, openExamples, SCREENS, openPair } from "./helpers.ts";
+import { test, openAsk, openAskSettled, tapExample, openExamples, openQuestions, SCREENS, openPair } from "./helpers.ts";
 
 // The page side of the review of 2026-12-30. Each number is a finding's.
 const QUOTE = "Labour (our work) 12 months";
@@ -118,7 +118,7 @@ test.describe("11: the answer survives a reload, and an example has an address",
 
 test("12: after typing and pressing Enter the focus is on the answer, with no frame round it; a button still shows its ring", async ({ page, isMobile }) => {
   await reply(page, answered);
-  await openAsk(page);
+  await openAskSettled(page);
   await page.getByTestId("question-input").fill("How long is the labour warranty?");
   if (isMobile) await page.getByTestId("ask-button").press("Enter"); else await page.keyboard.press("Enter");
   const answer = page.getByTestId("answer");
@@ -132,6 +132,7 @@ test("12: after typing and pressing Enter the focus is on the answer, with no fr
 test("13: 'Talk to a person' under an example's answer shows the staff the answer too", async ({ page }) => {
   await openAsk(page);
   await tapExample(page, "Answered with a source");
+  await expect(page.locator(".source .qline").first()).toBeVisible(); // the quotes are drawn again when the page texts arrive, and on a phone that moves the button (a known limit, 31 Dec: a tap at that very moment is lost)
   await page.getByTestId("handoff-aside").getByRole("button", { name: "Talk to a person" }).click();
   await page.getByTestId("handoff-card").getByRole("link").click();
   const card = page.getByTestId("inbox-card").filter({ hasNot: page.getByTestId("example-label") });
@@ -179,6 +180,7 @@ test("16, 17, 18 and 27: the report says what was measured, shows both models, t
   await openPair(page);
   await expect(page.locator("main")).not.toContainText("rises with a better model");
   const about = page.getByTestId("about-runs");
+  await page.getByText("How to read these scores").click(); await openQuestions(page);
   await expect(about).toContainText("Claude Opus 5.5 scored 84%: all but one of its misses were right answers that cited one page too many");
   await expect(about).toContainText(/1,000 questions cost about US\$\d+ on Claude/);
   await expect(about).toContainText("Six of the 40 questions were corrected after the first run");

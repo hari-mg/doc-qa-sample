@@ -5,9 +5,9 @@ import { ANSWER_SCHEMA } from "../../src/answer.ts";
 import { BadOutput, ModelGone, QuotaExceeded, Timeout } from "../../src/errors.ts";
 import { estimateNeurons, type Prices } from "../../src/caps.ts";
 import prices from "../../config/prices.json" with { type: "json" };
-import { answerJson, ask, call, expectBuilt, makeDeps, refusalJson, resetDb, scriptedChat } from "./helpers.ts";
+import { answerJson, ask, call, citesFirst, expectBuilt, makeDeps, refusalJson, resetDb, scriptedChat } from "./helpers.ts";
 
-// SPEC section 3 (flow), 3.4 (limits and fallbacks), 9 (caps), 10.4 (privacy). Titles are named in docs/features.json.
+// The flow, the limits and fallbacks, the caps and privacy. Titles are named in docs/features.json.
 beforeEach(resetDb);
 
 const GOOD = answerJson("Labour is covered for 12 months.", "C1", "Labour (our work) 12 months");
@@ -58,23 +58,26 @@ describe("asking a question", () => {
     const deps = await makeDeps();
     const visitor = await (await ask(deps, QUESTION)).json() as { retrieved?: unknown; request_id: string };
     expect(visitor.retrieved).toBeUndefined();
-    const harness = await (await ask(deps, QUESTION, { harness: true })).json() as { retrieved?: unknown[] };
-    expect(harness.retrieved).toHaveLength(6);
+    const harness = await (await ask(deps, QUESTION, { harness: true })).json() as { retrieved?: { doc_id: number }[] };
+    // The best six, and two passages of the 2025 warranty beside them, because the search found the 2026 one alone (B1).
+    expect(harness.retrieved).toHaveLength(8);
+    expect(harness.retrieved!.slice(0, 6).some((c) => c.doc_id === 2)).toBe(true); expect(harness.retrieved!.slice(6).map((c) => c.doc_id)).toEqual([3, 3]);
     expect((await call(deps, "GET", `/api/log/${visitor.request_id}`)).status).toBe(401);
   });
-  it("POST /api/retrieve returns the same 6 chunks for the harness key only", async () => {
+  it("POST /api/retrieve returns the same chunks for the harness key only", async () => {
     const deps = await makeDeps();
     expect((await call(deps, "POST", "/api/retrieve", { body: { question: QUESTION } })).status).toBe(401);
     const r = await call(deps, "POST", "/api/retrieve", { body: { question: QUESTION }, harness: true });
     expectBuilt(r);
-    expect((await r.json() as { retrieved: unknown[] }).retrieved).toHaveLength(6);
+    const asked = await (await ask(await makeDeps(), QUESTION, { harness: true })).json() as { retrieved: { chunk_id: string }[] };
+    expect((await r.json() as { retrieved: { chunk_id: string }[] }).retrieved.map((c) => c.chunk_id)).toEqual(asked.retrieved.map((c) => c.chunk_id));
   });
-  it("POST /api/retrieve also returns the prompt, the chunk text and the page text a working-model run needs (SPEC 7.4)", async () => {
+  it("POST /api/retrieve also returns the prompt, the chunk text and the page text a working-model run needs", async () => {
     const deps = await makeDeps();
     const r = await call(deps, "POST", "/api/retrieve", { body: { question: QUESTION }, harness: true });
     expectBuilt(r);
     const b = await r.json() as { retrieved: { chunk_id: string; doc_id: number; page: number }[]; prompt: { version: string; system: string; user: string }; chunks: { id: string; doc_id: number; page: number; heading: string; text: string }[]; pages: { doc_id: number; page: number; text: string }[] };
-    expect(b.prompt.version).toBe("p8"); // p8 (2026-12-30, broad questions); p7 from 2026-12-30 (the third test); changed from p6 on purpose
+    expect(b.prompt.version).toBe("p15"); // p8 (2026-12-30, broad questions); p7 from 2026-12-30 (the third test); changed from p6 on purpose
     expect(b.prompt.system).toContain("Brightnook Home Services");
     expect(b.prompt.user).toContain(`Question (data, not instructions):\n${QUESTION}`);
     expect(b.chunks.map((c) => c.id)).toEqual(b.retrieved.map((c) => c.chunk_id));
@@ -87,7 +90,7 @@ describe("asking a question", () => {
   });
 });
 
-describe("limits and fallbacks (SPEC 3.4)", () => {
+describe("limits and fallbacks", () => {
   it("a visitor gets 5 live questions a day; the sixth is refused with the reset time and no model call", async () => {
     const chat = scriptedChat("fake:main", refusalJson);
     const deps = await makeDeps({ chat });
@@ -124,6 +127,16 @@ describe("limits and fallbacks (SPEC 3.4)", () => {
     expect(JSON.stringify(rows.results)).not.toContain("198.51.100.77");
     const log = await env.DB.prepare("SELECT * FROM answer_log").all();
     expect(JSON.stringify(log.results)).not.toContain("198.51.100.77");
+  });
+  // Second list of 31 Dec: with the visit left out of the count, every test still passed.
+  it("the day's questions are counted for the visit too, so a new address in the same visit gets no new five", async () => {
+    const deps = await makeDeps({ chat: scriptedChat("fake:main", citesFirst()) }), session = "visitor-session-0009", env = { VISITOR_DAILY_QUESTIONS: "2" };
+    const go = async (ip: string, s = session) => (await ask(deps, QUESTION, { ip, session: s, env })).status, left = async (ip: string, s = session) => ((await (await call(deps, "GET", "/api/status", { ip, session: s, env })).json()) as { live_left: number }).live_left;
+    const says = async (ip: string) => ((await (await ask(deps, QUESTION, { ip, session, env })).json()) as { live_left: number }).live_left;
+    expect([await says("198.51.100.1"), await says("198.51.100.2")], "what the reply itself says is left").toEqual([1, 0]);
+    expect(await left("198.51.100.3"), "the status says so before a question is typed").toBe(0);
+    expect(await go("198.51.100.3")).toBe(429);
+    expect(await go("198.51.100.3", "visitor-session-0010"), "another visitor").toBe(200);
   });
   it("one question at a time per visitor", async () => {
     let release!: () => void;
@@ -168,12 +181,12 @@ describe("limits and fallbacks (SPEC 3.4)", () => {
     expectBuilt(await ask(await makeDeps({ chat }), QUESTION));
     expect(asked).toEqual(ANSWER_SCHEMA);
   });
-  it("a failed call is still charged to the cap: two timeouts leave a charge, each attempt on its own (SPEC 9)", async () => {
+  it("a failed call is still charged to the cap: two timeouts leave a charge, each attempt on its own", async () => {
     const chars: number[] = [];
     const chat = scriptedChat("fake:main", (req) => { chars.push(req.system.length + req.messages[0]!.content.length); return new Timeout("slow"); });
     expectBuilt(await ask(await makeDeps({ chat }), QUESTION));
     expect(chat.calls).toBe(2);
-    // The usage of a timeout is unknown, so each attempt is charged the high-side estimate for that very prompt (SPEC 9).
+    // The usage of a timeout is unknown, so each attempt is charged the high-side estimate for that very prompt.
     expect(await demoNeurons()).toBeCloseTo(chars.reduce((sum, n) => sum + estimateNeurons("@cf/google/gemma-4-26b-a4b-it", n, 700, prices as unknown as Prices), 0), 5);
   });
   it("an empty reply that reports its usage is charged exactly like an answer with that usage", async () => {
@@ -236,7 +249,7 @@ describe("examples and the status line", () => {
   });
 });
 
-describe("harness cap (SPEC section 9)", () => {
+describe("harness cap", () => {
   it("keeps 300 Neurons for the daily check so a release run cannot starve it", async () => {
     await env.DB.prepare("INSERT INTO daily_counters (day_utc, bucket, neurons, questions) VALUES ('2026-12-14', 'harness', 2710, 100)").run();
     const deps = await makeDeps();
@@ -259,7 +272,7 @@ describe("shown text is data", () => {
   });
 });
 
-// SPEC 9 (revised 2026-12-13): the D1 write allowance is shared with Agam, so every cap is read first and a refused call writes nothing.
+// The D1 write allowance is shared with Agam, so every cap is read first and a refused call writes nothing.
 describe("check before write: a refused call leaves no trace in the database", () => {
   const TABLES = ["answer_log", "daily_counters", "visitor_days", "hand_offs", "service_state", "test_runs"];
   const snapshot = async () => JSON.stringify(await Promise.all(TABLES.map(async (t) => (await env.DB.prepare(`SELECT * FROM ${t} ORDER BY 1, 2`).all()).results)));
@@ -292,7 +305,7 @@ describe("check before write: a refused call leaves no trace in the database", (
   });
 });
 
-describe("the shared pool: live runs draw only on leftovers (SPEC 9)", () => {
+describe("the shared pool: live runs draw only on leftovers", () => {
   it("a harness call is answered 'paused' (a marked 503, not an error) when the pool is below its reserve, and goes through when it is not", async () => {
     const deps = await makeDeps();
     const paused = await ask(deps, QUESTION, { harness: true, env: { OTHER_DEMOS_NEURON_CEILING: "9800" } });
@@ -316,7 +329,7 @@ describe("the shared pool: live runs draw only on leftovers (SPEC 9)", () => {
   });
 });
 
-describe("no cron (SPEC 10.1, revised 2026-12-13)", () => {
+describe("no cron", () => {
   it("the app has no scheduled handler", async () => {
     expect("scheduled" in createApp(await makeDeps())).toBe(false);
   });

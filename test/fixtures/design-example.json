@@ -108,7 +108,7 @@
       "model": "saved-answer",
       "release_date": "2026-12-13",
       "parts": [],
-      "message": "I'll pass this to the support team. (In this demo nothing is sent: your hand-off appears in the Staff inbox.)"
+      "message": "I've passed this to the support team. (In this demo nothing is sent: your hand-off appears in the Staff inbox.)"
      }
     },
     {
@@ -119,7 +119,7 @@
       "model": "saved-answer",
       "release_date": "2026-12-13",
       "parts": [],
-      "message": "I'll pass this to the support team. (In this demo nothing is sent: your hand-off appears in the Staff inbox.)"
+      "message": "I've passed this to the support team. (In this demo nothing is sent: your hand-off appears in the Staff inbox.)"
      }
     }
    ]

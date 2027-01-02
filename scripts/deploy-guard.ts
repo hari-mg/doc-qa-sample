@@ -1,6 +1,7 @@
 // `npm run deploy` runs this first. It refuses to continue unless wrangler.jsonc pins an account_id (read with `wrangler whoami`
-// at the first deploy, SPEC decision (a) revised 2026-12-13), so a deploy never lands in the wrong account by accident.
-import { readFileSync } from "node:fs";
+// at the first deploy), so a deploy never lands in the wrong account by accident.
+import { readFileSync, realpathSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 
 // Removes line and block comments without touching text inside strings.
 export function stripJsoncComments(src: string): string {
@@ -18,12 +19,12 @@ export function stripJsoncComments(src: string): string {
 export function accountPinned(jsonc: string): { ok: boolean; reason: string } {
   const stripped = stripJsoncComments(jsonc);
   const m = /"account_id"\s*:\s*"([^"]*)"/.exec(stripped);
-  if (!m) return { ok: false, reason: 'wrangler.jsonc has no "account_id". Read the account ID with `wrangler whoami` and pin it at the first deploy (SPEC decision (a), revised 2026-12-13).' };
+  if (!m) return { ok: false, reason: 'wrangler.jsonc has no "account_id". Read the account ID with `wrangler whoami` and pin it at the first deploy.' };
   if (!/^[0-9a-f]{32}$/.test(m[1]!)) return { ok: false, reason: `account_id "${m[1]}" is not a 32-character hex Cloudflare account ID.` };
   return { ok: true, reason: "account_id is pinned." };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) { // also in a folder with a space in its name, or behind a link
   const r = accountPinned(readFileSync("wrangler.jsonc", "utf8"));
   console.log(r.reason);
   process.exit(r.ok ? 0 : 1);

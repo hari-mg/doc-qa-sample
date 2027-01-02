@@ -29,7 +29,7 @@ test.describe("Documents and the page view (layers C, L)", () => {
     await expect(page.getByTestId("open-pdf")).toHaveAttribute("href", /\.pdf/);
   });
   test("the page view is one scroll region, with no scrollable box inside it, and the quoted passage is in view when it opens", async ({ page, isMobile }) => {
-    // Found by the control room's read of the screenshots: the page text sat in its own scroll box inside the panel (two scrollbars) and a line was cut in half by the box's edge.
+    // Found by a read of the screenshots: the page text sat in its own scroll box inside the panel (two scrollbars) and a line was cut in half by the box's edge.
     await page.goto("/documents/1/3?hl=" + encodeURIComponent("A Quote is valid for 30 days."));
     const mark = isMobile ? page.getByTestId("page-text").locator("mark").first() : page.getByTestId("page-hit").first();
     await expect(mark).toBeAttached();
@@ -39,7 +39,7 @@ test.describe("Documents and the page view (layers C, L)", () => {
     await expect(page.getByTestId("open-pdf"), "the buttons scrolled away").toBeInViewport();
   });
   test("the page text keeps its paragraphs and bold headings, and leaves out the running header and footer", async ({ page }) => {
-    // Control room, 2026-12-13: the text ran together ("BRIGHTNOOK HOME SERVICES 6. Quotes and approval After ...") and headings fused into sentences.
+    // Design review, 2026-12-13: the text ran together ("BRIGHTNOOK HOME SERVICES 6. Quotes and approval After ...") and headings fused into sentences.
     await page.goto("/documents/1/3?hl=" + encodeURIComponent("A Quote is valid for 30 days."));
     const text = page.getByTestId("page-text");
     await expect(text.locator("mark").first()).toBeVisible();

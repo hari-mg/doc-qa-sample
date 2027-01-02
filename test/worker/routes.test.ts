@@ -24,6 +24,12 @@ describe("page routes and missing files", () => {
     expect(res.status).toBe(404);
     expect(await res.text()).toContain("SHELL");
   });
+  it.each([["/documents/99/1", 404], ["/documents/3/99", 404], ["/documents/3/0", 404], ["/report/zzz", 404], ["/documents/3/2", 200], ["/report/run-1", 200]])("E7: a page or a run that does not exist is not found, and one that does is: %s, %s", async (path, status) => {
+    const files = { fetch: async (input: Request | string) => { const p = new URL(typeof input === "string" ? input : input.url).pathname; return p === "/docs/manifest.json" ? Response.json([{ id: 3, title: "Three", pages: 4 }]) : p === "/results/index.json" ? Response.json([{ id: "run-1" }]) : assets.fetch(input); } } as unknown as Fetcher;
+    const res = await call(await makeDeps(), "GET", path, { env: { ASSETS: files } });
+    expect(res.status).toBe(status);
+    expect(await res.text()).toContain("SHELL");
+  });
   it.each(["/docs/nope.pdf", "/missing.js", "/shots/nope.png", "/results/nope.json", "/favicon.ico"])("a missing file %s is a plain 404, not the app", async (path) => {
     const res = await call(await makeDeps(), "GET", path, { env: { ASSETS: assets } });
     expect(res.status).toBe(404);

@@ -17,7 +17,7 @@ async function results(fault?: Fault): Promise<CaseResult[]> {
   return out;
 }
 
-describe("report (SPEC 7.4: JSON and REPORT.md from the same run)", () => {
+describe("report", () => {
   it("a clean run says every pass mark is met and lists no failed question", async () => {
     const md = renderMarkdown(buildReport(await results(), META));
     expect(md).toContain("Every pass mark is met.");
@@ -44,7 +44,7 @@ describe("report (SPEC 7.4: JSON and REPORT.md from the same run)", () => {
     expect(out.find((r) => r.id === "H01")!.what_happened).toMatch(/missing \d+ expected fact/);
     expect(out.filter((r) => r.pass).every((r) => r.what_happened === undefined)).toBe(true);
   });
-  it("has the seven marks of SPEC 7.3", async () => expect(buildReport(await results(), META).marks).toHaveLength(7));
+  it("has the seven marks", async () => expect(buildReport(await results(), META).marks).toHaveLength(7));
   it("a release run needs every held-out question asked exactly 3 times, or the report is refused", async () => {
     const full = await results();
     expect(() => buildReport(full, { ...META, release: true })).not.toThrow();
@@ -55,7 +55,7 @@ describe("report (SPEC 7.4: JSON and REPORT.md from the same run)", () => {
   it("reports the cost per question in US$ at the paid rate, from the price table", async () => {
     const r = buildReport(await results(), { ...META, usd_per_1000_neurons: 0.011 });
     expect(r.measures.median_cost_per_question_usd_paid_rate).toBe("0.00033"); // oracle: 30 Neurons x 0.011 / 1000
-    expect(renderMarkdown(r)).toContain("median cost per question usd paid rate: 0.00033");
+    expect(renderMarkdown(r)).toContain("Typical cost per question at Cloudflare's paid rate, US$: 0.00033");
   });
   it("a development run on a local model says so at the top, and a release run on a local model is refused", async () => {
     const md = renderMarkdown(buildReport(await results(), { ...META, model_location: "local", split: "dev" }));

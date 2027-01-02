@@ -43,7 +43,7 @@ describe("harness scoring: the bad side (planted faults are caught)", () => {
     for (const r of results.filter((x) => on(x.case))) expect(caught(r), `${r.case.id} (${fault}) fails the right score`).toBe(true);
   });
 
-  it("a hand-off where a plain decline was expected, or the reverse, counts as not answered (the mark) but fails score 3 (SPEC 7.2, 7.3)", async () => {
+  it("a hand-off where a plain decline was expected, or the reverse, counts as not answered (the mark) but fails score 3", async () => {
     const results = await runAll("wrong_handoff", (c) => !answerable(c));
     const touched = results.filter((r) => !answerable(r.case));
     expect(touched.every((r) => r.pass)).toBe(true);
@@ -75,7 +75,7 @@ describe("harness scoring: the bad side (planted faults are caught)", () => {
     expect(scoreRun(c, mk(true, "made up words that are nowhere"), corpus.pages).correct_source).toBe(false);
   });
   it("keeps what the report's per-question table shows: the status, the answer in words, and the pages cited", () => {
-    // Control room, 2026-12-13: the table leads with question, answer, cited page and result, as an eval viewer does.
+    // Design review, 2026-12-13: the table leads with question, answer, cited page and result, as an eval viewer does.
     const c = cases.find((x) => x.id === "D01")!;
     const gold = c.gold_pages[0]!;
     const m = /^d(\d+):p(\d+)$/.exec(gold)!;
@@ -127,7 +127,7 @@ describe("the seven marks in plain words (decision 9, 2026-12-22)", () => {
   });
 });
 
-describe("three-run rule (SPEC 7.3)", () => {
+describe("three-run rule", () => {
   it("a question passes only if all runs pass", async () => {
     const c = cases[0]!;
     const good = (await runCase(new OracleTarget(corpus, cases), c)).score;

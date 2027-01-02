@@ -1,7 +1,7 @@
 // Asks a real model the everyday questions and the planted pages of cases/everyday.json, through the same search, prompt, checks and one more try as the demo.
 //   node scripts/check-everyday.ts [out.json] [ids, comma separated] [--dev]   (--dev: the 40 development cases instead; never the held-out ones)
 // Runs on this Mac by default (Ollama: Gemma 4 26B and an embedder), so it uses no Neurons, no key and no network. Any other model: the same
-// environment values as the Worker (SPEC 8). It writes only the file named. It is a check to read, not a score: these questions were seen while fixing.
+// environment values as the Worker. It writes only the file named. It is a check to read, not a score: these questions were seen while fixing.
 import { readFileSync, writeFileSync } from "node:fs";
 import { createInMemoryVectorStore } from "../src/adapters/index.ts";
 import { answerFlow } from "../src/answer-flow.ts";
@@ -9,7 +9,7 @@ import { chunkPages } from "../src/chunker.ts";
 import { modelPartsFromEnv } from "../src/compose.ts";
 import { normalise } from "../harness/normalise.ts";
 import { ingestFolder } from "../src/ingest.ts";
-import { forTheCase, labelled, type DocumentInfo } from "../src/labels.ts";
+import { labelled, type DocumentInfo } from "../src/labels.ts";
 import { findChunks, findMore } from "../src/retrieval.ts";
 import { ANSWER_SCHEMA } from "../src/answer.ts";
 import { CHECK_SCHEMA } from "../src/second-check.ts";
@@ -35,7 +35,7 @@ const index = await ingestFolder("public/docs", { embedder: parts.embedder, stor
 const documents = JSON.parse(readFileSync("public/docs/manifest.json", "utf8")) as DocumentInfo[];
 
 async function run(c: Case, pages = index.pages): Promise<{ row: Record<string, unknown>; faults: string[] }> {
-  const chunks = forTheCase(c.question, labelled(pages === index.pages ? index.chunks : chunkPages(pages), documents), documents, new Date());
+  const chunks = labelled(pages === index.pages ? index.chunks : chunkPages(pages), documents);
   const find = { ...parts, store, searchTimeoutMs: 60_000 };
   let calls = 0, checks = 0;
   const t = Date.now();

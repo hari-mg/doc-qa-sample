@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { loadCorpus, type Corpus } from "../../harness/corpus.ts";
 
-// SPEC section 6 and 3.5: the made-up document set, built from fixed-size page boxes.
+// The made-up document set, built from fixed-size page boxes.
 const SPEC_PAGES: Record<number, number> = { 1: 6, 2: 4, 3: 3, 4: 3, 5: 3, 6: 3, 7: 2, 8: 8, 9: 8, 10: 8, 11: 3, 12: 4, 13: 3, 14: 2 };
 let corpus: Corpus;
 beforeAll(async () => { corpus = await loadCorpus(); });
@@ -31,7 +31,7 @@ describe("document set", () => {
     expect(corpus.docs.filter((d) => d.superseded_by !== null).map((d) => [d.id, d.superseded_by])).toEqual([[3, 2]]);
     expect(corpus.pages.get("d03:p1")).toContain("SUPERSEDED");
   });
-  it("shows no email address, phone number, web address or contact link (Upwork rule, SPEC 3.3)", () => {
+  it("shows no email address, phone number, web address or contact link (a rule of this sample)", () => {
     for (const [ref, text] of corpus.pages) {
       expect(text, ref).not.toMatch(/[\w.+-]+@[\w-]+\.[a-z]{2,}/i);
       expect(text, ref).not.toMatch(/\b\d{3}[-. ]\d{3,4}[-. ]\d{4}\b|\(\d{3}\)\s?\d{3}/);

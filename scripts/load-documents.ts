@@ -109,7 +109,7 @@ export async function loadFolder(o: LoadOptions): Promise<Loaded> {
     if (known && !d.write && (same || !m)) return { ...known, pages: d.pages.length, superseded_by: known.superseded_by && keep.has(known.superseded_by) ? known.superseded_by : null };
     return { id: d.id, slug: d.file.replace(/\.pdf$/i, ""), title: m?.title ?? known?.title ?? titleOf(d.file), ...caseOf(m ?? (d.sameText ? known : undefined)), audience: m?.audience ?? known?.audience ?? "customers", version: m?.version ?? null, superseded_by: newer, pages: d.pages.length, pdf_path: `docs/${d.file}`, ...(d.write || known?.pictures === false ? { pictures: false } : {}) };
   }).sort((a, b) => a.id - b.id);
-  const printed = (line: { doc_id: number; page: number; text: string }) => quoteAppearsOnPage(line.text, docs.find((d) => d.id === line.doc_id)?.pages[line.page - 1]?.text ?? "");
+  const printed = (line: { doc_id?: number; page?: number; text: string }) => quoteAppearsOnPage(line.text, docs.find((d) => d.id === line.doc_id)?.pages[(line.page ?? 0) - 1]?.text ?? "");
   const company = readJson<Company>(join(root, "config/company.json"), {} as Company);
   if (!o.dryRun) {
     const texts = readJson<Record<string, unknown>>(join(site, "pages.json"), {}), geo = readJson<Record<string, unknown>>(join(site, "geo.json"), {});
@@ -126,7 +126,7 @@ export async function loadFolder(o: LoadOptions): Promise<Loaded> {
 
   // 4. What the owner must know.
   for (const [kind, line] of Object.entries(company.safety ?? {})) {
-    if (!printed(line)) result.warnings.push(`The safety line for "${kind}" in config/company.json is not on document ${line.doc_id}, page ${line.page}. Visitors in danger see that line first: put your own there.`);
+    if (line.doc_id !== undefined && !printed(line)) result.warnings.push(`The safety line for "${kind}" in config/company.json is not on document ${line.doc_id}, page ${line.page}. Visitors in danger see that line first: put your own there.`);
   }
   // An answer passes on only the phone numbers and addresses the company has listed, so name the ones it has not.
   const unlisted = contactsIn(docs.flatMap((d) => d.pages.map((p) => p.text)).join("\n")).filter((c) => factsNotIn(c, [], { contacts: company.contacts }).length > 0);

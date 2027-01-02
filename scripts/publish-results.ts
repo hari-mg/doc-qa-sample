@@ -11,7 +11,7 @@ mkdirSync("public/results", { recursive: true });
 writeFileSync(`public/results/${id}.json`, JSON.stringify(report));
 const indexPath = "public/results/index.json";
 const index = (existsSync(indexPath) ? JSON.parse(readFileSync(indexPath, "utf8")) : []) as { id: string }[];
-// A working-model run (Mac adapter) cannot measure the log, cost and speed marks, so it is judged on its answer marks; the screen's DEMO_MARK pattern in public/app.js names the same marks.
+// A working-model run (Mac adapter) cannot measure the log, cost and speed marks, so it is judged on its answer marks; the screen's TAKEN_OUT pattern in public/app.js names the same marks.
 const demoMark = /log entry|cost per question|answer time|answers arrive/;
 const answerPass = (report as unknown as { marks: { name: string; pass: boolean }[] }).marks.filter((k) => !demoMark.test(k.name)).every((k) => k.pass);
 const entry = { id, time_utc: report.meta.time_utc, model: report.meta.model, split: report.meta.split, release: !!report.meta.release, all_pass: report.all_pass, answer_pass: answerPass };

@@ -29,7 +29,7 @@ describe("docs/features.json", () => {
   it("says nothing about plans: no 'planned', 'coming soon' or 'roadmap'", () => {
     expect(JSON.stringify(features)).not.toMatch(/\b(planned|coming soon|roadmap|will be added)\b/i);
   });
-  it("shows no contact details (Upwork rule): no email, phone or contact link in any feature text", () => {
+  it("shows no contact details (a rule of this sample): no email, phone or contact link in any feature text", () => {
     expect(JSON.stringify(features)).not.toMatch(/@[\w-]+\.|https?:\/\/|\b\d{3}[-. ]\d{3}[-. ]\d{4}\b|mailto:|tel:/i);
   });
 });

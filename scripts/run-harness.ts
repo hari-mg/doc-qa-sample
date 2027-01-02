@@ -1,4 +1,4 @@
-// A harness run that remembers what it finished and resumes after a pause (SPEC 7.3, 9). For the release run:
+// A harness run that remembers what it finished and resumes after a pause. For the release run:
 //   TARGET_URL=<demo> HARNESS_KEY=... [TARGET_MODEL=claude-code CLAUDE_MODEL=sonnet] npm run harness:resume -- --release
 // Run it again after a pause (the shared Neuron pool below its reserve, or Claude's plan limit); it asks only what is missing.
 // When it says "complete", build the report: node scripts/make-report.ts results/raw/held_out-ledger.json <out-dir> --release --model <label>
@@ -16,7 +16,7 @@ const val = (n: string, d: string) => { const i = process.argv.indexOf(n); retur
 const release = has("--release");
 const split = release ? "held_out" : "dev";
 const repeats = Number(val("--repeat", release ? "3" : "1"));
-if (release && repeats !== 3) { console.error("a release run asks every question exactly 3 times (SPEC 7.3)"); process.exit(2); }
+if (release && repeats !== 3) { console.error("a release run asks every question exactly 3 times"); process.exit(2); }
 const model = process.env.TARGET_MODEL === "claude-code" ? `claude-code:${process.env.CLAUDE_MODEL ?? "sonnet"}` : (process.env.MODEL_LABEL ?? "demo");
 const ledgerPath = val("--ledger", `results/raw/${split}-ledger.json`);
 const dataset = createHash("sha1").update(readFileSync(release ? "cases/held-out.json" : "cases/dev.json")).digest("hex").slice(0, 8);

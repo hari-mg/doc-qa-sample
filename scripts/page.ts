@@ -1,15 +1,15 @@
 // Writes the company's name, its first words and the document counts into public/index.html, from config/company.json and public/docs/manifest.json.
 // The page holds them as plain text, so the first view is right before any script has run; `npm run ingest` calls this, and test/unit/page.test.ts fails when the page and the settings disagree.
-export type Company = { name: string; about: string; wordmark: string[]; made_up?: boolean; /** What to add to a question that found nothing. */ detail_hint: string; heading: string; first_question: string; source_of_answers: string; address: string; /** Its own phone numbers and addresses, the only ones an answer may pass on. */ contacts?: string[]; /** One sentence of the company's own, shown wherever there is no answer. */ safety_short?: string; safety: Record<string, { doc_id: number; page: number; text: string }> };
+export type Company = { name: string; about: string; wordmark: string[]; made_up?: boolean; /** What the documents are about, for a question that found nothing. */ covers: string; heading: string; first_question: string; source_of_answers: string; address: string; /** Its own phone numbers and addresses, the only ones an answer may pass on. */ contacts?: string[]; /** One sentence of the company's own, shown wherever there is no answer. */ safety_short?: string; /** What a visitor in danger reads first. A line that stands on a page names it, and the page links to it. */ safety: Record<string, { doc_id?: number; page?: number; text: string }> };
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-export function fillPage(html: string, c: Company, docs: { pages: number; id?: number; title?: string }[], /** Is the danger line printed on the page the settings name? Another company's documents may use the same numbers. */ printed: (line: { doc_id: number; page: number; text: string }) => boolean = () => true): string {
+export function fillPage(html: string, c: Company, docs: { pages: number; id?: number; title?: string }[], /** Is the danger line printed on the page the settings name? Another company's documents may use the same numbers. */ printed: (line: { doc_id?: number; page?: number; text: string }) => boolean = () => true): string {
   const [first = c.name, second = ""] = c.wordmark, short = first + second, sample = c.made_up ? " (sample project)" : "";
   const documents = count(docs.length, "document"), pages = count(docs.reduce((s, d) => s + d.pages, 0), "page"), madeUp = c.made_up ? "made-up " : "";
   const meta = (key: string, value: string, attr = "property") => `<meta ${attr}="${key}" content="${esc(value)}">`;
-  const line = c.safety?.danger, page = docs.find((d) => d.id !== undefined && d.id === line?.doc_id && line.page <= d.pages && printed(line));
+  const line = c.safety?.danger, page = docs.find((d) => d.id !== undefined && d.id === line?.doc_id && (line.page ?? Infinity) <= d.pages && printed(line));
   const safety = !c.safety_short ? "" : ` data-safety="${esc(c.safety_short)}"${line && page ? ` data-safety-source="${esc(`${page.title}, page ${line.page}`)}" data-safety-href="${esc(`/documents/${line.doc_id}/${line.page}?hl=${encodeURIComponent(line.text)}`)}"` : ""}`;
   const head = [
     `<title>${esc(`Document Q&A with page citations${c.made_up ? sample : `: ${c.name}`}`)}</title>`,
@@ -35,7 +35,7 @@ export function fillPage(html: string, c: Company, docs: { pages: number; id?: n
     return out;
   };
   let out = swap(html, /(<!-- Written by [^>]*-->\n)[\s\S]*?(\n<!-- End of the written part\. -->)/, (m) => `${m[1]}${head}${m[2]}`, "head");
-  out = swap(out, /<html lang="en" data-documents="\d+"[^>]*>/, () => `<html lang="en" data-documents="${docs.length}" data-made-up="${!!c.made_up}" data-hint="${esc(c.detail_hint)}"${safety}>`, "count");
+  out = swap(out, /<html lang="en" data-documents="\d+"[^>]*>/, () => `<html lang="en" data-documents="${docs.length}" data-made-up="${!!c.made_up}" data-covers="${esc(c.covers)}"${safety}>`, "count");
   out = swap(out, /(<aside class="sample-banner"[^>]*?)( hidden)?>/, (m) => `${m[1]}${c.made_up ? "" : " hidden"}>`, "sample line");
   out = swap(out, /(<textarea id="first-q"[^>]* placeholder=")[^"]*"/, (m) => `${m[1]}${esc(c.first_question)}"`, "first question");
   // The wordmark holds one element of its own, the rest is plain text up to the next tag.

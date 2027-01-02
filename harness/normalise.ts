@@ -1,4 +1,4 @@
-// Normalising numbers, units and dates before matching (SPEC 7.2, score 1). Pure and tested.
+// Normalising numbers, units and dates before matching. Pure and tested.
 const WORDS: Record<string, string> = {
   zero: "0", one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9", ten: "10",
   eleven: "11", twelve: "12", thirteen: "13", fourteen: "14", fifteen: "15", sixteen: "16", seventeen: "17", eighteen: "18",
@@ -29,5 +29,5 @@ export function factsMatch(patterns: string[], text: string): { ok: boolean; mis
   return { ok: missing.length === 0, missing };
 }
 
-/** Quote verification used by the harness: the same function the Worker uses (SPEC 3.1 step 6). */
+/** Quote verification used by the harness: the same function the Worker uses. */
 export { quoteAppearsOnPage as quoteOnPage } from "../src/verify.ts";

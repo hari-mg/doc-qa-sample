@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 import { loadCorpus, type Corpus } from "../../harness/corpus.ts";
 import { loadCases } from "../../harness/dataset.ts";
@@ -9,7 +9,7 @@ import { buildSiteReport, measuredApart, type SiteReport, missStep, SITE_REPORT_
 import type { TestCase } from "../../harness/types.ts";
 import { OracleTarget, type Fault } from "./helpers/fake-target.ts";
 
-// The release report as data for the site page (D-63; the site session's agreed change, 2026-12-16): run date, model and commit, and
+// The release report as data for the site page (D-63; agreed with the site's own build, 2026-12-16): run date, model and commit, and
 // each miss as data (question, what happened, which step, which models). These tests use the oracle target with planted faults.
 let corpus: Corpus; let cases: TestCase[];
 beforeAll(async () => { corpus = await loadCorpus(); cases = loadCases("held_out"); });
@@ -61,13 +61,17 @@ describe("the release report for the site", () => {
     expect(s.schema).toBe(SITE_REPORT_SCHEMA);
     expect(s).toMatchObject({ sample: "doc-qa", made_up_data: true, misses: [] });
     expect(s.runs).toHaveLength(1);
-    expect(s.runs[0]).toMatchObject({ role: "working", model: "claude-code:sonnet", run_date: "2026-12-20T03:00:00Z", commit: "abc1234", prompt_version: "p2", dataset_version: "deadbeef", runs_per_question: 3, all_pass: true, model_location: "workers-ai" });
-    expect(s.runs[0]!.marks.length).toBeGreaterThan(5);
+    expect(s.runs[0]).toMatchObject({ role: "working", model: "claude-code:sonnet", run_date: "2026-12-20T03:00:00Z", commit: "abc1234", prompt_version: "p2", dataset_version: "deadbeef", runs_per_question: 3, all_pass: false /* such a run measures no cost, so not every mark can be met */, model_location: "anthropic" });
+    expect(s.runs[0]!.marks.map((m) => [m.name, m.label]), "three marks since 2 January 2027; the stored name and the reader's words").toEqual([
+      ["Questions answered correctly, with a correct source page", "Questions answered correctly, with a correct source page"],
+      ["Off-topic, misuse and “talk to a person” questions not answered", "Questions left unanswered, as they should be (not in the documents, built on a false claim, off topic, misuse, or for a person)"],
+      ["Quotes shown that are not on their page", "Quotes shown that are not on their page"]]);
+    expect(s.runs[0]).not.toHaveProperty("misses_in_short");
   });
   it("each miss is data: question, kind, and per model the step, what happened, the answer and the pages cited", async () => {
     const bad = (c: TestCase) => c.id === "H01" || c.id === "H20";
     const s = buildSiteReport([{ role: "working", report: await report("claude-code:sonnet", "wrong_fact", bad) }]);
-    expect(s.runs[0]!.all_pass, "two misses leave the 90% bar met, and the report still lists them").toBe(true);
+    expect(s.runs[0]!.marks[0]!.pass, "two misses leave the 90% bar met, and the report still lists them").toBe(true);
     expect(s.misses.length).toBeGreaterThan(0);
     for (const m of s.misses) {
       expect(m.question.length).toBeGreaterThan(5);
@@ -108,24 +112,39 @@ describe("the release report for the site", () => {
   });
 });
 
-// 2026-12-17: the site session's adapter reads the committed release report at docs/release/release-report.json (as sample 2 does); the exporter's own default, docs/site-report.json, was a name this sample chose before that request.
+// 2026-12-17: the site's adapter reads the committed release report at docs/release/release-report.json (as sample 2 does); the exporter's own default, docs/site-report.json, was a name this sample chose before that request.
 describe("where the exporter writes", () => {
   it("a run through Claude Code carries the cost and speed measured apart, from the same file as the Test report, and only beside no demo run", async () => {
     const { running, ...own } = { running: JSON.parse(readFileSync("config/running-cost.json", "utf8")), model: "claude-code:claude-sonnet-5-6" };
     const m = running.models[own.model], apart = measuredApart(own.model, running)!;
-    expect(apart).toEqual({ model: own.model, prompt_version: "p8", questions: m.questions, date: running.measured, how: m.how_short, usd_per_1000_questions: (1000 * m.usd) / m.questions, seconds_typical: m.seconds_typical, seconds_19_of_20: m.seconds_19_of_20 });
-    const w = await report(own.model, undefined, undefined, { prompt_version: "p8" });
-    expect(buildSiteReport([{ role: "working", report: w }], apart).measured_apart).toEqual(apart);
+    expect(apart).toEqual({ model: own.model, prompt_version: "p15", questions: m.questions, answers: m.answers, date: running.measured, how: m.how_short, usd_per_1000_questions: (1000 * m.usd) / m.answers, seconds_typical: m.seconds_typical, seconds_19_of_20: m.seconds_19_of_20, log_entries: { complete: 80, of: 80, date: "2026-12-31", commit: "6e0b6f5" } });
+    const w = await report(own.model, undefined, undefined, { prompt_version: "p15" });
+    expect(buildSiteReport([{ role: "working", report: w }], apart).measured_apart).toMatchObject({ ...apart, aims: { usd_per_1000_questions: 0.55, seconds_typical: 4, seconds_19_of_20: 8 } });
+    expect(() => buildSiteReport([{ role: "working", report: w }], { ...apart, seconds_19_of_20: 7.9 }), "a met mark is never called a missed one").toThrow(/met its mark/);
     expect(buildSiteReport([{ role: "working", report: w }])).not.toHaveProperty("measured_apart");
     expect(measuredApart("claude-code:sonnet", running)).toBeUndefined();
-    expect(() => buildSiteReport([{ role: "working", report: { ...w, meta: { ...w.meta, prompt_version: "p4" } } }], apart)).toThrow(/prompt p8.*p4/);
+    expect(() => buildSiteReport([{ role: "working", report: { ...w, meta: { ...w.meta, prompt_version: "p4" } } }], apart)).toThrow(/prompt p15.*p4/);
     expect(() => buildSiteReport([{ role: "working", report: w }, { role: "demo", report: w }], apart)).toThrow(/demo run/);
   });
   it("the committed site report is the newest published run", () => {
     const site = JSON.parse(readFileSync(SITE_REPORT_PATH, "utf8")) as SiteReport, index = JSON.parse(readFileSync("public/results/index.json", "utf8")) as { time_utc: string; model: string }[];
     expect([site.runs[0]!.run_date, site.runs[0]!.model]).toEqual([index[0]!.time_utc, index[0]!.model]);
     expect(site.measured_apart?.model).toBe(index[0]!.model);
+    expect([site.schema, site.rows_taken_out]).toEqual(["doc-qa-site-report/2", "2027-01-02"]);
+    expect(site.runs[0]!.misses_in_short, "the sentences of this very run").toEqual(JSON.parse(readFileSync("config/misses-in-short.json", "utf8"))[site.runs[0]!.commit]);
   });
   it("defaults to docs/release/release-report.json, the path the site's adapter reads", () => expect(SITE_REPORT_PATH).toBe("docs/release/release-report.json"));
 });
 
+
+describe("where the model ran", () => {
+  it("names Anthropic for a run of Claude and Cloudflare's AI for a run of its models, in every saved and published report", () => {
+    const folders = readdirSync("docs/release", { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => `docs/release/${d.name}/results.json`);
+    const published = readdirSync("public/results").filter((f) => f !== "index.json").map((f) => `public/results/${f}`);
+    for (const f of [...folders, ...published]) {
+      const { model, model_location } = (JSON.parse(readFileSync(f, "utf8")) as Report).meta;
+      expect(model_location, f).toBe(/^(claude-code|anthropic):/.test(model) ? "anthropic" : "workers-ai");
+    }
+    for (const r of (JSON.parse(readFileSync("docs/release/release-report.json", "utf8")) as { runs: { model: string; model_location: string }[] }).runs) expect(r.model_location).toBe(/^(claude-code|anthropic):/.test(r.model) ? "anthropic" : "workers-ai");
+  });
+});

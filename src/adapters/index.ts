@@ -1,8 +1,8 @@
-// Adapters for the model interface and the selection by environment values (SPEC section 8).
+// Adapters for the model interface and the selection by environment values.
 // Chat: fake, workers-ai, openai-compatible (Ollama, vLLM, OpenAI), anthropic. Embeddings: fake, workers-ai, openai-compatible.
 // Re-ranking: passthrough, workers-ai. Vector store: in-memory and Vectorize. Every provider failure becomes one of the typed errors.
-import { BadOutput, Busy, CHAT_TIMEOUT_MS, ModelGone, NoSecondTry, QuotaExceeded, withTimeout } from "../errors.ts";
-import type { Usage } from "../errors.ts";
+import { BadOutput, Busy, CHAT_TIMEOUT_MS, Down, ModelGone, NoSecondTry, QuotaExceeded, withTimeout } from "../errors.ts";
+import type { Failure, Usage } from "../errors.ts";
 import type { ChatModel, Embedder, Reranker, VectorStore } from "../ports/model.ts";
 import type { PoolMeter } from "../caps.ts";
 
@@ -23,7 +23,7 @@ const num = (env: AdapterEnv, name: string, fallback: number): number => {
   return n;
 };
 
-/** Maps a provider failure to the typed errors of SPEC section 8. 410 or code 5028: the model is switched off; the daily allocation: the account is out of Neurons. */
+/** Maps a provider failure to the typed errors of src/errors.ts. 410 or code 5028: the model is switched off; the daily allocation: the account is out of Neurons. */
 function classify(status: number | undefined, message: string): Error {
   if (status === 410 || /\b5028\b|model has been (deprecated|decommissioned)/i.test(message)) return new ModelGone(message);
   if (/\b4006\b|daily free allocation/i.test(message)) return new QuotaExceeded(message);
@@ -35,17 +35,60 @@ function accessAgain(message: string): string | undefined {
   const m = /regain access on (\d{4}-\d{2}-\d{2})(?:(?: at |T| )(\d{2}:\d{2}))?/i.exec(message), at = m ? Date.parse(`${m[1]}T${m[2] ?? "00:00"}:00Z`) : NaN;
   return at > Date.now() ? new Date(at).toISOString() : undefined;
 }
+/** "retry-after": seconds, or a date. */
+function toldToWait(headers: Headers): number | undefined {
+  const v = headers.get("retry-after");
+  if (!v) return undefined;
+  const ms = Number.isFinite(Number(v)) ? Number(v) * 1000 : Date.parse(v) - Date.now();
+  return Number.isFinite(ms) ? Math.max(0, ms) : undefined;
+}
 /**
- * What a failed Claude call means (the API's own pages on errors, rate limits and spend limits, read 2026-12-30). A limit you set yourself answers 400, the account's own monthly cap 429
- * without a time to wait, no credit 400, a billing problem 402: in all four the money is gone and asking again is no use.
+ * What a failed Claude call means (the API's own pages on errors, rate limits and spend limits, read 2026-12-31). A limit you set yourself answers 400, the account's own monthly cap 429
+ * without a time to wait, no credit 400, a billing problem 402: in all four the money is gone and asking again is no use. The limit you set has no code of its own, only an English sentence:
+ * should that change, it is a request the service does not take, and the app then finds out for itself whether any question works (src/service.ts).
+ * OpenAI answers 429 for a used-up balance or limit as well as for too many requests, and tells them apart by `error.code` (its error codes guide, read 2026-12-31).
  */
-function claudeFailure(res: Response, body: string): Error {
-  let type = "", message = body, code = "";
-  try { const e = JSON.parse(body).error; type = String(e.type); message = String(e.message); code = String(e.details?.error_code ?? ""); } catch { /* not JSON: a gateway's own page */ }
-  const said = `Claude answered HTTP ${res.status} ${type}: ${message.slice(0, 200)}`;
-  if (res.status === 402 || code === "enforced_spend_limit_reached" || /reached your (?:specified )?(?:workspace )?API usage limits|credit balance is too low/i.test(message)) return new QuotaExceeded(said, { paid: true, backAt: accessAgain(message) });
-  if (res.headers.get("x-should-retry") === "false" || (res.status >= 400 && res.status < 500 && ![408, 409, 429].includes(res.status))) return new NoSecondTry(said);
-  return res.status === 429 || res.status === 529 ? new Busy(said) : new Error(said);
+function serviceFailure(who: string, status: number, headers: Headers, body: string, usage?: Usage): Error {
+  let type = "", message = body, code = "", id = headers.get("request-id") ?? headers.get("x-request-id") ?? "";
+  try { const j = JSON.parse(body), e = j.error; type = String(e.type ?? ""); message = String(e.message); code = String(e.details?.error_code ?? e.code ?? ""); id ||= String(j.request_id ?? ""); } catch { /* not JSON: a gateway's own page */ }
+  const said = `${who} answered HTTP ${status}${type ? ` ${type}` : ""}${code ? ` (${code})` : ""}${id ? `, request ${id}` : ""}`;
+  const failure = (kind: Failure["kind"]): Failure => ({ kind, http: status, ...(type ? { type } : {}), ...(id ? { request_id: id } : {}), ...(code ? { said: code } : {}) });
+  if (status === 402 || type === "insufficient_quota" || NO_MONEY.test(code) || /reached your (?:specified )?(?:workspace )?API usage limits|credit balance is too low/i.test(message)) return new QuotaExceeded(said, { paid: true, backAt: accessAgain(message), failure: failure("money") });
+  if (status === 429 || status === 529) return headers.get("x-should-retry") === "false" ? new NoSecondTry(said, { failure: failure("busy"), usage }) : new Busy(said, { waitMs: toldToWait(headers), failure: failure("busy"), usage });
+  if (headers.get("x-should-retry") === "false" || (status >= 400 && status < 500 && ![408, 409].includes(status))) return new NoSecondTry(said, { failure: failure(status === 401 || status === 403 ? "key" : status === 404 ? "model" : status < 500 ? "request" : "down"), usage });
+  return new Down(said, { failure: failure("down"), usage });
+}
+const NO_MONEY = /^(enforced_spend_limit_reached|insufficient_quota|credit_balance_exhausted|(organization|project|api_key)_spend_limit_exceeded|organization_usage_limit_exceeded)$/;
+/** The HTTP status an error has when it comes in the middle of a reply that began well. */
+const IN_STREAM: Record<string, number> = { overloaded_error: 529, rate_limit_error: 429, timeout_error: 504 };
+
+type ClaudeReply = { text: string; stop: string; category?: string; usage: Usage };
+/** A reply sent in pieces (server-sent events), each piece of its text passed on as it comes. */
+async function readClaudeStream(res: Response, onText: (piece: string) => void): Promise<ClaudeReply> {
+  const out: ClaudeReply = { text: "", stop: "", usage: { inputTokens: 0, outputTokens: 0 } }, reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();
+  let left = "", ended = false;
+  const cut = () => new Down("Claude's reply stopped in the middle", { failure: { kind: "down", said: "cut off" }, usage: out.usage });
+  try {
+    for (;;) {
+      let piece: ReadableStreamReadResult<string>;
+      try { piece = await reader.read(); } catch { throw cut(); }
+      if (piece.done) break;
+      const lines = (left + piece.value).split(/\r?\n/);
+      left = lines.pop()!;
+      for (const line of lines) {
+        if (!line.startsWith("data:")) continue;
+        let e: any; // eslint-disable-line @typescript-eslint/no-explicit-any
+        try { e = JSON.parse(line.slice(5)); } catch { throw cut(); }
+        if (e.type === "message_start") out.usage = { inputTokens: whole(e.message?.usage?.input_tokens), outputTokens: whole(e.message?.usage?.output_tokens) };
+        else if (e.type === "content_block_delta" && e.delta?.type === "text_delta") { out.text += e.delta.text; onText(e.delta.text); }
+        else if (e.type === "message_delta") { out.stop = String(e.delta?.stop_reason ?? ""); out.category = e.delta?.stop_details?.category; out.usage.outputTokens = whole(e.usage?.output_tokens); }
+        else if (e.type === "message_stop") ended = true;
+        else if (e.type === "error") throw serviceFailure("Claude", IN_STREAM[e.error?.type] ?? 500, res.headers, JSON.stringify(e), out.usage);
+      }
+    }
+  } finally { reader.cancel().catch(() => {}); }
+  if (!ended) throw cut();
+  return out;
 }
 
 /** Current Claude and OpenAI models may think before they answer, and that counts against the reply's length limit: this much is added so the answer itself is not cut off. */
@@ -68,7 +111,7 @@ export function createChatModel(env: AdapterEnv): ChatModel {
     caller?.addEventListener("abort", () => stop.abort());
     // A call nobody waits for any more is stopped where the service can be told.
     const r = await withTimeout(run(stop.signal), timeoutMs, provider).finally(() => stop.abort());
-    // An empty reply is billed but unusable: BadOutput carries the usage so the cap still counts it (SPEC 9).
+    // An empty reply is billed but unusable: BadOutput carries the usage so the cap still counts it.
     if (r.text.trim() === "") throw new BadOutput("the model returned an empty reply", r.usage);
     return { text: r.text, usage: r.usage, latencyMs: Date.now() - t0 };
   };
@@ -84,12 +127,12 @@ export function createChatModel(env: AdapterEnv): ChatModel {
         id: `workers-ai:${model}`,
         chat: (req: Req) => timed(async () => {
           const input: Record<string, unknown> = { messages: [{ role: "system", content: req.system }, ...req.messages], max_tokens: req.maxOutputTokens, temperature: req.temperature ?? 0 };
-          if (req.jsonSchema) input.response_format = { type: "json_schema", json_schema: req.jsonSchema }; // [UNVERIFIED] per model; first-day check
+          if (req.jsonSchema) input.response_format = { type: "json_schema", json_schema: req.jsonSchema }; // Gemma 4 takes it, as run live in December 2026; another model may not
           // glm-4.7-flash and gemma-4 reason by default and spend the whole output budget on it (content null); Cloudflare's input schema offers chat_template_kwargs.enable_thinking. Other models take no such setting.
           if (model.includes("glm-4.7") || model.includes("gemma-4")) input.chat_template_kwargs = { enable_thinking: false };
           let out: any; // eslint-disable-line @typescript-eslint/no-explicit-any
           try { out = await ai.run(model, input); } catch (e) { throw classify((e as { status?: number }).status, e instanceof Error ? e.message : String(e)); }
-          // Text is `response` on most models and `choices[0].message.content` on OpenAI-shaped ones [UNVERIFIED which gemma-4 returns].
+          // Text is `response` on most models and `choices[0].message.content` on OpenAI-shaped ones.
           const raw = out?.response ?? out?.choices?.[0]?.message?.content ?? "";
           const text = typeof raw === "string" ? raw : JSON.stringify(raw);
           const u = out?.usage ?? {}, usage = { inputTokens: whole(u.prompt_tokens), outputTokens: whole(u.completion_tokens) };
@@ -108,19 +151,22 @@ export function createChatModel(env: AdapterEnv): ChatModel {
       const openai = new URL(base).hostname.endsWith("openai.com"), thinking = num(env, "CHAT_THINKING_TOKENS", THINKING_TOKENS);
       return {
         id: `openai-compatible:${model}`,
-        chat: (req: Req) => timed(async () => {
+        chat: (req: Req) => timed(async (signal) => {
           const body: Record<string, unknown> = { model, messages: [{ role: "system", content: req.system }, ...req.messages], ...(openai ? { max_completion_tokens: req.maxOutputTokens + thinking } : { max_tokens: req.maxOutputTokens, temperature: req.temperature ?? 0 }) };
           if (req.jsonSchema) body.response_format = openaiFormat(req.jsonSchema);
           // A model that thinks first can spend the whole length limit on it and answer nothing: "none" turns that off (Ollama takes it too).
           if (effort) body.reasoning_effort = effort;
-          const res = await fetcher(`${base}/chat/completions`, { method: "POST", headers: { "content-type": "application/json", ...(key ? { authorization: `Bearer ${key}` } : {}) }, body: JSON.stringify(body) });
-          const text = await res.text();
-          if (!res.ok) throw classify(res.status, text.slice(0, 300));
-          const j = JSON.parse(text);
+          const lost = () => new Down("the answer model could not be reached", { failure: { kind: "down", said: "not reached" } });
+          const res = await fetcher(`${base}/chat/completions`, { method: "POST", headers: { "content-type": "application/json", ...(key ? { authorization: `Bearer ${key}` } : {}) }, body: JSON.stringify(body), signal, redirect: "manual" }).catch(() => { throw lost(); });
+          const text = await res.text().catch(() => { throw lost(); });
+          if (!res.ok) { const known = classify(res.status, text.slice(0, 300)); throw known instanceof ModelGone || known instanceof QuotaExceeded ? known : serviceFailure("the answer model", res.status, res.headers, text); }
+          let j: any; // eslint-disable-line @typescript-eslint/no-explicit-any
+          try { j = JSON.parse(text); } catch { throw new Down("the answer model's reply is not JSON", { failure: { kind: "down", http: res.status, said: "not JSON" } }); }
           const { message, finish_reason } = j.choices?.[0] ?? {}, usage = { inputTokens: whole(j.usage?.prompt_tokens), outputTokens: whole(j.usage?.completion_tokens) };
-          if (message?.refusal || finish_reason === "length") throw new BadOutput(message?.refusal ? "the model refused" : "the reply was cut off at its length limit", usage);
+          if (message?.refusal) throw new NoSecondTry("the model refused", { refused: true, usage, failure: { kind: "refusal" } });
+          if (finish_reason === "length") throw new BadOutput("the reply was cut off at its length limit", usage);
           return { text: String(message?.content ?? ""), usage };
-        }),
+        }, req.signal),
       };
     }
 
@@ -132,22 +178,27 @@ export function createChatModel(env: AdapterEnv): ChatModel {
         id: `anthropic:${model}`,
         chat: (req: Req) => timed(async (signal) => {
           const output = { ...(effort ? { effort } : {}), ...(req.jsonSchema ? { format: { type: "json_schema", schema: req.jsonSchema } } : {}) };
-          let res: Response, text: string;
+          let res: Response, reply: ClaudeReply;
+          const lost = (e: unknown) => new Down(`Claude could not be reached: ${keyless(e instanceof Error ? e.message : String(e))}`, { failure: { kind: "down", said: "not reached" } });
           try {
             res = await fetcher("https://api.anthropic.com/v1/messages", {
               method: "POST",
               headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2026-10-21" },
-              body: JSON.stringify({ model, max_tokens: req.maxOutputTokens + thinking, system: req.system, messages: req.messages, ...(Object.keys(output).length > 0 ? { output_config: output } : {}) }),
+              body: JSON.stringify({ model, max_tokens: req.maxOutputTokens + thinking, system: req.system, messages: req.messages, ...(Object.keys(output).length > 0 ? { output_config: output } : {}), ...(req.onText ? { stream: true } : {}) }),
               signal, redirect: "manual", // a redirect would carry the key to another address
             });
-            text = await res.text();
-          } catch (e) { throw new Error(`Claude could not be reached: ${keyless(e instanceof Error ? e.message : String(e))}`); }
-          if (!res.ok) throw claudeFailure(res, keyless(text));
-          const j = JSON.parse(text);
-          const out = (j.content ?? []).filter((b: { type: string }) => b.type === "text").map((b: { text: string }) => b.text).join("");
-          const usage = { inputTokens: whole(j.usage?.input_tokens), outputTokens: whole(j.usage?.output_tokens) };
-          if (j.stop_reason === "refusal") throw new NoSecondTry("the model refused", { refused: true, usage }); // it is billed, and the same question is refused again
-          if (j.stop_reason !== "end_turn") throw new BadOutput(`the reply stopped early (${j.stop_reason})`, usage); // cut off, or not in the form asked for: worth one more try
+          } catch (e) { throw lost(e); }
+          if (!res.ok) throw serviceFailure("Claude", res.status, res.headers, await res.text().catch(() => ""));
+          if (req.onText && res.headers.get("content-type")?.includes("text/event-stream")) reply = await readClaudeStream(res, req.onText);
+          else {
+            const text = await res.text().catch((e: unknown) => { throw lost(e); });
+            let j: any; // eslint-disable-line @typescript-eslint/no-explicit-any
+            try { j = JSON.parse(text); } catch { throw new Down("Claude's reply is not JSON", { failure: { kind: "down", http: res.status, said: "not JSON" } }); }
+            reply = { text: (j.content ?? []).filter((b: { type: string }) => b.type === "text").map((b: { text: string }) => b.text).join(""), stop: j.stop_reason, category: j.stop_details?.category, usage: { inputTokens: whole(j.usage?.input_tokens), outputTokens: whole(j.usage?.output_tokens) } };
+          }
+          const { text: out, stop, usage } = reply, id = res.headers.get("request-id");
+          if (stop === "refusal") throw new NoSecondTry("the model refused", { refused: true, usage, failure: { kind: "refusal", ...(reply.category ? { said: String(reply.category).slice(0, 60) } : {}), ...(id ? { request_id: id } : {}) } }); // it is billed, and the same question is refused again
+          if (stop !== "end_turn") throw new BadOutput(`the reply stopped early (${stop})`, usage); // cut off, or not in the form asked for: worth one more try
           return { text: out, usage };
         }, req.signal),
       };
@@ -184,7 +235,7 @@ export function createEmbedder(env: AdapterEnv): Embedder {
     case "workers-ai": {
       const ai = env.AI as AiBinding | undefined;
       if (!ai) throw new Error("AI binding is missing: the workers-ai embedder needs the Workers AI binding");
-      let seen = num(env, "EMBED_DIMENSIONS", 1024); // bge-m3's size [UNVERIFIED]; replaced by the size the first reply reports
+      let seen = num(env, "EMBED_DIMENSIONS", 1024); // bge-m3's size, as the live index has it; replaced by the size the first reply reports
       return {
         id: `workers-ai:${model}`,
         get dimensions() { return seen; },
@@ -239,7 +290,7 @@ export function createReranker(env: AdapterEnv): Reranker {
         rerank: async (query, passages, topK) => {
           let out: any; // eslint-disable-line @typescript-eslint/no-explicit-any
           try { out = await ai.run(model, { query, contexts: passages.map((p) => ({ text: p.text })), top_k: topK }); } catch (e) { throw classify((e as { status?: number }).status, e instanceof Error ? e.message : String(e)); }
-          const rows = out?.response as { id: number; score: number }[] | undefined; // `id` is the index into `contexts` [UNVERIFIED on the live model]
+          const rows = out?.response as { id: number; score: number }[] | undefined; // `id` is the index into `contexts`
           if (!Array.isArray(rows)) throw new BadOutput("the re-ranker reply has the wrong shape");
           return rows.filter((r) => passages[r.id]).map((r) => ({ id: passages[r.id]!.id, score: r.score })).sort((a, b) => b.score - a.score).slice(0, topK);
         },
@@ -267,7 +318,7 @@ export function createInMemoryVectorStore(): VectorStore {
 }
 
 type VectorizeIndex = { deleteByIds(ids: string[]): Promise<unknown>; upsert(v: { id: string; values: number[]; metadata?: Record<string, string | number> }[]): Promise<unknown>; query(v: number[], o: { topK: number }): Promise<{ matches: { id: string; score: number }[] }> };
-/** The live store: Cloudflare Vectorize through its binding [UNVERIFIED until the first deploy; the account does not exist yet]. */
+/** The live store: Cloudflare Vectorize through its binding. */
 export function createVectorizeStore(index: VectorizeIndex): VectorStore {
   return {
     upsert: async (list) => { for (let i = 0; i < list.length; i += 500) await index.upsert(list.slice(i, i + 500).map((x) => ({ id: x.id, values: x.vector, metadata: x.meta }))); },
@@ -284,7 +335,7 @@ export function createPoolMeter(env: AdapterEnv): PoolMeter {
   if (meter === "declared") {
     const raw = env.OTHER_DEMOS_NEURON_CEILING;
     const ceiling = Number(raw);
-    if (raw === undefined || raw === "" || !Number.isFinite(ceiling) || ceiling < 0) throw new Error("OTHER_DEMOS_NEURON_CEILING is missing or not a number (it is config, SPEC 9)");
+    if (raw === undefined || raw === "" || !Number.isFinite(ceiling) || ceiling < 0) throw new Error("OTHER_DEMOS_NEURON_CEILING is missing or not a number (it is config)");
     return { othersUsedToday: async () => ceiling };
   }
   if (meter === "analytics") {
@@ -295,7 +346,7 @@ export function createPoolMeter(env: AdapterEnv): PoolMeter {
     return {
       othersUsedToday: async (day, ownUsedToday) => {
         const next = new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000).toISOString();
-        // Dataset and field names come from third-party reports, not Cloudflare's docs [UNVERIFIED]; check against the schema at first deploy.
+        // Dataset and field names come from third-party reports, not Cloudflare's docs [UNVERIFIED].
         const query = "query($a:String!,$s:Time!,$e:Time!){viewer{accounts(filter:{accountTag:$a}){aiInferenceAdaptiveGroups(limit:10000,filter:{datetime_geq:$s,datetime_lt:$e}){sum{totalNeurons}}}}}";
         const res = await fetcher(url, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ query, variables: { a: account, s: `${day}T00:00:00Z`, e: next } }) });
         if (!res.ok) throw new Error(`analytics answered HTTP ${res.status}`);

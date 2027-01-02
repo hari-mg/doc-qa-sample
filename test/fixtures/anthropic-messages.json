@@ -1,5 +1,5 @@
 {
-  "_note": "Shaped from Anthropic's Messages API documentation (response with a text block and usage). A live call waits for a client's key; SPEC section 8.",
+  "_note": "Shaped from Anthropic's Messages API documentation (response with a text block and usage). A live call waits for a client's key.",
   "id": "msg_01example",
   "type": "message",
   "role": "assistant",

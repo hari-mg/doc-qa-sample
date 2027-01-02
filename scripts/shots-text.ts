@@ -1,5 +1,5 @@
 // Usage: node scripts/shots-text.ts <out-dir>
-// Produces the text behind the screenshots for the features that are not screens (SPEC 14, D-59): each file is REAL output of this repo's own code,
+// Produces the text behind the screenshots for the features that are not screens: each file is REAL output of this repo's own code,
 // captured now: the command that loads documents, the webhook hand-off arriving at a local receiver, the model interface file, the harness target mapping.
 import { createServer } from "node:http";
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -11,7 +11,7 @@ import { loadFolder } from "./load-documents.ts";
 const out = process.argv[2] ?? "docs/shots-text";
 mkdirSync(out, { recursive: true });
 /** The pictures show the files' own lines without our notes to ourselves: section numbers of the spec mean nothing to a reader. */
-const forReader = (text: string) => text.replace(/ ?\(SPEC[^)]*\)/g, "");
+const forReader = (text: string) => text.replace(/ ?\]*\)/g, "");
 const save = (name: string, text: string) => writeFileSync(`${out}/${name}.txt`, forReader(text.endsWith("\n") ? text : text + "\n"));
 
 // 1. Loading a folder of PDFs with one command, then again after one file changed, one was taken out and one was new: the command's own output.
@@ -43,7 +43,7 @@ const server = createServer((req, res) => {
 });
 await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));
 const port = (server.address() as AddressInfo).port;
-const card: HandOffCard = { id: "00000000-0000-4000-8000-000000000001", session_id: "example-visitor", time_utc: "2026-12-13T09:30:00Z", reason: "asked", conversation: [{ role: "user", text: "I want to talk to a person." }, { role: "assistant", text: "I'll pass this to the support team." }], pages_consulted: ["d13:p1"] };
+const card: HandOffCard = { id: "00000000-0000-4000-8000-000000000001", session_id: "example-visitor", time_utc: "2026-12-13T09:30:00Z", reason: "asked", conversation: [{ role: "user", text: "I want to talk to a person." }, { role: "assistant", text: "I've passed this to the support team." }], pages_consulted: ["d13:p1"] };
 const [webhook] = createOutlets({ outlets: ["webhook"], webhookUrl: `http://127.0.0.1:${port}/hook` }, { store: { save: async () => {} } });
 await webhook!.deliver(card);
 server.close();

@@ -2,7 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 // Browser tests run against `wrangler dev` (local D1, fake model adapters): no Cloudflare account, no network.
 // Six widths by two themes are driven inside the tests (e2e/layout.spec.ts); the projects below cover the two engines
-// and the phone profile (SPEC layer M). Browsers live in node_modules (PLAYWRIGHT_BROWSERS_PATH=0).
+// and the phone profile. Browsers live in node_modules (PLAYWRIGHT_BROWSERS_PATH=0).
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: false,

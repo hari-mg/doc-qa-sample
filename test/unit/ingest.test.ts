@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { ingestFolder, vectorIndexName } from "../../src/ingest.ts";
 import { createEmbedder, createInMemoryVectorStore } from "../../src/adapters/index.ts";
 
-// "In a real deployment, your documents are indexed with one command" (SPEC section 14): built, so tested.
-describe("index naming (SPEC section 8: an embedder change needs a re-index, and two embedders never mix)", () => {
+// "In a real deployment, your documents are indexed with one command": built, so tested.
+describe("index naming", () => {
   it("the index name carries the embedder id, so two embedders get two indexes", () => {
     const a = createEmbedder({ EMBED_PROVIDER: "fake", EMBED_DIMENSIONS: 8 });
     const b = createEmbedder({ EMBED_PROVIDER: "fake", EMBED_DIMENSIONS: 16 });

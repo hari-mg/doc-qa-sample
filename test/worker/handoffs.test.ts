@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { asked, ask, call, expectBuilt, makeDeps, refusalJson, resetDb, scriptedChat } from "./helpers.ts";
 
-// SPEC 3.3 and layer I: each visitor sees only their own hand-offs; the demo sends nothing.
+// Each visitor sees only their own hand-offs; the demo sends nothing.
 beforeEach(resetDb);
 const HANDOFF = JSON.stringify({ status: "handoff", parts: [] });
 

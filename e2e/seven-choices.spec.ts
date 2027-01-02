@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import company from "../config/company.json" with { type: "json" };
-import { test, openAsk, openAskSettled, tapExample } from "./helpers.ts";
+import { openAsk, openAskSettled, tapExample, test } from "./helpers.ts";
 
 // The seven choices agreed on 2026-12-30, on the screens.
 const BACK = "2026-12-31T00:00:00.000Z", NOW = "If this is happening now, get safe first, then call your local emergency number.";
@@ -16,7 +16,7 @@ test.describe("1. danger: one true sentence", () => {
   test("the demo says what to do, then once that nobody was told", async ({ page }) => {
     await openAsk(page); await ask(page, "I smell gas in my kitchen"); // the real server
     const card = page.getByTestId("handoff-card");
-    await expect(card.getByRole("heading")).toHaveText(NOW);
+    await expect(page.getByTestId("safety").getByRole("heading"), "one box, one instruction").toHaveText("First, get safe");
     await expect(card.locator("p")).toHaveText("This is a demo, so nobody has been told. In a real company this would reach the support team at once, marked urgent.");
     await expect(page.getByTestId("answer")).not.toContainText(/I'll also pass|I've passed/);
   });
@@ -24,14 +24,13 @@ test.describe("1. danger: one true sentence", () => {
     await madeUp(page, true); await reply(page, { ...danger, handed_off: passed, ...(passed ? {} : { message: undefined }) });
     await openAsk(page); await ask(page, "I smell gas");
     const card = page.getByTestId("handoff-card");
-    await expect(card.getByRole("heading")).toHaveText(NOW);
     await expect(card.locator("p")).toHaveText(passed ? "I've passed this to the support team, marked urgent." : "I could not pass this to the support team.");
   });
   for (const off of [false, true]) test(`a danger word in a request of another kind: the safety box stands, and nothing says "urgent", because the card is not (${off ? "a client's copy" : "the demo"})`, async ({ page }) => {
-    await madeUp(page, off); await reply(page, { ...danger, reason: "refund", message: "A person decides on refunds, so I'll pass this to the support team." });
+    await madeUp(page, off); await reply(page, { ...danger, reason: "refund", message: "A person decides on refunds, so I've passed this to the support team." });
     await openAsk(page); await ask(page, "The plug is burnt. I want a refund.");
     await expect(page.getByTestId("safety")).toBeVisible();
-    await expect(page.getByTestId("handoff-card").getByRole("heading")).toHaveText("A person decides on refunds, so I'll pass this to the support team.");
+    await expect(page.getByTestId("handoff-card").getByRole("heading")).toHaveText("A person decides on refunds, so I've passed this to the support team.");
     await expect(page.getByTestId("answer")).not.toContainText(/urgent|If this is happening now/);
   });
 });
@@ -76,18 +75,18 @@ test.describe("3. the safety line beside the resting box", () => {
     await expect(page.getByTestId("rest-safety")).toBeHidden(); await expect(page.getByTestId("foot-safety")).toHaveCount(0);
     await tapExample(page, "Answered with a source"); await expect(page.getByTestId("rest-safety")).toBeVisible(); // the box has gone with its question
   });
-  test("laptop: beside the pinned box, its two lines stand under each other and leave the box its width", async ({ page, isMobile }) => {
+  test("laptop: at rest its two lines stand under each other and the bar stays low", async ({ page, isMobile }) => {
     test.skip(isMobile, "laptop layout");
     await status(page, { live_left: 0 });
     for (const width of [1024, 1440]) {
       await page.setViewportSize({ width, height: 800 }); await openAsk(page); await tapExample(page, "Answered with a source");
       const [box, note, line] = [await page.locator("#q").boundingBox(), await page.locator("#live-left").boundingBox(), await page.getByTestId("rest-safety").boundingBox()];
-      expect(box!.width, `${width}`).toBeGreaterThanOrEqual(290);
+      expect(box, "the message takes the place of the box").toBeNull();
       expect(Math.abs(note!.x - line!.x)).toBeLessThanOrEqual(1); expect(line!.y).toBeGreaterThanOrEqual(note!.y + note!.height);
       expect((await page.locator("#composer").boundingBox())!.height).toBeLessThanOrEqual(130);
     }
     await page.getByTestId("source-link").first().click(); await expect(page.getByTestId("page-view")).toBeVisible(); // the column is narrow now: the lines go under the box
-    expect((await page.locator("#q").boundingBox())!.width).toBeGreaterThanOrEqual(290);
+    await expect(page.getByTestId("live-left")).toBeVisible();
   });
 });
 
@@ -139,38 +138,50 @@ test.describe("4. 'For 2025 repairs'", () => {
 test.describe("5. the test report", () => {
   test("which version, how many runs, the first score", async ({ page }) => {
     await page.goto("/report");
-    const about = page.getByTestId("about-runs").getByRole("listitem");
-    await expect(about.nth(0)).toHaveText("The same 40 questions have been run ten times while the app was improved, and two faults they found were fixed, so they are no longer a fully independent test. The first run scored 72%.");
-    await expect(about.nth(1), "a full score is not a promise").toHaveText("A full score does not mean it never slips. On 74 other questions it gave no wrong answer, but it passed four on to a person, and once said it found nothing, when the documents had the answer.");
+    const about = page.getByTestId("about-runs");
+    await expect(about).toContainText("The same 40 questions have been run twelve times while the app was improved, and once more to try a simpler search. Four changes to the app followed a miss they showed, the last one a rule about prices on 2 January 2027, so they are no longer a fully independent test. The first run scored 72%.");
+    await expect(about, "how this run searched").toContainText("with the app's own instructions and checks. It searched with a local model and without the re-ranker, the step that puts the best passages first; the live demo has both its own search model and that step.");
+    await expect(page.getByTestId("run-meta"), "and the run details agree with it").toContainText("Claude Code on a Mac, with the app's own checks and a local search model");
+    await expect(about).toContainText("question H15 also needs the amount, US$59.50; the runs before 2 January 2027 were scored without it.");
+    await expect(about, "this is not a full score").not.toContainText("A full score does not mean");
+    await expect(about).toContainText("On 31 December 2026, 49 new questions were asked three times each, and the check took the main point out of 5 of 147 answers. After that was fixed, 50 more new questions lost none of 147; the other 3 of their 150 answers went to a person. None of those 50 showed a wrong figure, as Claude Code read them against the documents. Every answer of both sets is in the public code.");
+  });
+  test("a sentence of the documents changed after these runs, and the page says which, when and why", async ({ page }) => {
+    await page.goto("/report");
+    await expect(page.getByTestId("about-runs")).toContainText("On 31 December 2026 one sentence in the price list was made clearer, on its two pages, because a test showed that it could be read in two ways: what a customer pays when the call-out fee is credited. No test question or expected answer was changed for it. Runs before that date used the older wording.");
   });
   test("cost is counted one way: for 1,000 questions", async ({ page }) => {
     await page.goto("/report");
-    const row = page.getByTestId("mark-row").filter({ hasText: "cost of 1,000 questions, the answer alone" });
-    await expect(row).toContainText("US$24"); await expect(row).toContainText("US$0.55 or less");
+    await expect(page.getByTestId("table-note")).toContainText("1,000 questions cost about US$22.");
     await expect(page.locator("main")).not.toContainText(/US\$0\.000|\d Neurons\)/);
   });
-  test("the version the app runs is scored, so no line about an older one; an older run points to it", async ({ page }) => {
+  test("the version the app runs is the one scored, so nothing is said about an older one; an older run points to the newest", async ({ page }) => {
     await page.goto("/report");
-    const about = page.getByTestId("about-runs");
-    await expect(about).toContainText("no longer a fully independent test");
-    await expect(about).not.toContainText(/not scored yet|It has changed since/);
+    const older = page.getByTestId("older-run");
+    await expect(page.getByTestId("marks-table")).toBeVisible(); await expect(older).toHaveCount(0);
     const now = new URL((await page.getByTestId("download-json").getAttribute("href"))!, page.url()).pathname.replace("/results/", "").replace(".json", "");
     await page.locator("ul.doc-list").getByRole("link").filter({ hasText: "Claude Sonnet 5.5" }).first().click();
-    await expect(about.getByRole("listitem").first()).toHaveText("These scores are for the app as it was on 17 December 2026. It has changed since. See the scores of the version that answers now.");
-    await about.getByRole("link", { name: "See the scores of the version that answers now" }).click();
+    await expect(older).toHaveText("These scores are for the app as it was on 17 December 2026. It has changed since. See the latest scores of Claude Sonnet 5.6.");
+    await older.getByRole("link").click();
     await expect(page).toHaveURL(new RegExp(`/report/${now}$`));
   });
   test("the run before the last fix, on the same instructions, points to the newest run too, and does not carry its note", async ({ page }) => {
     await page.goto("/report");
     await page.locator("ul.doc-list").getByRole("link").filter({ hasText: "Claude Sonnet 5.6" }).nth(1).click();
-    const about = page.getByTestId("about-runs");
-    await expect(about.getByRole("listitem").first()).toHaveText("These scores are for the app as it was on 30 December 2026. It has changed since. See the scores of the version that answers now.");
-    await expect(about).not.toContainText("never slips");
+    await expect(page.getByTestId("older-run")).toHaveText("These scores are for the app as it was on 2 January 2027. It has changed since. See the latest scores of Claude Sonnet 5.6.");
+    await expect(page.getByTestId("about-runs")).not.toContainText("49 new questions");
+    const index = (await (await page.request.get("/results/index.json")).json()) as { id: string; time_utc: string }[];
+    await page.goto(`/report/${index.find((r) => r.time_utc.startsWith("2026-12-30T17:20"))!.id}`);
+    await expect(page.getByTestId("table-note"), "a run keeps the cost and speed of its own version").toContainText("The cost of 1,000 questions was about US$24. Measured on 74 answers to 70 other questions on 30 December 2026.");
+    await expect(page.getByTestId("about-runs")).toContainText("The questions for cost and speed were asked eight at a time through Anthropic's API, with the search run from a Mac. The pass marks were set before any run. The cost mark was set while a free model ran the demo, and a paid one costs more. The slow answers are the ones that needed a second call.");
   });
   test("a run without a miss says so when only the failed ones are asked for", async ({ page }) => {
-    await page.goto("/report");
+    const index = (await (await page.request.get("/results/index.json")).json()) as { id: string; time_utc: string }[];
+    await page.goto(`/report/${index.find((r) => r.time_utc.startsWith("2026-12-30T17:20"))!.id}`);
+    await expect(page.getByTestId("result-row").first()).toBeAttached();
     await page.getByTestId("failed-only").check();
     await expect(page.getByTestId("result-row")).toHaveCount(0);
+    await expect(page.getByTestId("none-failed"), "on a phone too, where the list was folded").toBeVisible();
     await expect(page.getByTestId("none-failed")).toHaveText("No question failed in this run.");
     await page.getByTestId("failed-only").uncheck();
     await expect(page.getByTestId("result-row")).toHaveCount(40);
@@ -178,7 +189,7 @@ test.describe("5. the test report", () => {
   test("a version that is not scored yet says so", async ({ page }) => {
     await page.route("**/results/index.json", async (r) => { const res = await r.fetch(); await r.fulfill({ response: res, json: ((await res.json()) as { model: string }[]).filter((x) => x.model !== "claude-code:claude-sonnet-5-6") }); });
     await page.goto("/report");
-    await expect(page.getByTestId("about-runs")).toContainText("It has changed since. The demo now answers with Claude Sonnet 5.6, and that version is not scored yet.");
+    await expect(page.getByTestId("older-run")).toContainText("It has changed since. The version that answers now is not scored yet.");
   });
 });
 
@@ -187,14 +198,30 @@ test("6. How it works claims only what is proved", async ({ page }) => {
   const main = page.locator("main");
   for (const s of ["When your question mentions danger, the company's own safety line stands above the answer.",
     "That one missed the quality mark, 84% correct with the right page where 90% was needed",
-    "A claim that fails is written again once, or left out. This proves that the words are on the page and the figures match. Whether that rule is the right one for you is still the model's judgment, so open the page."]) await expect(main).toContainText(s);
-  await expect(main).not.toContainText(/before anything else|is dropped/);
+    "A date, a year, or whom a rule is for (“older than 15 years”) may stand elsewhere in the same document. A claim that fails is written again once, or left out."]) await expect(main).toContainText(s);
+  await expect(main).not.toContainText(/before anything else|is dropped|or after two misses/);
+});
+test("6. what the check costs, and what it does not prove, stand on the page (31 December, part 2)", async ({ page }) => {
+  await page.goto("/how-it-works");
+  const limits = page.getByTestId("check-limits");
+  await expect(limits).toContainText("the check took the main point out of 5 of 147 answers. After that was fixed, 50 more new questions lost none of 147; the other 3 of their 150 answers went to a person.");
+  await expect(limits).toContainText("Nothing in the code does.");
+  await expect(limits).toContainText("A second reader for this is built and switched off");
+  await expect(page.locator("main")).toContainText("After two questions in a row without an answer, it is offered.");
+});
+test("5. in the run of 30 December H15 says that today's key would fail it, and no other question does; in the newest run none does", async ({ page, isMobile }) => {
+  const index = (await (await page.request.get("/results/index.json")).json()) as { id: string; time_utc: string }[];
+  await page.goto("/report"); await expect(page.getByTestId("result-row").first()).toBeAttached(); await expect(page.getByTestId("outdated-key")).toHaveCount(0);
+  await page.goto(`/report/${index.find((r) => r.time_utc.startsWith("2026-12-30T17:20"))!.id}`);
+  if (isMobile) await page.getByRole("button", { name: /Show all 40 questions/ }).click();
+  await expect(page.getByTestId("outdated-key")).toHaveCount(1);
+  await expect(page.getByTestId("result-row").filter({ has: page.getByTestId("outdated-key") })).toContainText("I cancel a Saturday visit 3 hours before the window");
 });
 
 test.describe("7. a safety line whenever there is no answer", () => {
   const nothing: [string, object, number?][] = [
     ["not found", { ...base, status: "not_in_documents" }], ["held back", { ...base, status: "unchecked" }],
-    ["a person", { ...base, status: "handoff", reason: "asked", message: "I'll pass this to the support team." }],
+    ["a person", { ...base, status: "handoff", reason: "asked", message: "I've passed this to the support team." }],
     ["an error", { error: "x", message: "Something went wrong on our side. Try again, or try an example." }, 502], ["a rush", { error: "x", message: "Many people are asking right now. Try again in a minute." }, 429],
   ];
   for (const [name, json, code] of nothing) test(`under ${name}`, async ({ page }) => {

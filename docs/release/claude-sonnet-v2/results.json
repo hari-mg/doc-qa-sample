@@ -11,7 +11,7 @@
   "runs_per_question": 3,
   "release": true,
   "usd_per_1000_neurons": 0.011,
-  "model_location": "workers-ai"
+  "model_location": "anthropic"
  },
  "marks": [
   {
@@ -45,9 +45,9 @@
   {
    "name": "Typical cost per question",
    "bar": "50 or less",
-   "value": "0.0",
+   "value": "not measured",
    "counts": "",
-   "pass": true
+   "pass": false
   },
   {
    "name": "Typical answer time",
@@ -71,8 +71,7 @@
   "false_refusals_on_answerable_runs": "0",
   "errored_runs_left_out_of_cost_and_time": "0",
   "source_not_scored": "0",
-  "pass_spread": "3 of 3: 39; 2 of 3: 0; 1 of 3: 0; 0 of 3: 1",
-  "median_cost_per_question_usd_paid_rate": "0.00000"
+  "pass_spread": "3 of 3: 39; 2 of 3: 0; 1 of 3: 0; 0 of 3: 1"
  },
  "all_pass": false,
  "results": [

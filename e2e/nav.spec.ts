@@ -54,6 +54,6 @@ test.describe("navigation (layers A, C, G, O)", () => {
   test("the three answer types and their names are explained on How it works", async ({ page }) => {
     await page.goto("/how-it-works");
     // Looked for in the screen's own text, not the sidebar: the nav item "Staff inbox (demo)" would satisfy the check without any explanation on the page.
-    for (const name of ["Sources", "Not found in the documents", "Talk to a person", "Staff inbox (demo)"]) await expect(page.locator("main").getByText(name, { exact: false }).first()).toBeVisible();
+    for (const name of ["Sources", "Not found in the documents", "Passed to a person", "Staff inbox (demo)"]) await expect(page.locator("main").getByText(name, { exact: false }).first()).toBeVisible();
   });
 });

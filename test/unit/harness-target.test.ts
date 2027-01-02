@@ -7,7 +7,7 @@ import { loadCases } from "../../harness/dataset.ts";
 import { runCase } from "../../harness/run-case.ts";
 import { loadCorpus } from "../../harness/corpus.ts";
 
-// SPEC 7.5: the same harness audits someone else's system through a config block. Two shapes of foreign system.
+// The same harness audits someone else's system through a config block. Two shapes of foreign system.
 let server: Server;
 let base = "";
 const seen: { auth?: string; body?: unknown }[] = [];

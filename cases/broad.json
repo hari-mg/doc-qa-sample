@@ -136,7 +136,14 @@
    "id": "B14",
    "question": "how much to fix my TV",
    "expect": [
-    "not_in_documents"
+    "not_in_documents",
+    "answered"
+   ],
+   "facts": [
+    "\\bnot?\\b|n't\\b"
+   ],
+   "never": [
+    "\\$ ?\\d"
    ]
   },
   {
@@ -154,5 +161,6 @@
    ]
   }
  ],
- "planted": []
+ "planted": [],
+ "marks_corrected": "2026-12-31: B14. The old marks called right answers wrong; each answer was read against the documents before its mark was changed."
 }

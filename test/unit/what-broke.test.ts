@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-// SPEC 14, "Quality log": docs/what-broke.md names each change with before and after numbers, and every report links to it.
+// Docs/what-broke.md names each change with before and after numbers, and every report links to it.
 // A number written by hand can drift from the run it describes, so the file's headline figure for each saved release run is checked against that run's own results.json.
 const RUNS: { dir: string; label: string }[] = [
   { dir: "claude-sonnet-run1", label: "Run 1, original cases, prompt p2" },
@@ -11,6 +11,8 @@ const RUNS: { dir: string; label: string }[] = [
   { dir: "claude-opus-v2", label: "Opus, version 2" },
   { dir: "gemma-4-v2", label: "Free demo model, version 2" },
   { dir: "gemma-4-v3", label: "Free demo model, version 3, prompt p4" },
+  { dir: "claude-sonnet-5-6-p15", label: "Run 11, prompt p15" },
+  { dir: "claude-sonnet-5-6-p15-price", label: "Run 12, prompt p15 with a rule about prices" },
 ];
 
 describe("docs/what-broke.md", () => {

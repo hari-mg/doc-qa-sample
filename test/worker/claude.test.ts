@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { BadOutput, Busy, NoSecondTry, QuotaExceeded } from "../../src/errors.ts";
 import { ask, call, type CallOpts, citesFirst, makeDeps, type Reply, resetDb, scriptedChat } from "./helpers.ts";
 
-// The demo answers with Claude Sonnet, a paid model (Hari, 2026-12-30): 40 typed questions a day for everyone, a money limit at Claude, and only in the countries Claude serves.
+// The demo answers with Claude Sonnet, a paid model (agreed 2026-12-30): 40 typed questions a day for everyone, a money limit at Claude, and only in the countries Claude serves.
 beforeEach(resetDb);
 const QUESTION = "How long is the labour warranty on a repair?";
 const CLAUDE = "anthropic:claude-sonnet-5-6", SG = { country: "SG" };
@@ -38,13 +38,13 @@ describe("a daily number of questions for everyone together", () => {
     for (let i = 0; i < 6; i++) await go(deps, { live: "6" });
     expect((await go(deps, { ip: from(2), live: "6" })).status).toBe(200);
   });
-  it("a failure Claude was not paid for goes back to both; one it was paid for goes back to the visitor only", async () => {
+  it("a question that got no answer goes back to the visitor and to everyone, whether Claude was paid for it or not", async () => {
     const free = await claude(new Busy("slow down"));
     expect((await go(free.deps, { live: "1" })).status).toBe(503);
     expect(await status(free.deps, { live: "1" })).toMatchObject({ state: "ok", live_left: 5 });
     const paid = await claude(new BadOutput("cut off", { inputTokens: 5_000, outputTokens: 4_700 }));
     expect((await go(paid.deps, { live: "1" })).status).toBe(502);
-    expect(await status(paid.deps, { live: "1" })).toMatchObject({ state: "paused", live_left: 5 });
+    expect(await status(paid.deps, { live: "1" })).toMatchObject({ state: "ok", live_left: 5 }); // how often in a day: failure-paths.test.ts
   });
   it("paid failures are given back to one visitor three times a day, no more", async () => {
     const { deps } = await claude(new BadOutput("cut off", { inputTokens: 5_000, outputTokens: 4_700 }));
@@ -87,20 +87,24 @@ describe("Neurons: a paid model outside Cloudflare uses none, the search still h
 describe("Claude has no money left", () => {
   const gone = (backAt?: string) => new QuotaExceeded("limit reached", { paid: true, backAt });
   it("asked once, the question given back, everybody rests until the day Claude names, and no more calls are made", async () => {
-    const { chat, deps } = await claude(gone("2027-01-01T00:00:00.000Z"));
+    let empty = true;
+    const { chat, deps } = await claude((req) => (empty ? gone("2027-01-01T00:00:00.000Z") : citesFirst()(req)));
     expect(await go(deps)).toMatchObject({ status: 503, body: { paused: true, reason: "money", back_at: "2027-01-01T00:00:00.000Z" } });
     expect(await go(deps, { ip: from(2) })).toMatchObject({ status: 503, body: { paused: true, reason: "money", back_at: "2027-01-01T00:00:00.000Z" } });
     expect(chat.calls).toBe(1);
     expect(await status(deps)).toMatchObject({ state: "paused", back_at: "2027-01-01T00:00:00.000Z", live_left: 5 });
     const later = { ...deps, now: () => new Date("2026-12-20T10:00:00Z") };
     expect((await status(later)).state).toBe("paused");
+    empty = false;
     expect((await status({ ...deps, now: () => new Date("2027-01-01T00:00:01Z") })).state).toBe("ok");
   });
-  it("no day named: no day is promised, and it is tried again after midnight UTC", async () => {
-    const { deps } = await claude(gone());
+  it("no day named: no day is promised, and it is tried again within the hour", async () => {
+    let empty = true;
+    const { deps } = await claude((req) => (empty ? gone() : citesFirst()(req)));
     expect((await go(deps)).body).toMatchObject({ paused: true, reason: "money", back_at: null });
     expect(await status(deps)).toMatchObject({ state: "paused", back_at: null });
-    expect((await status({ ...deps, now: () => new Date("2026-12-15T00:00:01Z") })).state).toBe("ok");
+    empty = false;
+    expect((await status({ ...deps, now: () => new Date("2026-12-14T19:16:00Z") })).state).toBe("ok");
   });
   it("the daily check still tries, and its first answer opens the box again", async () => {
     let empty = true;
@@ -126,10 +130,10 @@ describe("other failures at Claude", () => {
     expect(await go(deps)).toMatchObject({ status: 503, body: { busy: true, message: "Many people are asking right now. Try again in a moment." } });
     expect(chat.calls).toBe(2);
   });
-  it("a wrong key or a request it does not take: one call, the plain error, the question given back", async () => {
+  it("nothing it is asked is taken: one call and one short test, then the box rests, the question given back", async () => {
     const { chat, deps } = await claude(new NoSecondTry("HTTP 401"));
-    expect(await go(deps)).toMatchObject({ status: 502, body: { message: "Something went wrong on our side. Try again, or try an example." } });
-    expect(chat.calls).toBe(1);
+    expect(await go(deps)).toMatchObject({ status: 503, body: { paused: true, reason: "trouble", message: "Live questions are not working just now. The examples still work." } });
+    expect(chat.calls).toBe(2);
     expect((await status(deps)).live_left).toBe(5);
   });
   it("a refusal: one call, words that do not say to try the same again, and the question given back", async () => {

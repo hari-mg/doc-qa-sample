@@ -11,7 +11,7 @@ test.describe("phone (layer M)", () => {
     await expect(page.getByTestId("ask-button")).toBeInViewport();
   });
   test("the empty Ask screen puts the question box on the first screen, with the examples below it", async ({ page, browserName }) => {
-    // Control room, round 3: the box was about three screens down, under six example cards.
+    // Design review, round 3: the box was about three screens down, under six example cards.
     await openAsk(page);
     await expect(page.getByTestId("example").first()).toBeVisible();
     const vh = await page.evaluate(() => window.innerHeight);
